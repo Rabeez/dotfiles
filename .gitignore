@@ -23,6 +23,10 @@ scripts/themes/local.sh
 /.config/opencode/opencode-notifier-state.json
 /.config/opencode/tasks
 /.config/opencode/*backup*
+# Recreated by `herdr integration install opencode`
+/.config/opencode/herdr-opencode/
+# Local opencode server secret (machine-specific, regenerated)
+/.config/opencode/service.json
 .config/nvim/after/queries/
 
 # Work-machine-only files (present on ~/dotfiles_WORK, absent here)
@@ -47,6 +51,9 @@ scripts/themes/local.sh
 /.claude/plans/
 /.claude/policy-limits.json
 /.claude/tasks/
+
+# Homebrew runtime
+/.config/homebrew/
 
 # Herdr — keep config.toml + plugins-local (our code), ignore runtime/cache
 .config/herdr/*.log
