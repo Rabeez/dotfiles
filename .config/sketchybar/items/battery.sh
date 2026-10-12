@@ -19,10 +19,11 @@ sketchybar --add item battery right \
     --subscribe battery power_source_change system_woke
 
 status_bracket=(
-    background.color="$TRANSPARENT"
+    background.color="$BG1"
     background.border_color="$TRANSPARENT"
     background.border_width=1
+    background.corner_radius=8
     background.height=30
 )
-sketchybar --add bracket status volume_alias battery \
+sketchybar --add bracket status volume battery \
     --set status "${status_bracket[@]}"
