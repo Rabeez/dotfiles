@@ -1,6 +1,14 @@
 // tmux-scout-opencode-plugin version: v2
 // OpenCode event bridge for tmux-scout. It spawns the generic tmux-scout hook
 // so events still work when the optional watchdog bridge is disabled.
+//
+// OpenCode v2 plugin contract: the default export must be a definition carrying a
+// stable `id` and a `setup(ctx)` function. The v1 shape (a bare default-exported
+// plugin function returning a hooks object) is rejected at load time with
+// "Plugin must export a default definition with an id and an effect or setup
+// function." Hooks move onto the domains that own them:
+//   v1 "event"     -> ctx.event.subscribe()
+//   v1 "shell.env" -> ctx.shell.hook("create.before")
 import { spawnSync } from "child_process";
 
 const HOOK_PATH = "/Users/rabeezriaz/dotfiles/.config/tmux/plugins/tmux-scout/scripts/hooks/generic.js";
@@ -31,41 +39,43 @@ function subagentFields(properties) {
   return properties && properties.agent_id ? { agent_id: properties.agent_id } : {};
 }
 
-export default async () => {
-  const msgRoles = new Map();
-  const assistantTextBySession = new Map();
-  const userTextBySession = new Map();
-  const sessionCwd = new Map();
-  const sessionTitle = new Map();
-  const childSessions = new Set();
 
-  function clearSessionMessageState(sessionID) {
-    for (const [messageID, meta] of msgRoles) {
-      if (meta.sessionID !== sessionID) continue;
-      msgRoles.delete(messageID);
-      assistantTextBySession.delete(messageID);
-      userTextBySession.delete(messageID);
+export default {
+  id: "tmux-scout.opencode",
+  async setup(ctx) {
+    const msgRoles = new Map();
+    const assistantTextBySession = new Map();
+    const userTextBySession = new Map();
+    const sessionCwd = new Map();
+    const sessionTitle = new Map();
+    const childSessions = new Set();
+
+    function clearSessionMessageState(sessionID) {
+      for (const [messageID, meta] of msgRoles) {
+        if (meta.sessionID !== sessionID) continue;
+        msgRoles.delete(messageID);
+        assistantTextBySession.delete(messageID);
+        userTextBySession.delete(messageID);
+      }
     }
-  }
 
-  function textPart(store, messageID, partID, text) {
-    let parts = store.get(messageID);
-    if (!parts) {
-      parts = new Map();
-      store.set(messageID, parts);
+    function textPart(store, messageID, partID, text) {
+      let parts = store.get(messageID);
+      if (!parts) {
+        parts = new Map();
+        store.set(messageID, parts);
+      }
+      if (text) parts.set(partID, text);
+      else parts.delete(partID);
+      return Array.from(parts.values()).map(v => String(v || "").trim()).filter(Boolean).join("\n");
     }
-    if (text) parts.set(partID, text);
-    else parts.delete(partID);
-    return Array.from(parts.values()).map(v => String(v || "").trim()).filter(Boolean).join("\n");
-  }
 
-  function toolName(raw) {
-    const value = String(raw || "Tool");
-    return value.charAt(0).toUpperCase() + value.slice(1);
-  }
+    function toolName(raw) {
+      const value = String(raw || "Tool");
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
 
-  return {
-    "event": async ({ event }) => {
+    const handleEvent = async (event) => {
       try {
         const t = event.type;
         const p = event.properties || {};
@@ -224,12 +234,22 @@ export default async () => {
           runHook(makePayload("PostToolUse", p.sessionID, sessionCwd.get(p.sessionID), extra));
         }
       } catch {}
-    },
-    "shell.env": async (_input, output) => {
-      output.env.TMUX_SCOUT_ACTIVE = "1";
-      for (const key of ENV_KEYS) {
-        if (process.env[key]) output.env["TMUX_SCOUT_" + key] = process.env[key];
+    };
+
+    const controller = new AbortController();
+    void (async () => {
+      for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
+        handleEvent(event);
       }
-    }
-  };
+    })();
+
+    await ctx.shell.hook("create.before", (event) => {
+      event.env.TMUX_SCOUT_ACTIVE = "1";
+      for (const key of ENV_KEYS) {
+        if (process.env[key]) event.env["TMUX_SCOUT_" + key] = process.env[key];
+      }
+    });
+
+    return () => controller.abort();
+  }
 };
