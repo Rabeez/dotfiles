@@ -2,8 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>ACDMonthlyAnalyticsLastPosted</key>
-	<real>802189071.014816</real>
 	<key>AKLastIDMSEnvironment</key>
 	<integer>0</integer>
 	<key>AKLastLocale</key>
@@ -78,10 +76,12 @@
 	<false/>
 	<key>NSAutomaticSpellingCorrectionEnabled</key>
 	<false/>
+	<key>NSGlassTintAmount</key>
+	<real>1.0</real>
 	<key>NSLinguisticDataAssetsRequestLastInterval</key>
 	<real>86400.0</real>
 	<key>NSLinguisticDataAssetsRequestTime</key>
-	<date>2026-06-05T18:42:32Z</date>
+	<date>2026-11-26T16:59:24Z</date>
 	<key>NSLinguisticDataAssetsRequested</key>
 	<array>
 		<string>en</string>
@@ -94,12 +94,14 @@
 		<string>en_EE</string>
 		<string>en_GB</string>
 		<string>mul_Hani</string>
+		<string>de</string>
 	</array>
 	<key>NSLinguisticDataAssetsRequestedByChecker</key>
 	<array>
 		<string>en</string>
 		<string>nl</string>
 		<string>fr</string>
+		<string>de</string>
 	</array>
 	<key>NSNavPanelExpandedStateForSaveMode</key>
 	<true/>
@@ -131,9 +133,9 @@
 			<key>on</key>
 			<integer>1</integer>
 			<key>replace</key>
-			<string>omw</string>
+			<string>rrgm</string>
 			<key>with</key>
-			<string>On my way!</string>
+			<string>ruoter123@gmail.com</string>
 		</dict>
 	</array>
 	<key>NSUserQuotesArray</key>
@@ -151,10 +153,6 @@
 	<true/>
 	<key>WebAutomaticSpellingCorrectionEnabled</key>
 	<false/>
-	<key>_AKBAACertMarkerKey</key>
-	<data>
-	ql5SpddAt6fAznoy1lu3XQIpYBXpKwtY6lbdjAj+ooE=
-	</data>
 	<key>_HIHideMenuBar</key>
 	<true/>
 	<key>com.apple.finder.SyncExtensions</key>
@@ -175,8 +173,8 @@
 				<string>file:///Users/rabeezriaz/Pictures/</string>
 				<string>file:///Users/rabeezriaz/Downloads/</string>
 				<string>file:///Users/rabeezriaz/Public/</string>
-				<string>file:///System/Volumes/Update/SFR/mnt1/</string>
 				<string>file:///System/Volumes/Update/mnt1/</string>
+				<string>file:///private/tmp/homebrew-dmg20261126-70275-m4fpy5/dmg.evvFXo/</string>
 			</array>
 		</dict>
 	</dict>

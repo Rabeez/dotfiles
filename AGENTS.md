@@ -367,11 +367,12 @@ Order matters. Load sequence (line refs):
 
 - **Managed** (declared in `package.toml`, installed via `ya pkg upgrade`): rich-preview, piper, jump-to-char, git, no-status, smart-enter, full-border, toggle-pane, types, chmod, diff, zoom, starship, eza-preview, what-size, system-clipboard.
 - **Local** (checked in directly, NOT in package.toml): `bat-preview.yazi`, `exif-preview.yazi`, `pdf-preview.yazi`, `toggle-status.yazi`, `zoom-toggle.yazi`.
-- `scripts/update_yazi_plugins.sh -f` — wipes only managed plugins + clears `~/.cache/yazi/packages/` + `ya pkg upgrade`. Local plugins preserved.
+- `scripts/update_yazi_plugins.sh -f` — `ya pkg install --discard` from pinned `package.toml`; local plugins and the package cache are preserved. `-u` runs `ya pkg upgrade` first (updates pins — review config for breaking changes, e.g. `full-border`'s `type` → `set`).
+- Markdown previews use **piper + the `glow` binary** (`yazi.toml`: `piper -- CLICOLOR_FORCE=1 glow -w=$w -s=$t "$1"`), not a plugin. `glow.yazi` was deprecated upstream and removed in `16100fe`; there is no `glow-yazi` executable — don't re-add a dependency on one.
 
 ### `init.lua`
 
-- `full-border` (rounded), `git` (order 1500), `starship`, `toggle-status`, `eza-preview` (level 2, custom ignore glob).
+- `full-border` (rounded via `set = "rounded"` — the old `type = ui.Border.ROUNDED` option is deprecated), `git` (order 1500), `starship`, `toggle-status`, `eza-preview` (level 2, custom ignore glob).
 - Custom status right child showing `user:group` (magenta).
 - Overrides `Status:name()` to show ` name` and `-> target` for symlinks.
 

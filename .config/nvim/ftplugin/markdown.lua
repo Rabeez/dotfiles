@@ -1,1 +1,6 @@
 -- require("quarto").activate()
+-- vim.schedule(function()
+--   vim.opt_local.wrap = true -- enable soft wraps
+--   vim.opt_local.linebreak = true -- wrap at word boundaries
+--   vim.opt_local.breakindent = true -- maintain indentation on wrapped lines
+-- end)

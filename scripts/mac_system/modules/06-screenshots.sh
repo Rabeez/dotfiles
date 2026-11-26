@@ -7,4 +7,6 @@ defaults_set com.apple.screencapture disable-shadow "-bool" "true"
 defaults_set com.apple.screencapture show-thumbnail "-bool" "false"
 
 # Ensure screenshots directory exists
-mkdir -p "$HOME/Pictures/Screenshots"
+if [[ "${DRY_RUN:-0}" != "1" ]]; then
+	mkdir -p "$HOME/Pictures/Screenshots"
+fi

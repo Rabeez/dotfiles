@@ -6,6 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/log.sh"
+source "$SCRIPT_DIR/lib/vivid_cache.sh"
 
 # Source machine-local overrides (wallpapers, etc.)
 LOCAL_CONF="$SCRIPT_DIR/themes/local.sh"
@@ -95,6 +96,10 @@ switch_tmux() {
 	# Live-reload if tmux is running
 	if command -v tmux &>/dev/null && tmux info &>/dev/null 2>&1; then
 		local plugin_dir="$HOME/.config/tmux/plugins/tmux"
+		if [[ ! -f "$plugin_dir/themes/catppuccin_${flavor}_tmux.conf" ]]; then
+			log_warn "Catppuccin tmux theme is missing; skipping live reload"
+			return 0
+		fi
 		tmux set -g @catppuccin_flavor "$flavor"
 
 		# Force-load the flavor theme (override -ogq vars)
@@ -354,14 +359,7 @@ switch_glow() {
 
 switch_vivid_cache() {
 	local mode="$1"
-	local cache="$HOME/.cache/vivid-ls-colors"
-	if command -v vivid &>/dev/null; then
-		if [[ "$mode" == "light" ]]; then
-			vivid generate catppuccin-latte >"$cache"
-		else
-			vivid generate catppuccin-mocha >"$cache"
-		fi
-	fi
+	vivid_cache_regenerate "$mode"
 }
 
 switch_sketchybar() {
@@ -451,6 +449,15 @@ switch_borders() {
 }
 
 # --- Main ---
+switch_configured() {
+	local switcher="$1" config="$2" mode="$3"
+	if [[ ! -f "$config" ]]; then
+		log_warn "Skipping ${switcher#switch_}: config not found: $config"
+		return 0
+	fi
+	"$switcher" "$mode"
+}
+
 main() {
 	local target="${1:-toggle}"
 
@@ -471,31 +478,32 @@ main() {
 
 	log_info "Switching to $target mode" "flavor=$([ "$target" == "dark" ] && echo "Catppuccin Mocha" || echo "Catppuccin Latte")"
 
-	# Save state first
-	set_state "$target"
-
 	# Switch everything
 	switch_macos "$target"
 	switch_wallpaper "$target"
-	switch_tmux "$target"
-	switch_herdr "$target"
+	switch_configured switch_tmux "$CFG/tmux/tmux.conf" "$target"
+	switch_configured switch_herdr "$CFG/herdr/config.toml" "$target"
 	switch_neovim "$target"
 	switch_wezterm "$target"
-	switch_kitty "$target"
-	switch_bat "$target"
-	switch_delta "$target"
-	switch_starship "$target"
-	switch_lazygit "$target"
-	switch_yazi "$target"
-	switch_btop "$target"
-	switch_zellij "$target"
-	switch_spotify_player "$target"
-	switch_vim "$target"
-	switch_superfile "$target"
-	switch_glow "$target"
+	switch_configured switch_kitty "$CFG/kitty/kitty.conf" "$target"
+	switch_configured switch_bat "$CFG/bat/config" "$target"
+	switch_configured switch_delta "$HOME/.gitconfig" "$target"
+	switch_configured switch_starship "$CFG/starship.toml" "$target"
+	switch_configured switch_lazygit "$CFG/lazygit/config.yml" "$target"
+	switch_configured switch_yazi "$CFG/yazi/theme.toml" "$target"
+	switch_configured switch_btop "$CFG/btop/btop.conf" "$target"
+	switch_configured switch_zellij "$CFG/zellij/config.kdl" "$target"
+	switch_configured switch_spotify_player "$CFG/spotify-player/app.toml" "$target"
+	switch_configured switch_vim "$CFG/vim/vimrc" "$target"
+	switch_configured switch_superfile "$CFG/superfile/config.toml" "$target"
+	switch_configured switch_glow "$CFG/glow/glow.yml" "$target"
 	switch_vivid_cache "$target"
-	switch_sketchybar "$target"
-	switch_borders "$target"
+	switch_configured switch_sketchybar "$CFG/sketchybar/colors.sh" "$target"
+	switch_configured switch_borders "$CFG/borders/bordersrc" "$target"
+
+	# Publish only after the configured switchers succeed. A failure must not
+	# tell shell hooks that a theme change completed when it did not.
+	set_state "$target"
 
 	log_info "Done! Theme set to $target."
 }

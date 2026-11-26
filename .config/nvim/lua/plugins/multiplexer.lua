@@ -18,18 +18,19 @@ local in_herdr = vim.env.HERDR_ENV == "1"
 
 return {
   {
-    "mrjones2014/smart-splits.nvim",
+    "smart-splits-nvim/smart-splits.nvim",
+    version = "^3.0.0",
     cond = not in_herdr,
-    dependencies = { "kwkarlwang/bufresize.nvim" },
+    dependencies = {
+      "kwkarlwang/bufresize.nvim",
+      { "smart-splits-nvim/backend-tmux", main = "smart-splits-backend-tmux", opts = {} },
+    },
     lazy = false,
     config = function()
       require("bufresize").setup()
       require("smart-splits").setup({
-        resize_mode = {
-          hooks = {
-            on_leave = require("bufresize").register,
-          },
-        },
+        mux = { backend = { "config.rex_splits", "smart-splits-backend-tmux" } },
+        move = { at_edge = "wrap" },
       })
 
       vim.keymap.set("n", "<C-h>", require("smart-splits").move_cursor_left, { noremap = true, silent = true })

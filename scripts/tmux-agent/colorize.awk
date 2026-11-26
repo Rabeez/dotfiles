@@ -128,6 +128,14 @@ END {
 		x = C_sapphire pad(sess[i],  max_sess)  RESET
 		t = C_subtext1 title[i]                 RESET
 
-		printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", pane[i], a, s, d, x, t, mru[i]
+		# Output fields (tab-separated):
+		#   field1 = rendered display line (agent/state/dir/sess/title, 2-space
+		#            joined) — the ONLY searched field (--nth=1)
+		#   field2 = pane_id (used by pick.sh for the switch action)
+		#   field3 = mru sort key
+		# Using a single display field + --nth=1 avoids the fzf bug where
+		# --with-nth combined with --nth breaks fuzzy matching, and keeps the
+		# search scoped to human-meaningful columns. --ansi strips colors first.
+		printf "%s  %s  %s  %s  %s\t%s\t%s\n", a, s, d, x, t, pane[i], mru[i]
 	}
 }

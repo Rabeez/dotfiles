@@ -47,6 +47,9 @@ return {
         return table.concat(result, "\n")
       end
       require("mason").setup({
+        pip = {
+          install_args = { "--index-url", "https://pypi.org/simple" },
+        },
         ui = {
           border = "rounded",
           icons = {
@@ -163,6 +166,7 @@ return {
         capabilities = capabilities,
       })
       vim.lsp.config("lua_ls", {
+        root_markers = { ".luarc.json", ".luarc.jsonc", ".luacheckrc", ".stylua.toml", ".git" },
         settings = {
           Lua = {
             completion = {
@@ -214,6 +218,11 @@ return {
         },
       })
       vim.lsp.config("pyrefly", {
+        settings = {
+          python = {
+            pyrefly = { diagnosticMode = "workspace" },
+          },
+        },
         root_markers = {
           "pyrefly.toml",
           "pyproject.toml",

@@ -44,7 +44,9 @@ dry_output=$(rclone copy "$SRC" "$DST" "${RCLONE_FLAGS[@]}" \
 	--dry-run 2>&1)
 
 # Parse transfer summary from rclone output
-transferred=$(echo "$dry_output" | grep -oP 'Transferred:\s+\K[^,]+' | head -1)
+transferred=$(printf '%s\n' "$dry_output" | awk '
+	/Transferred:/ {sub(/^.*Transferred:[[:space:]]*/, ""); sub(/,.*/, ""); print; exit}
+')
 if [[ -n "$transferred" ]]; then
 	log_warn "Dry-run summary: $transferred would be restored"
 else

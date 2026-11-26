@@ -1,29 +1,61 @@
 {
+  "project_panel": {
+    "dock": "left"
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "git_panel": {
+    "dock": "left"
+  },
+  "edit_predictions": {
+    "mode": "subtle"
+  },
+  "completions": {
+    "lsp_insert_mode": "insert"
+  },
+  "agent": {
+    "dock": "right",
+    "default_model": {
+      "provider": "copilot_chat",
+      "model": "claude-sonnet-4.5"
+    },
+    "model_parameters": []
+  },
+  "icon_theme": "Catppuccin Mocha",
   "telemetry": {
+    "diagnostics": false,
     "metrics": false
   },
   "projects_online_by_default": false,
 
   "vim_mode": true,
 
-  "ui_font_size": 16,
+  "ui_font_size": 17.0,
   "ui_font_family": "Maple Mono NF Medium",
 
   "buffer_font_size": 16,
   "buffer_font_family": "Maple Mono NF Medium",
-  "buffer_line_height": {"custom": 1.1},
+  "buffer_line_height": { "custom": 1.1 },
 
-"terminal": {
+  "terminal": {
     "font_family": "Maple Mono NF Medium",
     "font_size": 16,
-    "line_height":{"custom": 1.1}
+    "line_height": { "custom": 1.1 }
   },
 
-  "agent_font_size": 16,
+  "agent_ui_font_size": 17.0,
 
   "theme": {
     "mode": "system",
-    "light": "One Light",
-    "dark": "One Dark"
+    "light": "Catppuccin Latte",
+    "dark": "Catppuccin Mocha"
+  },
+
+  "features": {
+    "edit_prediction_provider": "copilot"
   }
 }

@@ -1,0 +1,4 @@
+# PNPMfile — installed via `pnpm add --global <package>`
+@excalidraw-to-mermaid/cli
+eas-cli
+rimraf

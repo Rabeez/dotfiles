@@ -7,12 +7,41 @@ SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKUPS_DIR="$SCRIPT_DIR/backups"
 
 for lib in "$SCRIPTS_DIR"/lib/*.sh; do source "$lib"; done
+source "$SCRIPT_DIR/node_packages.sh"
 
 require_cmd gum
 
 log_header "External Tools Backup" "Dumping package lists to $BACKUPS_DIR"
 
 mkdir -p "$BACKUPS_DIR"
+
+backup_node_packages() {
+	local manager="$1"
+	local manifest="$2"
+	local install_example="$3"
+	local packages
+
+	if ! check_cmd "$manager"; then
+		log_warn "$manager not found — skipping $manager global package backup"
+		return
+	fi
+
+	log_debug "Backing up $manager global packages..."
+	if ! packages="$(list_global_node_packages "$manager")"; then
+		if [[ "$manager" == "yarn" ]]; then
+			log_warn "Unable to list Yarn globals (only Yarn Classic supports global packages)"
+		else
+			log_warn "Unable to list $manager global packages"
+		fi
+		return
+	fi
+
+	{
+		printf '# %s — installed via `%s`\n' "$manifest" "$install_example"
+		[[ -n "$packages" ]] && printf '%s\n' "$packages"
+	} >"$BACKUPS_DIR/$manifest"
+	log_info "$manifest written"
+}
 
 # --- Brew ---
 if check_cmd brew; then
@@ -52,26 +81,36 @@ if check_cmd uv; then
 	log_debug "Backing up UV tools..."
 	{
 		echo "# UVfile — installed via \`uv tool install <package>\`"
-		uv tool list 2>/dev/null | grep -E '^\S' | awk '{print $1}'
+		# uv also prints executable rows beginning with "-"; those are not packages.
+		uv tool list 2>/dev/null | awk 'NF >= 2 && $2 ~ /^v[0-9]/ {print $1}'
 	} >"$BACKUPS_DIR/UVfile"
 	log_info "UVfile written"
 else
 	log_warn "uv not found — skipping UV backup"
 fi
 
+# --- Node global packages ---
+backup_node_packages npm NPMfile "npm install --global <package>"
+backup_node_packages pnpm PNPMfile "pnpm add --global <package>"
+backup_node_packages yarn Yarnfile "yarn global add <package>"
+backup_node_packages bun Bunfile "bun add --global <package>"
+
 log_info "Backup complete — $(date '+%Y-%m-%d %H:%M:%S')"
 
 # =============================================================================
 # Untracked Warning Report
 # =============================================================================
-log_header "Untracked Detection" "Scanning for apps/tools not managed by brew, cargo, go, or uv"
+log_header "Untracked Detection" "Scanning for apps/tools not managed by package manifests"
 
 REPORT_FILE="$BACKUPS_DIR/untracked_report.txt"
 MISCFILE="$BACKUPS_DIR/Miscfile"
 untracked_apps=()
 untracked_bins=()
 
-brew_prefix="$(brew --prefix)"
+brew_prefix=""
+if check_cmd brew; then
+	brew_prefix="$(brew --prefix)"
+fi
 
 # --- Collect known apps from brew Caskroom + MAS ---
 known_apps=()
@@ -139,6 +178,30 @@ if [[ -d "$HOME/go/bin" ]]; then
 		managed_bins+=("$(basename "$b")")
 	done < <(find "$HOME/go/bin" -maxdepth 1 -type f 2>/dev/null)
 fi
+# Node package managers
+node_bin_dirs=()
+if check_cmd npm; then
+	npm_prefix="$(npm prefix --global 2>/dev/null || true)"
+	[[ -n "$npm_prefix" ]] && node_bin_dirs+=("$npm_prefix/bin")
+fi
+if check_cmd pnpm; then
+	pnpm_bin="$(pnpm bin --global 2>/dev/null || true)"
+	[[ -n "$pnpm_bin" ]] && node_bin_dirs+=("$pnpm_bin")
+fi
+if check_cmd yarn && [[ "$(yarn --version 2>/dev/null | cut -d. -f1)" == "1" ]]; then
+	yarn_bin="$(yarn global bin 2>/dev/null || true)"
+	[[ -n "$yarn_bin" ]] && node_bin_dirs+=("$yarn_bin")
+fi
+if check_cmd bun; then
+	bun_bin="$(bun pm bin --global 2>/dev/null || true)"
+	[[ -n "$bun_bin" ]] && node_bin_dirs+=("$bun_bin")
+fi
+for bin_dir in "${node_bin_dirs[@]:-}"; do
+	[[ -d "$bin_dir" ]] || continue
+	while IFS= read -r b; do
+		managed_bins+=("$(basename "$b")")
+	done < <(find "$bin_dir" -maxdepth 1 \( -type f -o -type l \) 2>/dev/null)
+done
 # Brew
 # Check /usr/local/bin and ~/.local/bin for orphans
 for bin_dir in /usr/local/bin "$HOME/.local/bin"; do
@@ -149,7 +212,7 @@ for bin_dir in /usr/local/bin "$HOME/.local/bin"; do
 		# Skip if managed by brew (symlink into brew prefix)
 		if [[ -L "$bin_path" ]]; then
 			link_target="$(readlink "$bin_path" 2>/dev/null || true)"
-			if [[ "$link_target" == *"$brew_prefix"* || "$link_target" == *"/Cellar/"* ]]; then
+			if [[ (-n "$brew_prefix" && "$link_target" == *"$brew_prefix"*) || "$link_target" == *"/Cellar/"* ]]; then
 				continue
 			fi
 		fi
@@ -177,7 +240,7 @@ done
 # --- Write report ---
 {
 	echo "# Untracked Report — $(date '+%Y-%m-%d %H:%M:%S')"
-	echo "# Items below are NOT managed by brew, cargo, go, uv, or listed in Miscfile."
+	echo "# Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile."
 	echo "# Add items to backups/Miscfile to suppress these warnings."
 	echo ""
 	echo "## Applications (/Applications)"

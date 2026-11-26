@@ -42,7 +42,11 @@ return {
           local filetype = args.match
 
           local language = vim.treesitter.language.get_lang(filetype) or filetype
-          if not vim.treesitter.language.add(language) then
+          local parser_ok, parser = pcall(vim.treesitter.language.add, language)
+          local query_ok, highlights = pcall(vim.treesitter.query.get, language, "highlights")
+          if not parser_ok or not parser or not query_ok or not highlights then
+            -- A leftover parser without queries must not disable Vim syntax.
+            vim.bo[buf].syntax = filetype
             return
           end
 

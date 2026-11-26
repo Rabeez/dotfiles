@@ -1,0 +1,7 @@
+{
+  "sync": {
+    "interval": 300000,
+    "initialDelay": 2000,
+    "disableForChild": true
+  }
+}

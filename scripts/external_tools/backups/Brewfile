@@ -1,9 +1,10 @@
 tap "aerobounce/tap"
+tap "anomalyco/tap", "https://github.com/anomalyco/homebrew-tap.git"
 tap "arl/arl"
 tap "buo/cask-upgrade"
 tap "d12frosted/emacs-plus"
 tap "eth-p/software"
-tap "felixkratz/formulae"
+tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae"
 tap "fsouza/prettierd"
 tap "gromgit/brewtils"
 tap "jesseduffield/lazydocker"
@@ -11,7 +12,6 @@ tap "jstkdng/programs"
 tap "nikitabobko/tap"
 tap "oven-sh/bun"
 tap "romkatv/powerlevel10k"
-tap "sst/tap"
 tap "th-ch/youtube-music"
 # Aquarium animation in ASCII art
 brew "asciiquarium"
@@ -99,6 +99,8 @@ brew "gum"
 brew "gzip"
 # Package compiler and linker metadata toolkit
 brew "pkgconf"
+# Agent multiplexer that lives in your terminal
+brew "herdr"
 # Tools and libraries to manipulate images in select formats
 brew "imagemagick"
 # JSON parser and validator with a CLI
@@ -125,10 +127,16 @@ brew "nbdime"
 brew "ninja"
 # Optimized BLAS library
 brew "openblas"
+# Search tool like grep and The Silver Searcher
+brew "ripgrep"
+# AI coding agent, built for the terminal
+brew "opencode"
 # Shell command parallelization utility
 brew "parallel"
 # Command-line tool to generate, analyze, convert and manipulate colors
 brew "pastel"
+# AI agent toolkit
+brew "pi-coding-agent"
 # Package management made easy
 brew "pixi"
 # Tool for managing OCI containers and pods
@@ -141,8 +149,6 @@ brew "poppler"
 brew "rclone"
 # Command-line toolbox for fancy output in the terminal
 brew "rich-cli"
-# Search tool like grep and The Silver Searcher
-brew "ripgrep"
 # Rust toolchain installer
 brew "rustup"
 # Smart session manager for the terminal
@@ -201,8 +207,30 @@ brew "zoxide"
 brew "zsh-autosuggestions"
 # Better and friendly vi(vim) mode plugin for ZSH
 brew "zsh-vi-mode"
+# User Defaults Plist → Shell Script converter with Regex filtering
+brew "aerobounce/tap/ds"
+# Git in your tmux status bar.
+brew "arl/arl/gitmux"
+# Quickly search through and highlight files using ripgrep
+brew "eth-p/software/bat-extras-batgrep"
+# A window border system for macOS
+brew "felixkratz/formulae/borders"
+# Custom macOS statusbar with shell plugin, interaction and graph support
+brew "felixkratz/formulae/sketchybar"
+# prettier, on SPEED!
+brew "fsouza/prettierd/prettierd"
+# Interactive TUI for Homebrew
+brew "gromgit/brewtils/taproom"
+# A simple terminal UI for docker, written in Go
+brew "jesseduffield/lazydocker/lazydocker"
+# Drop in replacement for ueberzug written in C++
+brew "jstkdng/programs/ueberzugpp"
+# Incredibly fast JavaScript runtime, bundler, transpiler and package manager - all in one.
+brew "oven-sh/bun/bun"
 # Password manager that keeps all passwords secure behind one password
 cask "1password"
+# AeroSpace is an i3-like tiling window manager for macOS
+cask "nikitabobko/tap/aerospace"
 # Menu bar tool to limit maximum charging percentage
 cask "aldente"
 # Tools for building Android applications
@@ -234,8 +262,6 @@ cask "iina"
 cask "imageoptim"
 # Menu bar calendar
 cask "itsycal"
-# Menu bar manager
-cask "jordanbaird-ice@beta"
 # Keyboard customiser
 cask "karabiner-elements"
 # File archiver
@@ -270,6 +296,8 @@ cask "stremio"
 cask "sublime-text"
 # Dictation tool including LLM reformatting
 cask "superwhisper"
+# Menu bar manager
+cask "thaw@beta"
 # Utility to hide the notch
 cask "topnotch"
 # Open-source BitTorrent client
@@ -286,6 +314,8 @@ cask "wezterm@nightly"
 cask "windscribe"
 # REST, GraphQL and gRPC client
 cask "yaak"
+# YouTube Music Desktop App
+cask "th-ch/youtube-music/youtube-music"
 # Gecko based web browser
 cask "zen"
 # Video communication and virtual meeting platform

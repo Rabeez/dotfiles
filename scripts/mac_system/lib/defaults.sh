@@ -58,11 +58,39 @@ defaults_write_key() {
 		return 0
 	fi
 
-	# Delete existing key, then merge from plist
-	defaults delete "$domain" "$key" 2>/dev/null || true
-	/usr/libexec/PlistBuddy -c "Merge '$plist' '$key'" \
-		~/Library/Preferences/"$domain".plist 2>/dev/null ||
-		defaults import "$domain" "$plist"
+	# Merge the requested key into an export of the FULL current domain.
+	# Never import a key-only plist as a replacement for the whole domain.
+	local tmp
+	tmp="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-defaults.XXXXXX")" || return 1
+	if ! defaults export "$domain" - >"$tmp/current.plist" 2>/dev/null; then
+		log_error "Could not export $domain; not modifying it"
+		rm -f "$tmp/current.plist"
+		rmdir "$tmp"
+		return 1
+	fi
+	if ! python3 - "$tmp/current.plist" "$plist" "$key" "$tmp/merged.plist" <<'PY'
+import plistlib
+import sys
+from pathlib import Path
+
+current, source, key, destination = sys.argv[1:]
+data = plistlib.loads(Path(current).read_bytes())
+data[key] = plistlib.loads(Path(source).read_bytes())[key]
+Path(destination).write_bytes(plistlib.dumps(data))
+PY
+	then
+		log_error "Could not merge $key; not modifying $domain"
+		rm -f "$tmp/current.plist" "$tmp/merged.plist"
+		rmdir "$tmp"
+		return 1
+	fi
+	if ! defaults import "$domain" "$tmp/merged.plist"; then
+		rm -f "$tmp/current.plist" "$tmp/merged.plist"
+		rmdir "$tmp"
+		return 1
+	fi
+	rm -f "$tmp/current.plist" "$tmp/merged.plist"
+	rmdir "$tmp"
 	log_info "Wrote key: $domain $key from $plist"
 	((STATS_APPLIED++))
 }

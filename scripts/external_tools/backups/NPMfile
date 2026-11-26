@@ -1,0 +1,9 @@
+# NPMfile — installed via `npm install --global <package>`
+corepack
+eas-cli
+npm
+pnpm
+remark-cli
+remark-parse
+remark-stringify
+remark-wiki-link

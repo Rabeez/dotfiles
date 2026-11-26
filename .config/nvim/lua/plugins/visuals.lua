@@ -54,6 +54,7 @@ return {
       "echasnovski/mini.icons",
       "bwpge/lualine-pretty-path",
       "letieu/harpoon-lualine",
+      "AndreM222/copilot-lualine",
     },
     config = function()
       ---Check number of available tool updates in Mason
@@ -76,16 +77,6 @@ return {
         end
 
         return packages_outdated > 0 and tostring(packages_outdated) or ""
-      end
-
-      local function lualine_supermaven_status()
-        local running = require("supermaven-nvim.api").is_running()
-        if running then
-          return "󱙺 "
-        else
-          return "󱙻 "
-        end
-        return
       end
 
       ------Check number of attached LSP clients
@@ -206,7 +197,7 @@ return {
           lualine_c = {
             {
               "diagnostics",
-              icon = " ",
+              icon = " ",
               on_click = function()
                 vim.cmd("Trouble diagnostics filter.buf=0")
               end,
@@ -230,13 +221,9 @@ return {
           },
           lualine_x = {
             {
-              lualine_supermaven_status,
+              "copilot",
               on_click = function()
-                if require("supermaven-nvim.api").is_running() then
-                  vim.notify("Supermaven is running", vim.log.levels.INFO)
-                else
-                  vim.notify("Supermaven is not running", vim.log.levels.INFO)
-                end
+                require("copilot.status").status()
               end,
             },
             {
@@ -359,9 +346,7 @@ return {
   },
   {
     "folke/zen-mode.nvim",
-    opts = {
-      -- TODO: ensure wezterm & tmux status/tab bar is hidden when zen mode is triggered
-    },
+    opts = {},
   },
   -- {
   -- 	-- Highlight word instances under cursor

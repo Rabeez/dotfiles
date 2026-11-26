@@ -1,0 +1,11 @@
+{
+  "toolActivation": "eager",
+  "inlineToolDisplay": "rich",
+  "mainWindowRenderer": {
+    "horizontalSpacing": 0,
+    "compactResultMaxLines": 6
+  },
+  "fleetView": true,
+  "fleetViewPlacement": "belowEditor",
+  "asyncWidget": false
+}

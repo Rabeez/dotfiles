@@ -1,40 +1,54 @@
 return {
   {
-    "supermaven-inc/supermaven-nvim",
+    "copilotlsp-nvim/copilot-lsp",
+    init = function()
+      vim.g.copilot_nes_debounce = 500
+      vim.lsp.enable("copilot_ls")
+      vim.keymap.set("n", "<tab>", function()
+        local bufnr = vim.api.nvim_get_current_buf()
+        local state = vim.b[bufnr].nes_state
+        if state then
+          -- Try to jump to the start of the suggestion edit.
+          -- If already at the start, then apply the pending suggestion and jump to the end of the edit.
+          local _ = require("copilot-lsp.nes").walk_cursor_start_edit()
+            or (require("copilot-lsp.nes").apply_pending_nes() and require("copilot-lsp.nes").walk_cursor_end_edit())
+          return nil
+        else
+          -- Resolving the terminal's inability to distinguish between `TAB` and `<C-i>` in normal mode
+          return "<C-i>"
+        end
+      end, { desc = "Accept Copilot NES suggestion", expr = true })
+      vim.keymap.set("n", "<C-c>", function()
+        if not require("copilot-lsp.nes").clear() then
+          -- fallback to other functionality
+        end
+      end, { desc = "Clear Copilot suggestion or fallback" })
+    end,
+  },
+  {
+    "zbirenbaum/copilot.lua",
     event = "InsertEnter",
+    dependencies = {
+      "copilotlsp-nvim/copilot-lsp",
+    },
     config = function()
-      require("supermaven-nvim").setup({
-        keymaps = {
-          accept_suggestion = "<M-l>",
-          clear_suggestion = "<C-]>",
-          accept_word = "<M-w>",
+      require("copilot").setup({
+        panel = {
+          enabled = false,
         },
-        ignore_filetypes = {
-          -- cpp = true,
+        suggestion = {
+          enabled = true,
+          auto_trigger = false,
+          keymap = {
+            accept = "<M-l>",
+            accept_word = "<M-w>",
+            accept_line = false,
+            next = "<M-]>",
+            prev = "<M-[>",
+            dismiss = "<C-]>",
+          },
         },
-        -- color = {
-        --   suggestion_color = "#ffffff",
-        --   cterm = 244,
-        -- },
-        log_level = "off",
-        disable_inline_completion = false,
-        disable_keymaps = false,
-        condition = function()
-          -- condition to check for stopping supermaven, `true` means to stop supermaven when the condition is true.
-          return false
-        end,
       })
-      -- require("supermaven-nvim.api").use_free_version()
-      if not require("supermaven-nvim.api").is_running() then
-        require("supermaven-nvim.api").start()
-      end
-
-      vim.keymap.set(
-        "n",
-        "<leader>aa",
-        require("supermaven-nvim.api").toggle,
-        { noremap = true, silent = true, desc = "[A]I: Toggle AI completion" }
-      )
     end,
   },
 }

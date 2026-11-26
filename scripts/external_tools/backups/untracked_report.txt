@@ -1,5 +1,5 @@
-# Untracked Report — 2026-06-06 11:52:45
-# Items below are NOT managed by brew, cargo, go, uv, or listed in Miscfile.
+# Untracked Report — 2026-11-26 22:11:47
+# Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile.
 # Add items to backups/Miscfile to suppress these warnings.
 
 ## Applications (/Applications)
@@ -15,8 +15,8 @@
   Parsec
   PokeMMO
   qdigidoc4
-  Raycast Beta
   RetroArch
+  Rex
   Safari
   Seanime Denshi
   TinkerTool

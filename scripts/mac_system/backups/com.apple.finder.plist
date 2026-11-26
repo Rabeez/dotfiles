@@ -6,6 +6,297 @@
 	<dict>
 		<key>CustomViewStyleVersion</key>
 		<integer>1</integer>
+		<key>ExtendedListViewSettingsV2</key>
+		<dict>
+			<key>axTextSize</key>
+			<real>13.0</real>
+			<key>calculateAllSizes</key>
+			<false/>
+			<key>columns</key>
+			<array>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>identifier</key>
+					<string>name</string>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>346</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>ubiquity</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>35</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>dateModified</string>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>181</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>dateCreated</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>181</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>size</string>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>97</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>identifier</key>
+					<string>kind</string>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>115</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>identifier</key>
+					<string>label</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>100</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>identifier</key>
+					<string>version</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>75</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>identifier</key>
+					<string>comments</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>300</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>dateLastOpened</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>200</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>shareOwner</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>200</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>shareLastEditor</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>200</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>dateAdded</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>181</integer>
+				</dict>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>identifier</key>
+					<string>invitationStatus</string>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>210</integer>
+				</dict>
+			</array>
+			<key>iconSize</key>
+			<real>16.0</real>
+			<key>scrollPositionX</key>
+			<real>-159.0</real>
+			<key>scrollPositionY</key>
+			<real>0.0</real>
+			<key>showIconPreview</key>
+			<true/>
+			<key>sortColumn</key>
+			<string>name</string>
+			<key>textSize</key>
+			<real>13.0</real>
+			<key>useRelativeDates</key>
+			<true/>
+			<key>viewOptionsVersion</key>
+			<integer>1</integer>
+		</dict>
+		<key>ListViewSettings</key>
+		<dict>
+			<key>axTextSize</key>
+			<real>13.0</real>
+			<key>calculateAllSizes</key>
+			<false/>
+			<key>columns</key>
+			<dict>
+				<key>comments</key>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>index</key>
+					<integer>7</integer>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>300</integer>
+				</dict>
+				<key>dateCreated</key>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>index</key>
+					<integer>2</integer>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>181</integer>
+				</dict>
+				<key>dateLastOpened</key>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>index</key>
+					<integer>8</integer>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>200</integer>
+				</dict>
+				<key>dateModified</key>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>index</key>
+					<integer>1</integer>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>181</integer>
+				</dict>
+				<key>kind</key>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>index</key>
+					<integer>4</integer>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>115</integer>
+				</dict>
+				<key>label</key>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>index</key>
+					<integer>5</integer>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>100</integer>
+				</dict>
+				<key>name</key>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>index</key>
+					<integer>0</integer>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>346</integer>
+				</dict>
+				<key>size</key>
+				<dict>
+					<key>ascending</key>
+					<false/>
+					<key>index</key>
+					<integer>3</integer>
+					<key>visible</key>
+					<true/>
+					<key>width</key>
+					<integer>97</integer>
+				</dict>
+				<key>version</key>
+				<dict>
+					<key>ascending</key>
+					<true/>
+					<key>index</key>
+					<integer>6</integer>
+					<key>visible</key>
+					<false/>
+					<key>width</key>
+					<integer>75</integer>
+				</dict>
+			</dict>
+			<key>iconSize</key>
+			<real>16.0</real>
+			<key>scrollPositionX</key>
+			<real>-159.0</real>
+			<key>scrollPositionY</key>
+			<real>0.0</real>
+			<key>showIconPreview</key>
+			<true/>
+			<key>sortColumn</key>
+			<string>name</string>
+			<key>textSize</key>
+			<real>13.0</real>
+			<key>useRelativeDates</key>
+			<true/>
+			<key>viewOptionsVersion</key>
+			<integer>1</integer>
+		</dict>
 		<key>WindowState</key>
 		<dict>
 			<key>ContainerShowSidebar</key>
@@ -13,17 +304,17 @@
 			<key>ShowSidebar</key>
 			<true/>
 			<key>ShowStatusBar</key>
-			<false/>
+			<true/>
 			<key>ShowTabView</key>
 			<false/>
 			<key>ShowToolbar</key>
 			<true/>
 			<key>WindowBounds</key>
-			<string>{{855, 3}, {853, 1063}}</string>
+			<string>{{2, 3}, {1706, 1063}}</string>
 		</dict>
 	</dict>
 	<key>CopyProgressWindowLocation</key>
-	<string>{655, 295}</string>
+	<string>{1709, 1080}</string>
 	<key>DataSeparatedDisplayNameCache</key>
 	<string></string>
 	<key>DesktopViewSettings</key>
@@ -129,7 +420,7 @@
 				<key>identifier</key>
 				<string>dateModified</string>
 				<key>visible</key>
-				<false/>
+				<true/>
 				<key>width</key>
 				<integer>181</integer>
 			</dict>
@@ -249,7 +540,7 @@
 		<key>showIconPreview</key>
 		<true/>
 		<key>sortColumn</key>
-		<string>dateAdded</string>
+		<string>dateModified</string>
 		<key>textSize</key>
 		<real>13.0</real>
 		<key>useRelativeDates</key>
@@ -738,6 +1029,17 @@
 	<integer>1</integer>
 	<key>FXDesktopVolumePositions</key>
 	<dict>
+		<key>Kindle_0x1.a5455p+27</key>
+		<dict>
+			<key>AnchorRelativeTo</key>
+			<integer>2</integer>
+			<key>ScreenID</key>
+			<integer>0</integer>
+			<key>xRelative</key>
+			<integer>-66</integer>
+			<key>yRelative</key>
+			<integer>-474</integer>
+		</dict>
 		<key>Loom 0.269.3-arm64_0x1.68ac80afb3ee8p+29</key>
 		<dict>
 			<key>AnchorRelativeTo</key>
@@ -804,6 +1106,17 @@
 			<key>yRelative</key>
 			<integer>78</integer>
 		</dict>
+		<key>Open-EID_0x1.813132dacf2ebp+29</key>
+		<dict>
+			<key>AnchorRelativeTo</key>
+			<integer>1</integer>
+			<key>ScreenID</key>
+			<integer>0</integer>
+			<key>xRelative</key>
+			<integer>-66</integer>
+			<key>yRelative</key>
+			<integer>414</integer>
+		</dict>
 		<key>PokeMMO_0x1.66d15708p+29</key>
 		<dict>
 			<key>AnchorRelativeTo</key>
@@ -836,6 +1149,17 @@
 			<integer>-65</integer>
 			<key>yRelative</key>
 			<integer>414</integer>
+		</dict>
+		<key>Rex_0x1.85bd332p+29</key>
+		<dict>
+			<key>AnchorRelativeTo</key>
+			<integer>2</integer>
+			<key>ScreenID</key>
+			<integer>0</integer>
+			<key>xRelative</key>
+			<integer>-66</integer>
+			<key>yRelative</key>
+			<integer>-474</integer>
 		</dict>
 		<key>Seanime Denshi 3.0.0-arm64_0x1.75bcc937c6b65p+29</key>
 		<dict>
@@ -880,6 +1204,28 @@
 			<integer>-66</integer>
 			<key>yRelative</key>
 			<integer>302</integer>
+		</dict>
+		<key>Stremio_0x1.8314fa28p+29</key>
+		<dict>
+			<key>AnchorRelativeTo</key>
+			<integer>1</integer>
+			<key>ScreenID</key>
+			<integer>0</integer>
+			<key>xRelative</key>
+			<integer>-66</integer>
+			<key>yRelative</key>
+			<integer>526</integer>
+		</dict>
+		<key>Stremio_0x1.843f052p+29</key>
+		<dict>
+			<key>AnchorRelativeTo</key>
+			<integer>1</integer>
+			<key>ScreenID</key>
+			<integer>0</integer>
+			<key>xRelative</key>
+			<integer>-66</integer>
+			<key>yRelative</key>
+			<integer>526</integer>
 		</dict>
 		<key>TinkerTool 10_0x1.0a48f8b8p+29</key>
 		<dict>
@@ -1323,6 +1669,7 @@
 			<string>com.apple.finder.ACTN</string>
 			<string>NSToolbarSpaceItem</string>
 			<string>com.apple.finder.SRCH</string>
+			<string>com.apple.finder.SIRI</string>
 		</array>
 		<key>TB Display Mode</key>
 		<integer>2</integer>
@@ -1349,19 +1696,60 @@
 	<key>RecentMoveAndCopyDestinations</key>
 	<array>
 		<string>file:///Applications/</string>
+		<string>file:///Users/rabeezriaz/Programming/ThirdParty/</string>
+		<string>file:///Users/rabeezriaz/Programming/Probe/kindle_koreader_simpleui_completed_books/</string>
 		<string>file:///Users/rabeezriaz/Programming/rabeez.github.io/public/</string>
 		<string>file:///Users/rabeezriaz/Downloads/ukvisa/</string>
 		<string>file:///Users/rabeezriaz/Programming/</string>
 		<string>file:///Users/rabeezriaz/Downloads/ft_fin_docs/</string>
 		<string>file:///Users/rabeezriaz/Pictures/ft/</string>
 		<string>file:///Users/rabeezriaz/tools/</string>
-		<string>file:///Users/rabeezriaz/</string>
-		<string>file:///Users/rabeezriaz/Downloads/estonia/</string>
 	</array>
 	<key>RecentsArrangeGroupViewBy</key>
 	<string>Date Last Opened</string>
 	<key>SGTRecentFileSearches</key>
 	<array>
+		<dict>
+			<key>attributes</key>
+			<array>
+				<string>kMDItemContentTypeTree</string>
+			</array>
+			<key>enforceStrictMatch</key>
+			<true/>
+			<key>exactMatch</key>
+			<false/>
+			<key>name</key>
+			<string>JPEG image</string>
+			<key>scope</key>
+			<integer>3</integer>
+			<key>type</key>
+			<string>com.apple.finder</string>
+			<key>values</key>
+			<array>
+				<string>public.jpeg</string>
+			</array>
+		</dict>
+		<dict>
+			<key>attributes</key>
+			<array>
+				<string>kMDItemContentTypeTree</string>
+				<string>kMDItemKind</string>
+			</array>
+			<key>enforceStrictMatch</key>
+			<true/>
+			<key>exactMatch</key>
+			<false/>
+			<key>name</key>
+			<string>PNG image</string>
+			<key>scope</key>
+			<integer>3</integer>
+			<key>type</key>
+			<string>com.apple.finder</string>
+			<key>values</key>
+			<array>
+				<string>public.png</string>
+			</array>
+		</dict>
 		<dict>
 			<key>attributes</key>
 			<array>
@@ -1414,7 +1802,7 @@
 			<key>ShowSidebar</key>
 			<true/>
 			<key>ShowStatusBar</key>
-			<false/>
+			<true/>
 			<key>ShowTabView</key>
 			<false/>
 			<key>ShowToolbar</key>

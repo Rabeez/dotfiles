@@ -1,0 +1,274 @@
+/*
+ * Catppuccin theme for marimo — Latte (light) / Mocha (dark).
+ *
+ * marimo uses shadcn-style semantic tokens (consumed as RAW colors, e.g.
+ * var(--background), var(--popover)) and toggles a `.dark` class on the root
+ * element from display.theme. We override those tokens directly:
+ *   :root  -> Catppuccin Latte (light)
+ *   .dark  -> Catppuccin Mocha (dark)
+ *
+ * Surfaces covered (all resolve from these tokens, verified against the JS
+ * bundle index-*.css):
+ *   - app background/foreground            --background / --foreground
+ *   - cards / dialogs / modals             --card
+ *   - popovers, menus, dropdowns,          --popover
+ *     command palette, tooltips,
+ *     autocomplete
+ *   - editor + side panels / file tree     --cm-background
+ *   - muted chips, lint tooltips, hovers   --muted / --accent / --secondary
+ *   - borders / inputs / focus ring        --border / --input / --ring
+ *   - primary accent (buttons, run)        --primary
+ *   - links, errors, success, stale        --link / --error / --success / --stale
+ *   - action highlight (AI/edit banner)    --action
+ *   - CodeMirror selection/reference/search --cm-*
+ *
+ * theme = "system" makes marimo add/remove `.dark` from macOS appearance,
+ * which set-theme.sh flips via osascript. No switcher code needed.
+ * Loaded via [display].custom_css (absolute path) in ~/.config/marimo/marimo.toml.
+ * CSS is re-read per request; a browser hard-refresh applies changes.
+ */
+
+/* ============================ LIGHT — Latte ============================ */
+/*
+ * marimo defines its theme tokens on the selector `.marimo, :root` using
+ * light-dark(). Overriding on plain `:root`/`.dark` ties on specificity and
+ * loses to marimo by source order (menus/command-palette/popovers are portaled
+ * and pick up marimo's values). We therefore match/exceed marimo's selectors:
+ *   light -> `:root, .marimo`
+ *   dark  -> `.dark, .dark .marimo, .marimo.dark`
+ * and set an explicit color-scheme so native light-dark() elsewhere resolves.
+ */
+:root,
+.marimo {
+  /* Catppuccin Latte palette */
+  --ctp-rosewater: #dc8a78;
+  --ctp-flamingo:  #dd7878;
+  --ctp-pink:      #ea76cb;
+  --ctp-mauve:     #8839ef;
+  --ctp-red:       #d20f39;
+  --ctp-maroon:    #e64553;
+  --ctp-peach:     #fe640b;
+  --ctp-yellow:    #df8e1d;
+  --ctp-green:     #40a02b;
+  --ctp-teal:      #179299;
+  --ctp-sky:       #04a5e5;
+  --ctp-sapphire:  #209fb5;
+  --ctp-blue:      #1e66f5;
+  --ctp-lavender:  #7287fd;
+  --ctp-text:      #4c4f69;
+  --ctp-subtext1:  #5c5f77;
+  --ctp-subtext0:  #6c6f85;
+  --ctp-overlay2:  #7c7f93;
+  --ctp-overlay1:  #8c8fa1;
+  --ctp-overlay0:  #9ca0b0;
+  --ctp-surface2:  #acb0be;
+  --ctp-surface1:  #bcc0cc;
+  --ctp-surface0:  #ccd0da;
+  --ctp-base:      #eff1f5;
+  --ctp-mantle:    #e6e9ef;
+  --ctp-crust:     #dce0e8;
+
+  /* --- marimo semantic tokens -> Latte --- */
+  --background: var(--ctp-base);
+  --foreground: var(--ctp-text);
+
+  --card: var(--ctp-crust);
+  --card-foreground: var(--ctp-text);
+  --popover: var(--ctp-crust);
+  --popover-foreground: var(--ctp-text);
+
+  --primary: var(--ctp-mauve);
+  --primary-foreground: var(--ctp-base);
+  --secondary: var(--ctp-surface0);
+  --secondary-foreground: var(--ctp-text);
+
+  --muted: var(--ctp-surface0);
+  --muted-foreground: var(--ctp-subtext0);
+  --accent: var(--ctp-surface1);
+  --accent-foreground: var(--ctp-text);
+
+  --border: var(--ctp-surface2);
+  --input: var(--ctp-surface2);
+  --ring: var(--ctp-mauve);
+
+  --destructive: var(--ctp-red);
+  --destructive-foreground: var(--ctp-base);
+  --error: var(--ctp-red);
+  --error-foreground: var(--ctp-base);
+  --success: var(--ctp-green);
+  --success-foreground: var(--ctp-base);
+  --stale: #df8e1d40;                 /* yellow @ 25% */
+
+  --action: var(--ctp-surface0);      /* subtle highlight banner */
+  --action-hover: var(--ctp-surface1);
+  --action-foreground: var(--ctp-text);
+
+  --link: var(--ctp-blue);
+  --link-visited: var(--ctp-mauve);
+
+  /* editor + side panels / file tree background */
+  --cm-background: var(--ctp-base);
+  --cm-comment: var(--ctp-overlay1);
+  --cm-selection-background-light: #7287fd40;   /* lavender @ 25% */
+  --cm-reactive-reference-color-light: var(--ctp-sapphire);
+  --cm-reactive-reference-border-color: var(--ctp-surface2);
+  --cm-search-match-background-light: #40a02b40; /* green @ 25% */
+
+  /* shadows tuned for light */
+  --base-shadow: #9ca0b066;
+  --base-shadow-darker: #9ca0b099;
+
+  /* Radix gray/slate/sage scales -> Catppuccin Latte ramp.
+     Panels (sidebar/file tree) use bg-(--slate-1) etc., so these must be
+     overridden or those surfaces fall back to Radix defaults (near-black). */
+  --slate-1:  var(--ctp-base);      --sage-1:  var(--ctp-base);      --gray-1:  var(--ctp-base);
+  --slate-2:  var(--ctp-mantle);    --sage-2:  var(--ctp-mantle);    --gray-2:  var(--ctp-mantle);
+  --slate-3:  var(--ctp-crust);     --sage-3:  var(--ctp-crust);     --gray-3:  var(--ctp-crust);
+  --slate-4:  var(--ctp-surface0);  --sage-4:  var(--ctp-surface0);  --gray-4:  var(--ctp-surface0);
+  --slate-5:  var(--ctp-surface0);  --sage-5:  var(--ctp-surface0);  --gray-5:  var(--ctp-surface0);
+  --slate-6:  var(--ctp-surface1);  --sage-6:  var(--ctp-surface1);  --gray-6:  var(--ctp-surface1);
+  --slate-7:  var(--ctp-surface1);  --sage-7:  var(--ctp-surface1);  --gray-7:  var(--ctp-surface1);
+  --slate-8:  var(--ctp-surface2);  --sage-8:  var(--ctp-surface2);  --gray-8:  var(--ctp-surface2);
+  --slate-9:  var(--ctp-overlay0);  --sage-9:  var(--ctp-overlay0);  --gray-9:  var(--ctp-overlay0);
+  --slate-10: var(--ctp-overlay1);  --sage-10: var(--ctp-overlay1);  --gray-10: var(--ctp-overlay1);
+  --slate-11: var(--ctp-subtext0);  --sage-11: var(--ctp-subtext0);  --gray-11: var(--ctp-subtext0);
+  --slate-12: var(--ctp-text);      --sage-12: var(--ctp-text);      --gray-12: var(--ctp-text);
+
+  /* fonts */
+  --marimo-monospace-font: "JetBrainsMono Nerd Font", ui-monospace, monospace;
+  --monospace-font: "JetBrainsMono Nerd Font", ui-monospace, monospace;
+
+  color-scheme: light;
+}
+
+/* ============================ DARK — Mocha ============================ */
+.dark,
+.dark .marimo,
+.marimo.dark {
+  /* Catppuccin Mocha palette */
+  --ctp-rosewater: #f5e0dc;
+  --ctp-flamingo:  #f2cdcd;
+  --ctp-pink:      #f5c2e7;
+  --ctp-mauve:     #cba6f7;
+  --ctp-red:       #f38ba8;
+  --ctp-maroon:    #eba0ac;
+  --ctp-peach:     #fab387;
+  --ctp-yellow:    #f9e2af;
+  --ctp-green:     #a6e3a1;
+  --ctp-teal:      #94e2d5;
+  --ctp-sky:       #89dceb;
+  --ctp-sapphire:  #74c7ec;
+  --ctp-blue:      #89b4fa;
+  --ctp-lavender:  #b4befe;
+  --ctp-text:      #cdd6f4;
+  --ctp-subtext1:  #bac2de;
+  --ctp-subtext0:  #a6adc8;
+  --ctp-overlay2:  #9399b2;
+  --ctp-overlay1:  #7f849c;
+  --ctp-overlay0:  #6c7086;
+  --ctp-surface2:  #585b70;
+  --ctp-surface1:  #45475a;
+  --ctp-surface0:  #313244;
+  --ctp-base:      #1e1e2e;
+  --ctp-mantle:    #181825;
+  --ctp-crust:     #11111b;
+
+  /* --- marimo semantic tokens -> Mocha --- */
+  --background: var(--ctp-base);
+  --foreground: var(--ctp-text);
+
+  --card: var(--ctp-mantle);
+  --card-foreground: var(--ctp-text);
+  --popover: var(--ctp-mantle);
+  --popover-foreground: var(--ctp-text);
+
+  --primary: var(--ctp-mauve);
+  --primary-foreground: var(--ctp-crust);
+  --secondary: var(--ctp-surface0);
+  --secondary-foreground: var(--ctp-text);
+
+  --muted: var(--ctp-surface0);
+  --muted-foreground: var(--ctp-subtext0);
+  --accent: var(--ctp-surface1);
+  --accent-foreground: var(--ctp-text);
+
+  --border: var(--ctp-surface1);
+  --input: var(--ctp-surface2);
+  --ring: var(--ctp-mauve);
+
+  --destructive: var(--ctp-red);
+  --destructive-foreground: var(--ctp-crust);
+  --error: var(--ctp-red);
+  --error-foreground: var(--ctp-crust);
+  --success: var(--ctp-green);
+  --success-foreground: var(--ctp-crust);
+  --stale: #f9e2af40;                 /* yellow @ 25% */
+
+  --action: var(--ctp-surface0);
+  --action-hover: var(--ctp-surface1);
+  --action-foreground: var(--ctp-text);
+
+  --link: var(--ctp-blue);
+  --link-visited: var(--ctp-mauve);
+
+  /* editor + side panels / file tree background */
+  --cm-background: var(--ctp-base);
+  --cm-comment: var(--ctp-overlay0);
+  --cm-selection-background-dark: #b4befe40;    /* lavender @ 25% */
+  --cm-search-match-background-dark: #a6e3a170;  /* green @ ~44% */
+  --cm-search-match-selected-background-dark: #89b4fa88;
+  --cm-reactive-reference-color-dark: var(--ctp-sapphire);
+  --cm-reactive-reference-border-color: var(--ctp-surface2);
+
+  /* shadows tuned for dark */
+  --base-shadow: #11111b99;
+  --base-shadow-darker: #11111bcc;
+
+  /* Radix gray/slate/sage scales -> Catppuccin Mocha ramp.
+     step 1 = darkest surface (sidebar/file tree bg), 12 = brightest text. */
+  --slate-1:  var(--ctp-mantle);    --sage-1:  var(--ctp-mantle);    --gray-1:  var(--ctp-mantle);
+  --slate-2:  var(--ctp-base);      --sage-2:  var(--ctp-base);      --gray-2:  var(--ctp-base);
+  --slate-3:  var(--ctp-surface0);  --sage-3:  var(--ctp-surface0);  --gray-3:  var(--ctp-surface0);
+  --slate-4:  var(--ctp-surface0);  --sage-4:  var(--ctp-surface0);  --gray-4:  var(--ctp-surface0);
+  --slate-5:  var(--ctp-surface1);  --sage-5:  var(--ctp-surface1);  --gray-5:  var(--ctp-surface1);
+  --slate-6:  var(--ctp-surface1);  --sage-6:  var(--ctp-surface1);  --gray-6:  var(--ctp-surface1);
+  --slate-7:  var(--ctp-surface2);  --sage-7:  var(--ctp-surface2);  --gray-7:  var(--ctp-surface2);
+  --slate-8:  var(--ctp-surface2);  --sage-8:  var(--ctp-surface2);  --gray-8:  var(--ctp-surface2);
+  --slate-9:  var(--ctp-overlay0);  --sage-9:  var(--ctp-overlay0);  --gray-9:  var(--ctp-overlay0);
+  --slate-10: var(--ctp-overlay1);  --sage-10: var(--ctp-overlay1);  --gray-10: var(--ctp-overlay1);
+  --slate-11: var(--ctp-subtext0);  --sage-11: var(--ctp-subtext0);  --gray-11: var(--ctp-subtext0);
+  --slate-12: var(--ctp-text);      --sage-12: var(--ctp-text);      --gray-12: var(--ctp-text);
+
+  color-scheme: dark;
+}
+
+/* ===================== Accent touches (both modes) ===================== */
+a.hyperlink,
+.marimo a:not(.hyperlink-button) {
+  color: var(--ctp-blue);
+}
+
+.marimo .cm-editor.cm-focused {
+  outline-color: var(--ctp-mauve);
+}
+
+/* inline code in markdown output */
+.marimo .prose code {
+  color: var(--ctp-peach);
+  background-color: var(--ctp-surface0);
+}
+
+/* scrollbars pick up the palette instead of default gray */
+.marimo ::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb {
+  background-color: var(--ctp-surface1);
+  border-radius: 6px;
+}
+.marimo ::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ctp-surface2);
+}
+.marimo ::-webkit-scrollbar,
+::-webkit-scrollbar {
+  background-color: transparent;
+}

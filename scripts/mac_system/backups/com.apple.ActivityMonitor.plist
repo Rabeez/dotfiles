@@ -172,7 +172,7 @@
 	<key>NSWindow Frame ProcessInspector</key>
 	<string>32 3 1676 1063 0 0 1710 1074 </string>
 	<key>NSWindow Frame main window</key>
-	<string>2 3 1706 1063 0 0 1710 1074 </string>
+	<string>32 3 1676 1063 0 0 1710 1074 </string>
 	<key>OpenMainWindow</key>
 	<true/>
 	<key>SelectedTab</key>

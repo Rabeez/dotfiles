@@ -36,24 +36,31 @@ mkdir -p "$BACKUP_DIR" "$PLISTS_DIR"
 
 count=0
 for domain in "${DOMAINS[@]}"; do
-	if defaults export "$domain" - 2>/dev/null | python3 "$SORT_PLIST" >"$BACKUP_DIR/${domain}.plist" 2>/dev/null; then
+	tmp="$(mktemp "$BACKUP_DIR/.${domain}.XXXXXX")" || exit 1
+	if defaults export "$domain" - 2>/dev/null | python3 "$SORT_PLIST" >"$tmp" 2>/dev/null &&
+		mv "$tmp" "$BACKUP_DIR/${domain}.plist"; then
 		log_info "Exported: $domain"
 		((count++))
 	else
-		log_warn "No defaults found for: $domain (skipping)"
-		rm -f "$BACKUP_DIR/${domain}.plist"
+		log_warn "Could not export: $domain (keeping previous backup)"
+		rm -f "$tmp"
 	fi
 done
 
 # Extract dock persistent-apps array
 if /usr/libexec/PlistBuddy -c "Print :persistent-apps" ~/Library/Preferences/com.apple.dock.plist &>/dev/null; then
-	defaults export com.apple.dock - | python3 -c "
+	tmp="$(mktemp "$PLISTS_DIR/.dock-apps.XXXXXX")" || exit 1
+	if defaults export com.apple.dock - | python3 -c "
 import plistlib, sys
 data = plistlib.loads(sys.stdin.buffer.read())
 out = {'persistent-apps': data.get('persistent-apps', [])}
 plistlib.dump(out, sys.stdout.buffer, fmt=plistlib.FMT_XML, sort_keys=True)
-" >"$PLISTS_DIR/dock-apps.plist"
-	log_info "Exported: dock persistent-apps"
+" >"$tmp" && mv "$tmp" "$PLISTS_DIR/dock-apps.plist"; then
+		log_info "Exported: dock persistent-apps"
+	else
+		log_warn "Could not export dock apps (keeping previous backup)"
+		rm -f "$tmp"
+	fi
 fi
 
 log_info "Backup complete: $count domains exported"

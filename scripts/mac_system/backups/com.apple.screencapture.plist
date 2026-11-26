@@ -5,7 +5,7 @@
 	<key>disable-shadow</key>
 	<true/>
 	<key>last-analytics-stamp</key>
-	<real>802300241.853348</real>
+	<real>816815122.16438</real>
 	<key>last-selection</key>
 	<dict>
 		<key>Height</key>
@@ -23,6 +23,10 @@
 	<string>~/Pictures/Screenshots</string>
 	<key>location-last</key>
 	<string>~/Pictures/Screenshots</string>
+	<key>location-screenrecording</key>
+	<string>~/Pictures/Screenshots</string>
+	<key>location-screenshot</key>
+	<string>~/Pictures/Screenshots</string>
 	<key>show-thumbnail</key>
 	<false/>
 	<key>showsClicks</key>
@@ -32,6 +36,10 @@
 	<key>style</key>
 	<string>display</string>
 	<key>target</key>
+	<string>file</string>
+	<key>target-screenrecording</key>
+	<string>file</string>
+	<key>target-screenshot</key>
 	<string>file</string>
 	<key>type</key>
 	<string>png</string>

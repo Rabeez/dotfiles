@@ -5,6 +5,17 @@
   "plugins": [
     "@mohak34/opencode-notifier@latest"
   ],
+  "tool_output": {
+    "max_lines": 200,
+    "max_bytes": 8192
+  },
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 8000
+    },
+    "buffer": 32768
+  },
   "formatter": {
     "ruff": {
       "disabled": true

@@ -7,6 +7,7 @@ SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKUPS_DIR="$SCRIPT_DIR/backups"
 
 for lib in "$SCRIPTS_DIR"/lib/*.sh; do source "$lib"; done
+source "$SCRIPT_DIR/node_packages.sh"
 
 require_cmd gum
 
@@ -19,6 +20,56 @@ installed=0
 skipped=0
 failed=0
 failed_names=()
+
+restore_node_packages() {
+	local manager="$1"
+	local manifest="$2"
+	local manifest_path="$BACKUPS_DIR/$manifest"
+	local installed_packages pkg
+	local -a install_command
+
+	if [[ ! -f "$manifest_path" ]]; then
+		log_warn "$manifest not found — skipping"
+		return
+	fi
+	if ! check_cmd "$manager"; then
+		log_warn "$manager not found — skipping $manifest restore"
+		return
+	fi
+
+	case "$manager" in
+	npm) install_command=(npm install --global) ;;
+	pnpm) install_command=(pnpm add --global) ;;
+	yarn) install_command=(yarn global add) ;;
+	bun) install_command=(bun add --global) ;;
+	esac
+
+	if ! installed_packages="$(list_global_node_packages "$manager")"; then
+		log_warn "Unable to list $manager global packages — skipping $manifest restore"
+		return
+	fi
+
+	log_debug "Restoring $manager global packages..."
+	while IFS= read -r pkg; do
+		[[ -z "$pkg" || "$pkg" == \#* ]] && continue
+		if printf '%s\n' "$installed_packages" | grep -Fqx -- "$pkg"; then
+			((skipped++))
+			continue
+		fi
+		if $DRY_RUN; then
+			log_debug "[dry-run] ${install_command[*]} $pkg"
+			((installed++))
+		else
+			if "${install_command[@]}" "$pkg" 2>/dev/null; then
+				((installed++))
+			else
+				((failed++))
+				failed_names+=("$manager:$pkg")
+				log_error "Failed to install $manager global package: $pkg"
+			fi
+		fi
+	done <"$manifest_path"
+}
 
 # --- Brew ---
 if [[ -f "$BACKUPS_DIR/Brewfile" ]]; then
@@ -101,10 +152,10 @@ if [[ -f "$BACKUPS_DIR/UVfile" ]]; then
 		log_warn "uv not found — skipping UV restore"
 	else
 		log_debug "Restoring UV tools..."
-		uv_installed=$(uv tool list 2>/dev/null | grep -E '^\S' | awk '{print $1}')
+		uv_installed=$(uv tool list 2>/dev/null | awk 'NF >= 2 && $2 ~ /^v[0-9]/ {print $1}')
 		while IFS= read -r pkg; do
-			[[ -z "$pkg" || "$pkg" == \#* ]] && continue
-			if echo "$uv_installed" | grep -qx "$pkg"; then
+			[[ -z "$pkg" || "$pkg" == \#* || "$pkg" == "-" ]] && continue
+			if printf '%s\n' "$uv_installed" | grep -Fqx -- "$pkg"; then
 				((skipped++))
 				continue
 			fi
@@ -125,6 +176,12 @@ if [[ -f "$BACKUPS_DIR/UVfile" ]]; then
 else
 	log_warn "UVfile not found — skipping"
 fi
+
+# --- Node global packages ---
+restore_node_packages npm NPMfile
+restore_node_packages pnpm PNPMfile
+restore_node_packages yarn Yarnfile
+restore_node_packages bun Bunfile
 
 # --- Summary ---
 if $DRY_RUN; then

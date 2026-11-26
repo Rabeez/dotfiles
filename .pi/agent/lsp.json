@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "pyrefly",
+      "enabled": true,
+      "include": ["**/*.py", "**/*.pyi"],
+      "rootMarkers": ["pyproject.toml", "pixi.toml", "setup.py", "requirements.txt", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/pyrefly",
+      "args": ["lsp"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".py": "python", ".pyi": "python" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    },
+    {
+      "id": "ruff",
+      "enabled": true,
+      "include": ["**/*.py", "**/*.pyi"],
+      "rootMarkers": ["pyproject.toml", "ruff.toml", ".ruff.toml", "pixi.toml", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/ruff",
+      "args": ["server"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".py": "python", ".pyi": "python" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "typescript-language-server",
+      "enabled": true,
+      "include": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx"],
+      "rootMarkers": ["package.json", "tsconfig.json", "jsconfig.json", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/typescript-language-server",
+      "args": ["--stdio"],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".js": "javascript",
+        ".jsx": "javascriptreact",
+        ".mjs": "javascript",
+        ".cjs": "javascript",
+        ".ts": "typescript",
+        ".tsx": "typescriptreact"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    },
+    {
+      "id": "gopls",
+      "enabled": true,
+      "include": ["**/*.go"],
+      "rootMarkers": ["go.work", "go.mod", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/gopls",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".go": "go" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "rust-analyzer",
+      "enabled": true,
+      "include": ["**/*.rs"],
+      "rootMarkers": ["Cargo.toml", "rust-project.json", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/rust-analyzer",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".rs": "rust" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    },
+    {
+      "id": "lua-language-server",
+      "enabled": true,
+      "include": ["**/*.lua"],
+      "rootMarkers": [".luarc.json", ".luarc.jsonc", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/lua-language-server",
+      "args": [],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".lua": "lua" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "bash-language-server",
+      "enabled": true,
+      "include": ["**/*.sh", "**/*.bash", "**/*.zsh"],
+      "rootMarkers": [".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/bash-language-server",
+      "args": ["start"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".sh": "shellscript", ".bash": "shellscript", ".zsh": "shellscript" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1500
+    },
+    {
+      "id": "json-language-server",
+      "enabled": true,
+      "include": ["**/*.json", "**/*.jsonc"],
+      "rootMarkers": ["package.json", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/vscode-json-language-server",
+      "args": ["--stdio"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".json": "json", ".jsonc": "jsonc" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1000
+    },
+    {
+      "id": "yaml-language-server",
+      "enabled": true,
+      "include": ["**/*.yaml", "**/*.yml"],
+      "rootMarkers": [".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/yaml-language-server",
+      "args": ["--stdio"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".yaml": "yaml", ".yml": "yaml" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1000
+    },
+    {
+      "id": "taplo",
+      "enabled": true,
+      "include": ["**/*.toml"],
+      "rootMarkers": ["taplo.toml", ".taplo.toml", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/taplo",
+      "args": ["lsp", "stdio"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".toml": "toml" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 1000
+    },
+    {
+      "id": "clangd",
+      "enabled": true,
+      "include": ["**/*.c", "**/*.h", "**/*.cc", "**/*.cpp", "**/*.cxx", "**/*.hpp"],
+      "rootMarkers": ["compile_commands.json", ".clangd", ".git"],
+      "bin": "/Users/rabeezriaz/.local/share/nvim/mason/bin/clangd",
+      "args": ["--background-index"],
+      "cwd": "{root}",
+      "languageIdByExtension": {
+        ".c": "c",
+        ".h": "c",
+        ".cc": "cpp",
+        ".cpp": "cpp",
+        ".cxx": "cpp",
+        ".hpp": "cpp"
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    }
+  ]
+}

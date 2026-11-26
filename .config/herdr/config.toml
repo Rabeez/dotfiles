@@ -129,13 +129,8 @@ goto = ""
 
 # --- Misc ------------------------------------------------------------------
 edit_scrollback = "prefix+e"
-# ctrl+s is a direct (prefix-less) binding, so herdr consumes it before it
-# reaches the pane's pty -- it never becomes XOFF inside herdr. `stty -ixon`
-# in .zshrc disables flow control anyway, which also frees ctrl+s outside
-# herdr. Nothing in the Neovim config binds <C-s>.
-# ctrl+s toggles between full sidebar and fully hidden (zero width).
-# No compact/icon-rail state — either all the info or all the pane width.
-toggle_sidebar = ["prefix+b", "ctrl+s"]
+# Leave ctrl+s available to applications (including Neovim signature help).
+toggle_sidebar = "prefix+b"
 reload_config = "prefix+shift+r"
 detach = "prefix+q"
 settings = "prefix+s"

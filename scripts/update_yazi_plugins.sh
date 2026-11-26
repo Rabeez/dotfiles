@@ -1,38 +1,33 @@
 #!/usr/bin/env bash
-# update_yazi_plugins.sh — remove managed plugins and re-install via ya pkg
-set -uo pipefail
+# update_yazi_plugins.sh — reinstall yazi plugins from pinned package.toml
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/.."
+
 for lib in "$SCRIPT_DIR"/lib/*.sh; do source "$lib"; done
 
 require_cmd gum ya
 
-PLUGINS_DIR=".config/yazi/plugins"
 PACKAGE_TOML=".config/yazi/package.toml"
+PLUGINS_DIR=".config/yazi/plugins"
 
-if [[ "${1:-}" == "-f" ]]; then
-	log_debug "Removing managed plugins and upgrading..."
+trap 'log_error "Plugin update failed at line $LINENO"' ERR
 
-	# Get list of managed plugins from package.toml
-	managed=$(grep 'use' "$PACKAGE_TOML" | sed 's|.*/||' | tr -d '"' | sed 's/plugins://' | xargs -I {} echo "{}.yazi" | sort)
-
-	# Remove only managed plugins (leave local/custom ones intact)
-	for dir in "$PLUGINS_DIR"/*.yazi; do
-		name=$(basename "$dir")
-		if echo "$managed" | grep -qx "$name"; then
-			rm -rf "$dir"
-		else
-			log_debug "Keeping local plugin: $name"
-		fi
-	done
-
-	# Clear stale package cache to avoid "failed to read plugin directory" errors
-	rm -rf ~/.cache/yazi/packages/
-
+case "${1:-}" in
+-f)
+	log_debug "Installing pinned plugins from $PACKAGE_TOML..."
+	ya pkg install --discard
+	log_info "Plugin install complete (local plugins and package cache preserved)"
+	;;
+-u)
+	log_warn "Upgrading plugin pins in $PACKAGE_TOML — review yazi config after breaking changes"
 	ya pkg upgrade
+	ya pkg install --discard
 	log_info "Plugin upgrade complete"
-else
-	log_warn "Run with -f to execute commands"
-	log_info "Local (unmanaged) plugins will be preserved."
-	log_info "Managed plugins will be removed and re-installed via 'ya pkg upgrade'."
-fi
+	;;
+*)
+	log_warn "Run with -f to reinstall pinned plugins, or -u to upgrade pins first"
+	log_info "Local (unmanaged) plugins are preserved; the package cache is kept as a fallback"
+	;;
+esac

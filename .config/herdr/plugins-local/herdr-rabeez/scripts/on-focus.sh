@@ -30,19 +30,19 @@ mru="$state_dir/mru"
 
 # --- 1. MRU stack ----------------------------------------------------------
 if [ "$no_mru" -eq 0 ]; then
-  prev=""
-  [ -r "$mru" ] && IFS= read -r prev < "$mru"
-  if [ "$prev" != "$ws" ]; then
-    # current on line 1, previous on line 2
-    printf '%s\n%s\n' "$ws" "$prev" > "$mru"
-  fi
+	prev=""
+	[ -r "$mru" ] && IFS= read -r prev <"$mru"
+	if [ "$prev" != "$ws" ]; then
+		# current on line 1, previous on line 2
+		printf '%s\n%s\n' "$ws" "$prev" >"$mru"
+	fi
 
-  # --- 2. MRU sort: move focused workspace to top of sidebar ---------------
-  # Uses the socket API (workspace.move with insert_index=0) since there's no
-  # CLI command for this. One NDJSON request per connection, <1ms latency.
-  sock="${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}"
-  if [ -S "$sock" ]; then
-    python3 -c "
+	# --- 2. MRU sort: move focused workspace to top of sidebar ---------------
+	# Uses the socket API (workspace.move with insert_index=0) since there's no
+	# CLI command for this. One NDJSON request per connection, <1ms latency.
+	sock="${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}"
+	if [ -S "$sock" ]; then
+		python3 -c "
 import socket, json, sys
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 try:
@@ -54,7 +54,7 @@ try:
 except: pass
 finally: s.close()
 " "$sock" "$ws" 2>/dev/null &
-  fi
+	fi
 fi
 
 # --- 2. dir metadata token -------------------------------------------------
@@ -63,19 +63,19 @@ fi
 cwd=""
 ctx="${HERDR_PLUGIN_CONTEXT_JSON:-}"
 if [ -n "$ctx" ]; then
-  # Pure bash JSON extraction — no jq fork for latency.
-  if [[ $ctx =~ \"focused_pane_cwd\":\"([^\"]+)\" ]]; then
-    cwd="${BASH_REMATCH[1]}"
-  elif [[ $ctx =~ \"workspace_cwd\":\"([^\"]+)\" ]]; then
-    cwd="${BASH_REMATCH[1]}"
-  fi
+	# Pure bash JSON extraction — no jq fork for latency.
+	if [[ $ctx =~ \"focused_pane_cwd\":\"([^\"]+)\" ]]; then
+		cwd="${BASH_REMATCH[1]}"
+	elif [[ $ctx =~ \"workspace_cwd\":\"([^\"]+)\" ]]; then
+		cwd="${BASH_REMATCH[1]}"
+	fi
 fi
 # Fallback: query the workspace's first pane
 if [ -z "$cwd" ]; then
-  pane_info=$("$herdr" pane list 2>/dev/null)
-  if [[ $pane_info =~ \"workspace_id\":\"$ws\".*\"cwd\":\"([^\"]+)\" ]]; then
-    cwd="${BASH_REMATCH[1]}"
-  fi
+	pane_info=$("$herdr" pane list 2>/dev/null)
+	if [[ $pane_info =~ \"workspace_id\":\"$ws\".*\"cwd\":\"([^\"]+)\" ]]; then
+		cwd="${BASH_REMATCH[1]}"
+	fi
 fi
 [ -n "$cwd" ] || exit 0
 
@@ -85,14 +85,14 @@ fi
 # ~ -> ~
 short="${cwd/#$HOME/\~}"
 if [ "$short" = "~" ]; then
-  short="~"
+	short="~"
 else
-  short="${short##*/}"
+	short="${short##*/}"
 fi
 
 "$herdr" workspace report-metadata "$ws" \
-  --source rabeez.workspace \
-  --token "dir=  $short" >/dev/null 2>&1 || true
+	--source rabeez.workspace \
+	--token "dir=  $short" --token "cwd=$cwd" >/dev/null 2>&1 || true
 
 # --- 3. git metadata token ------------------------------------------------
 # Combine the branch icon (U+EC6F ) with the branch name and basic status,
@@ -100,28 +100,28 @@ fi
 # `$git` token that carries the nerd icon.
 git_str=""
 if git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
-  if [ -n "$branch" ]; then
-    # Count ahead/behind
-    upstream=$(git -C "$cwd" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)
-    ab=""
-    if [ -n "$upstream" ]; then
-      ahead=$(git -C "$cwd" rev-list --count '@{upstream}..HEAD' 2>/dev/null)
-      behind=$(git -C "$cwd" rev-list --count 'HEAD..@{upstream}' 2>/dev/null)
-      [ "${behind:-0}" -gt 0 ] && ab="↓${behind}"
-      [ "${ahead:-0}" -gt 0 ] && ab="${ab}↑${ahead}"
-    fi
-    # Dirty indicator
-    dirty=""
-    git -C "$cwd" diff --quiet HEAD -- 2>/dev/null || dirty=" *"
-    git_str=$'󰘬 '" ${branch}${ab:+ ${ab}}${dirty}"
-  fi
+	branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)
+	if [ -n "$branch" ]; then
+		# Count ahead/behind
+		upstream=$(git -C "$cwd" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)
+		ab=""
+		if [ -n "$upstream" ]; then
+			ahead=$(git -C "$cwd" rev-list --count '@{upstream}..HEAD' 2>/dev/null)
+			behind=$(git -C "$cwd" rev-list --count 'HEAD..@{upstream}' 2>/dev/null)
+			[ "${behind:-0}" -gt 0 ] && ab="↓${behind}"
+			[ "${ahead:-0}" -gt 0 ] && ab="${ab}↑${ahead}"
+		fi
+		# Dirty indicator
+		dirty=""
+		git -C "$cwd" diff --quiet HEAD -- 2>/dev/null || dirty=" *"
+		git_str=$'󰘬 '" ${branch}${ab:+ ${ab}}${dirty}"
+	fi
 fi
 
 if [ -n "$git_str" ]; then
-  "$herdr" workspace report-metadata "$ws" \
-    --source rabeez.workspace \
-    --token "git=$git_str" >/dev/null 2>&1 || true
+	"$herdr" workspace report-metadata "$ws" \
+		--source rabeez.workspace \
+		--token "git=$git_str" >/dev/null 2>&1 || true
 fi
 
 # --- 4. pane-level $dir token for agent sidebar rows ----------------------
@@ -129,7 +129,7 @@ fi
 # stamped on each pane for the agents section to display it.
 pane_id="${HERDR_PANE_ID:-}"
 if [ -n "$pane_id" ] && [ -n "$short" ]; then
-  "$herdr" pane report-metadata "$pane_id" \
-    --source rabeez.workspace \
-  --token "dir=  $short" >/dev/null 2>&1 || true
+	"$herdr" pane report-metadata "$pane_id" \
+		--source rabeez.workspace \
+		--token "dir=  $short" >/dev/null 2>&1 || true
 fi

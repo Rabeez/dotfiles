@@ -54,7 +54,7 @@ wait_for_server() {
 	local i=0
 	while ! herdr workspace list &>/dev/null; do
 		sleep 0.5
-		((i++))
+		i=$((i + 1))
 		if ((i > 40)); then
 			echo "ERROR: herdr server not responding after 20s" >&2
 			exit 1
@@ -70,8 +70,8 @@ echo "Server ready."
 # Create workspace, echo workspace_id
 create_ws() {
 	local cwd="$1" label="$2"
-	herdr workspace create --cwd "$cwd" --label "$label" --no-focus 2>&1 \
-		| jq -r '.result.workspace.workspace_id'
+	herdr workspace create --cwd "$cwd" --label "$label" --no-focus 2>&1 |
+		jq -r '.result.workspace.workspace_id'
 }
 
 # Create workspace, focus it, split into 3-pane layout

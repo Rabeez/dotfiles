@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pick.sh — tmux OpenCode agent picker.
+# pick.sh — tmux OpenCode/Pi agent picker.
 # Pipeline: extract.sh -> colorize.sh -> sort -> fzf.
 # On selection, switches to the chosen pane (across sessions/windows).
 #
@@ -24,8 +24,16 @@ else
 	_log_ts() { :; }
 fi
 
-command -v fzf >/dev/null 2>&1 || { echo "fzf not found" >&2; sleep 2; exit 1; }
-command -v jq  >/dev/null 2>&1 || { echo "jq not found"  >&2; sleep 2; exit 1; }
+command -v fzf >/dev/null 2>&1 || {
+	echo "fzf not found" >&2
+	sleep 2
+	exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+	echo "jq not found" >&2
+	sleep 2
+	exit 1
+}
 _log_ts prereq_done
 
 # --- theme-aware fzf colors --------------------------------------------------
@@ -58,17 +66,18 @@ _fzf_opts() {
 }
 
 # --- gather rows -------------------------------------------------------------
-# sort by mru_key (col 7) descending, then hide cols 1 & 7 in fzf
+# colorize emits: field1 = display line, field2 = pane_id, field3 = mru key.
+# sort by mru (col 3) descending.
 header_file=$(mktemp -t tmux-agent-header.XXXXXX)
 trap 'rm -f "$header_file"' EXIT
 export HEADER_FILE="$header_file"
 
 _log_ts pipeline_start
-rows=$("$extract" | "$colorize" | sort -t $'\t' -k7,7 -nr)
+rows=$("$extract" | "$colorize" | sort -t $'\t' -k3,3 -nr)
 _log_ts pipeline_done
 
 if [[ -z "$rows" ]]; then
-	echo "No OpenCode agent panes found." >&2
+	echo "No OpenCode or Pi agent panes found." >&2
 	sleep 2
 	exit 0
 fi
@@ -81,29 +90,31 @@ while IFS= read -r opt; do FZF_OPTS+=("$opt"); done < <(_fzf_opts)
 
 # fzf --bind='start:...' fires after fzf has drawn its initial UI. We use it
 # to record the "first paint" timestamp when timing is enabled.
-FZF_TIMING_BIND=()
 if [[ "$TIME_ENABLED" == 1 ]]; then
-	FZF_TIMING_BIND=(--bind "start:execute-silent(echo fzf_first_paint \$(gdate +%s%3N) >>$TIME_LOG)")
+	FZF_OPTS+=(--bind "start:execute-silent(echo fzf_first_paint \$(gdate +%s%3N) >>$TIME_LOG)")
 fi
 
 _log_ts fzf_launch
-selected=$(printf '%s\n' "$rows" \
-	| fzf "${FZF_OPTS[@]}" "${FZF_TIMING_BIND[@]}" \
-	      --delimiter=$'\t' \
-	      --with-nth='{2}  {3}  {4}  {5}  {6}' \
-	      --nth=2,3,4,5,6 \
-	      --prompt='  ' \
-	      --header="$header_line" \
-	      --header-first) || { _log_ts fzf_exit_no_select; exit 0; }
+selected=$(printf '%s\n' "$rows" |
+	fzf "${FZF_OPTS[@]}" \
+		--delimiter=$'\t' \
+		--with-nth=1 \
+		--tiebreak=begin \
+		--prompt='  ' \
+		--header="$header_line" \
+		--header-first) || {
+	_log_ts fzf_exit_no_select
+	exit 0
+}
 _log_ts fzf_selected
 
 [[ -z "$selected" ]] && exit 0
 
-pane_id=$(printf '%s' "$selected" | cut -f1)
+pane_id=$(printf '%s' "$selected" | cut -f2)
 [[ -z "$pane_id" ]] && exit 0
 
 # Switch focus. `switch-client` handles cross-session; the pane_id is unique
 # across all sessions so select-window/select-pane resolve unambiguously.
 tmux switch-client -t "$pane_id" 2>/dev/null || true
 tmux select-window -t "$pane_id" 2>/dev/null || true
-tmux select-pane   -t "$pane_id" 2>/dev/null || true
+tmux select-pane -t "$pane_id" 2>/dev/null || true

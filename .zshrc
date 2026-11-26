@@ -4,6 +4,9 @@
 # rather than "~/Library/Application\ Support/"
 export XDG_CONFIG_HOME="$HOME/.config"
 
+# eza v0.23 needs this explicitly for the agent-manifest filename icons.
+export EZA_CONFIG_DIR="$XDG_CONFIG_HOME/eza"
+
 # Ensure user-installed thirdparty tools are in path
 export PATH="/usr/local/bin:$PATH"
 
@@ -24,6 +27,9 @@ fi
 export HOMEBREW_NO_ENV_HINTS=1
 export HOMEBREW_NO_UPDATE_REPORT_NEW=1
 export HOMEBREW_NO_REQUIRE_TAP_TRUST=1
+
+# Enable the Zed notebook development workflow used by the shared config.
+export LOCAL_NOTEBOOK_DEV=1
 
 # User scripts
 export PATH="$HOME/dotfiles/scripts/:$PATH"
@@ -89,13 +95,18 @@ fi
 _theme_mode="dark"
 [[ -f "$HOME/.local/state/theme-mode" ]] && _theme_mode="$(cat "$HOME/.local/state/theme-mode")"
 
-_vivid_cache="$HOME/.cache/vivid-ls-colors"
-if [[ ! -f "$_vivid_cache" ]] && (($+commands[vivid])); then
-    mkdir -p "$(dirname "$_vivid_cache")"
-    local _vivid_flavor="catppuccin-mocha"
-    [[ "$_theme_mode" == "light" ]] && _vivid_flavor="catppuccin-latte"
-    vivid generate "$_vivid_flavor" >"$_vivid_cache"
-fi
+_set_pi_diff_theme() {
+    if [[ "$1" == "light" ]]; then
+        export DIFF_THEME="catppuccin-latte"
+    else
+        export DIFF_THEME="catppuccin-mocha"
+    fi
+}
+_set_pi_diff_theme "$_theme_mode"
+
+source "$HOME/dotfiles/scripts/lib/vivid_cache.sh"
+_vivid_cache="$(vivid_cache_path)"
+vivid_cache_ensure "$_theme_mode"
 if [[ -r "$_vivid_cache" ]]; then
     export LS_COLORS="$(<"$_vivid_cache")"
 fi
@@ -112,6 +123,7 @@ _refresh_theme_env() {
     local now_theme="$(cat "$HOME/.local/state/theme-mode" 2>/dev/null)"
     if [[ -n "$now_theme" && "$now_theme" != "$_current_theme" ]]; then
         source "$HOME/dotfiles/scripts/themes/fzf-${now_theme}.sh"
+        _set_pi_diff_theme "$now_theme"
         _current_theme="$now_theme"
     fi
 }
@@ -119,6 +131,7 @@ autoload -Uz add-zsh-hook
 add-zsh-hook precmd _refresh_theme_env
 
 export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.npm-global/bin:$PATH"
 
 # Aliases
 alias sz='source $HOME/.zshrc'
@@ -140,6 +153,17 @@ alias tgpt='tgpt -i -m --preprompt "Be specific and brief. Avoid detailed explan
 alias tmux_sesh_info='tmux display -p -F "#{session_name}:#{window_index}.#{pane_index}  #{pane_current_command}  #{pane_current_path}"'
 alias glow="glow -p -w 200"
 alias glows="glow -p -w 150"
+
+# Pi provides directory-aware -c natively; accept OpenCode-style -s too.
+pi() {
+    if [[ "$1" == "-s" ]]; then
+        shift
+        command pi --session "$@"
+        return
+    fi
+    command pi "$@"
+}
+
 mdopen() {
     pandoc "$1" -o /tmp/mdpreview.html \
         --standalone \
@@ -240,6 +264,7 @@ export MANPAGER="nvim +Man!"
 alias -g -- -h='-h 2>&1 | bat --language=help --style=plain --paging=never'
 alias -g -- --help='--help 2>&1 | bat --language=help --style=plain --paging=never'
 alias bag="batgrep --paging=never --context=0"
+alias bh='bat --language=help --style=plain --paging=always'
 
 # enable mouse scroll in pager
 export LESS="-R --mouse"
@@ -384,8 +409,19 @@ function tt() {
             # Attach to existing session
             tmux attach-session -t "$TMUX_DEFAULT_SESSION"
         else
-            # Create new session with sesh
-            sesh connect "$TMUX_DEFAULT_SESSION" || tmux new-session -s "$TMUX_DEFAULT_SESSION"
+            # Allow continuum to restore main before creating a replacement.
+            local waited=0 max="${TT_RESTORE_WAIT:-60}"
+            while [ "$waited" -lt "$max" ]; do
+                tmux has-session -t "$TMUX_DEFAULT_SESSION" 2>/dev/null && break
+                [ -n "$(tmux show-option -gqv @resurrect-restore-complete 2>/dev/null)" ] && break
+                sleep 0.1
+                waited=$((waited + 1))
+            done
+            if tmux has-session -t "$TMUX_DEFAULT_SESSION" 2>/dev/null; then
+                tmux attach-session -t "$TMUX_DEFAULT_SESSION"
+            else
+                sesh connect "$TMUX_DEFAULT_SESSION" || tmux new-session -s "$TMUX_DEFAULT_SESSION"
+            fi
         fi
     fi
 }

@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "exa": {
+      "url": "https://mcp.exa.ai/mcp",
+      "exposure": "direct",
+      "description": "Web search and clean full-page extraction for current external information."
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "exposure": "deferred",
+      "description": "Automate and inspect web pages with Playwright when browser interaction is needed."
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest"],
+      "exposure": "deferred",
+      "description": "Inspect Chrome pages, console, network, CSS, and performance through DevTools."
+    }
+  }
+}

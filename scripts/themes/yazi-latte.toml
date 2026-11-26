@@ -160,6 +160,19 @@ files = [
   { name = ".env", text = "", fg = "#df8e1d" },
   { name = "copying.lesser", text = "", fg = "#40a02b" },
   { name = "readme", text = "󰂺", fg = "#eff1f5" },
+  # AI-agent manifests and planning docs — mirror README icon/colour.
+  # Keep in sync with .config/eza/theme.yml and
+  # scripts/lib/vivid_cache.sh (VIVID_CACHE_README_ALIASES).
+  { name = "agents.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "agent.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "claude.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "cursor.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "copilot.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "gemini.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "windsurf.md", text = "󰂺", fg = "#eff1f5" },
+  { name = "opencode.md", text = "󰂺", fg = "#eff1f5" },
+  { name = ".cursorrules", text = "󰂺", fg = "#eff1f5" },
+  { name = ".clinerules", text = "󰂺", fg = "#eff1f5" },
   { name = "settings.gradle", text = "", fg = "#1e66f5" },
   { name = "gruntfile.coffee", text = "", fg = "#fe640b" },
   { name = ".eslintignore", text = "", fg = "#8839ef" },

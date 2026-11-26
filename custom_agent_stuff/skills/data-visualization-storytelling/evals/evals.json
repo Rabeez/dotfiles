@@ -1,0 +1,60 @@
+[
+  {
+    "name": "static-regression-story",
+    "query": "Create a four-chart static report explaining a weekly KPI regression that begins in W32. Standard campaigns recover in W34 while one special population remains degraded through W42 MTD.",
+    "expected_behavior": [
+      "Verifies metric semantics, units, category definitions, and partial-period labeling before plotting",
+      "Begins with the overall observation and then decomposes temporary versus persistent populations",
+      "Uses labeled background spans below data and avoids redundant boundary lines",
+      "Uses a shared y-axis for direct comparative panels",
+      "Uses finding titles and evidence subtitles without scene numbering inside the images",
+      "Exports and visually inspects every static image for clipping, overlap, and Z-order"
+    ]
+  },
+  {
+    "name": "interactive-many-series-highlight",
+    "query": "Build an interactive Plotly time-series chart for 80 entities. One entity is the investigation focus; the others provide context. The chart must also export well to PNG.",
+    "expected_behavior": [
+      "Uses a strong focal line and muted or low-opacity context lines",
+      "Avoids a giant legend and identifies context series through hover",
+      "Direct-labels the focal endpoint and reserves right-side space",
+      "Uses x-unified hover only if timestamps align across entities",
+      "Ensures the default view communicates the conclusion before hover",
+      "Checks the Kaleido/static export separately for title, label, and margin issues"
+    ]
+  },
+  {
+    "name": "operational-feasibility-counterfactual",
+    "query": "Show why a targeted campaign systematically underspends. Compare configured target, eligible population, a cap/ASP-adjusted spend ceiling, actual spend, and a matched healthy campaign population.",
+    "expected_behavior": [
+      "Expresses all compared quantities in compatible units",
+      "Shows target versus feasible ceiling and labels the 1x reference line",
+      "Includes a matched counterfactual demonstrating that the operating approach works when eligibility matches target sizing",
+      "Uses a minimal mechanism flow with visually distinct terminal outcomes",
+      "Separates measured observation from mechanism and residual uncertainty"
+    ]
+  },
+  {
+    "name": "chart-and-layout-selection",
+    "query": "Recommend an end-to-end visualization plan for a dataset containing weekly trends, 45 entity series, category contributions, a before/after intervention, exact operational IDs, and one suspected mechanism. Explain why each chart and layout is chosen before writing code.",
+    "expected_behavior": [
+      "Identifies the communication job for each analytical question before selecting a chart",
+      "Uses a line chart for overall change, focus-plus-context or a heatmap for many entities, sorted bars for contributions, and familiar grouped bars or a slope chart for before/after rather than defaulting to a dumbbell",
+      "Uses native tables for exact IDs rather than squeezing them into figures",
+      "Uses a minimal mechanism diagram only after measured evidence and counterfactual views",
+      "Specifies shared-axis and static-versus-interactive decisions",
+      "Produces a sequential storyboard instead of an unordered dashboard grid"
+    ]
+  },
+  {
+    "name": "visual-qa-review",
+    "query": "Review a folder of exported analytical PNGs and identify presentation defects before they are embedded in a document.",
+    "expected_behavior": [
+      "Runs the bundled PNG preflight when available",
+      "Opens and visually inspects every image",
+      "Checks title padding, legend placement, subplot spacing, clipping, annotation contrast, and reference-label completeness",
+      "Checks Z-order so spans and reference marks remain behind data",
+      "Treats script warnings as review prompts rather than conclusive failures"
+    ]
+  }
+]

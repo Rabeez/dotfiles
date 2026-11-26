@@ -6,7 +6,7 @@
 	<array>
 		<dict>
 			<key>GUID</key>
-			<integer>4064805108</integer>
+			<integer>25142090</integer>
 			<key>tile-data</key>
 			<dict>
 				<key>book</key>
@@ -15,12 +15,12 @@
 				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFgB
 				AAAEAAAAAwMAAAAAACAMAAAAAQEAAEFwcGxpY2F0aW9u
 				cxgAAAABAQAAR29vZ2xlIENocm9tZSBDYW5hcnkuYXBw
-				CAAAAAEGAAAQAAAAJAAAAAgAAAAEAwAAoptpCAAAAAAI
+				CAAAAAEGAAAQAAAAJAAAAAgAAAAEAwAAcQaACgAAAAAI
 				AAAABAMAAHNULwgAAAAACAAAAAEGAABUAAAAZAAAAAgA
 				AAAABAAAQceuUEMAAAAYAAAAAQIAAAIAAAAAAAAADwAA
 				AAAAAAAAAAAAAAAAAAgAAAABCQAAZmlsZTovLy8MAAAA
 				AQEAAE1hY2ludG9zaCBIRAgAAAAEAwAAAFChG3MAAAAI
-				AAAAAAQAAEHHp1N2AAAAJAAAAAEBAABEMjIwNzRCRi04
+				AAAAAAQAAEHIJMJRAAAAJAAAAAEBAABEMjIwNzRCRi04
 				OTdCLTQ0N0QtQjI4My0zOEY0RTFBOUVFQTMYAAAAAQIA
 				AIEAAAABAAAA7xMAAAEAAAAAAAAAAAAAAAEAAAABAQAA
 				LwAAAAAAAAABBQAAqAAAAP7///8BAAAAAAAAAA0AAAAE
@@ -44,13 +44,64 @@
 				<key>file-label</key>
 				<string>Google Chrome Canary</string>
 				<key>file-mod-date</key>
-				<integer>33036455152234</integer>
+				<integer>77321867362597</integer>
 				<key>file-type</key>
 				<integer>41</integer>
 				<key>is-beta</key>
 				<false/>
 				<key>parent-mod-date</key>
-				<integer>145367030471411</integer>
+				<integer>114103979515310</integer>
+			</dict>
+			<key>tile-type</key>
+			<string>file-tile</string>
+		</dict>
+		<dict>
+			<key>tile-data</key>
+			<dict>
+				<key>book</key>
+				<data>
+				Ym9va3wCAAAAAAUQQAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAIAB
+				AAAEAAAAAwMAAAAAACAMAAAAAQEAAEFwcGxpY2F0aW9u
+				cwcAAAABAQAAUmV4LmFwcAAIAAAAAQYAABAAAAAkAAAA
+				CAAAAAQDAABxBoAKAAAAAAgAAAAEAwAArgYUCwAAAAAI
+				AAAAAQYAAEQAAABUAAAACAAAAAAEAABByFvTLgAAABgA
+				AAABAgAAAgAAAAAAAAAPAAAAAAAAAAAAAAAAAAAACAAA
+				AAEJAABmaWxlOi8vLwwAAAABAQAATWFjaW50b3NoIEhE
+				CAAAAAQDAAAAUKEbcwAAAAgAAAAABAAAQcgkwlEAAAAk
+				AAAAAQEAAEQyMjA3NEJGLTg5N0ItNDQ3RC1CMjgzLTM4
+				RjRFMUE5RUVBMxgAAAABAgAAgQAAAAEAAADvEwAAAQAA
+				AAAAAAAAAAAAAQAAAAEBAAAvAAAAAAAAAAEFAAAvAAAA
+				AQEAAE5TVVJMQm9va21hcmtRdWFyYW50aW5lTW91bnRl
+				ZE5ldHdvcmtWb2x1bWVzS2V5ALQAAAD+////AQAAAAAA
+				AAAOAAAABBAAADQAAAAAAAAABRAAAGQAAAAAAAAAEBAA
+				AIQAAAAAAAAAQBAAAHQAAAAAAAAAAiAAADQBAAAAAAAA
+				BSAAAKQAAAAAAAAAECAAALQAAAAAAAAAESAAAOgAAAAA
+				AAAAEiAAAMgAAAAAAAAAEyAAANgAAAAAAAAAICAAABQB
+				AAAAAAAAMCAAAEABAAAAAAAAENAAAAQAAAAAAAAASAEA
+				gEABAAAAAAAA
+				</data>
+				<key>bundle-identifier</key>
+				<string>com.superlogical.rex</string>
+				<key>dock-extra</key>
+				<true/>
+				<key>file-data</key>
+				<dict>
+					<key>_CFURLString</key>
+					<string>file:///Applications/Rex.app/</string>
+					<key>_CFURLStringType</key>
+					<integer>15</integer>
+				</dict>
+				<key>file-label</key>
+				<string>Rex</string>
+				<key>file-mod-date</key>
+				<integer>0</integer>
+				<key>file-type</key>
+				<integer>1</integer>
+				<key>is-beta</key>
+				<false/>
+				<key>parent-mod-date</key>
+				<integer>0</integer>
 			</dict>
 			<key>tile-type</key>
 			<string>file-tile</string>
@@ -66,11 +117,11 @@
 				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwB
 				AAAEAAAAAwMAAAAAACAMAAAAAQEAAEFwcGxpY2F0aW9u
 				cwsAAAABAQAAR2hvc3R0eS5hcHAACAAAAAEGAAAQAAAA
-				JAAAAAgAAAAEAwAAoptpCAAAAAAIAAAABAMAAPc0dgkA
-				AAAACAAAAAEGAABIAAAAWAAAAAgAAAAABAAAQcfY5AAM
-				E8EYAAAAAQIAAAIAAAAAAAAADwAAAAAAAAAAAAAAAAAA
+				JAAAAAgAAAAEAwAAcQaACgAAAAAIAAAABAMAALnt+AoA
+				AAAACAAAAAEGAABIAAAAWAAAAAgAAAAABAAAQchPfVIp
+				TekYAAAAAQIAAAIAAAAAAAAADwAAAAAAAAAAAAAAAAAA
 				AAgAAAABCQAAZmlsZTovLy8MAAAAAQEAAE1hY2ludG9z
-				aCBIRAgAAAAEAwAAAFChG3MAAAAIAAAAAAQAAEHHp1N2
+				aCBIRAgAAAAEAwAAAFChG3MAAAAIAAAAAAQAAEHIJMJR
 				AAAAJAAAAAEBAABEMjIwNzRCRi04OTdCLTQ0N0QtQjI4
 				My0zOEY0RTFBOUVFQTMYAAAAAQIAAIEAAAABAAAA7xMA
 				AAEAAAAAAAAAAAAAAAEAAAABAQAALwAAAAAAAAABBQAA
@@ -95,13 +146,13 @@
 				<key>file-label</key>
 				<string>Ghostty</string>
 				<key>file-mod-date</key>
-				<integer>55155536398267</integer>
+				<integer>67121330844384</integer>
 				<key>file-type</key>
 				<integer>41</integer>
 				<key>is-beta</key>
 				<false/>
 				<key>parent-mod-date</key>
-				<integer>145367030471411</integer>
+				<integer>114103979515310</integer>
 			</dict>
 			<key>tile-type</key>
 			<string>file-tile</string>
@@ -117,12 +168,12 @@
 				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwB
 				AAAEAAAAAwMAAAAAACAMAAAAAQEAAEFwcGxpY2F0aW9u
 				cwwAAAABAQAAT2JzaWRpYW4uYXBwCAAAAAEGAAAQAAAA
-				JAAAAAgAAAAEAwAA9o+/CQAAAAAIAAAABAMAAJtaKgAA
+				JAAAAAgAAAAEAwAAcQaACgAAAAAIAAAABAMAAJtaKgAA
 				AAAACAAAAAEGAABIAAAAWAAAAAgAAAAABAAAQcYksf6A
 				AAAYAAAAAQIAAAIAAAAAAAAADwAAAAAAAAAAAAAAAAAA
 				AAgAAAABCQAAZmlsZTovLy8MAAAAAQEAAE1hY2ludG9z
-				aCBIRAgAAAAEAwAAAFChG3MAAAAIAAAAAAQAAEHH0fL+
-				gAAAJAAAAAEBAABEMjIwNzRCRi04OTdCLTQ0N0QtQjI4
+				aCBIRAgAAAAEAwAAAFChG3MAAAAIAAAAAAQAAEHIJMJR
+				AAAAJAAAAAEBAABEMjIwNzRCRi04OTdCLTQ0N0QtQjI4
 				My0zOEY0RTFBOUVFQTMYAAAAAQIAAIEAAAABAAAA7xMA
 				AAEAAAAAAAAAAAAAAAEAAAABAQAALwAAAAAAAAABBQAA
 				qAAAAP7///8BAAAAAAAAAA0AAAAEEAAAOAAAAAAAAAAF
@@ -146,13 +197,13 @@
 				<key>file-label</key>
 				<string>Obsidian</string>
 				<key>file-mod-date</key>
-				<integer>255764848593772</integer>
+				<integer>274740046215247</integer>
 				<key>file-type</key>
 				<integer>41</integer>
 				<key>is-beta</key>
 				<false/>
 				<key>parent-mod-date</key>
-				<integer>200574540934201</integer>
+				<integer>27607629236037</integer>
 			</dict>
 			<key>tile-type</key>
 			<string>file-tile</string>

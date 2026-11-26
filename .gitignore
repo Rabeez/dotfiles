@@ -68,3 +68,31 @@ scripts/themes/local.sh
 
 # Playwright MCP runtime
 /.playwright-mcp
+
+# Shared agent setup: credentials and generated state stay machine-local.
+/.config/github-copilot/
+/.config/1Password/
+# Never import a package index URL containing machine/work credentials.
+/.pip/pip.conf
+/.pi/agent/auth.json
+/.pi/agent/mcp-auth.json
+/.pi/agent/models-store.json
+/.pi/agent/settings.json
+/.pi/agent/crashes.json
+/.pi/agent/run-history.jsonl
+/.pi/agent/.pi/
+/.pi/agent/missions/
+/.pi/agent/pi-subagents/
+/.pi/agent/extensions/herdr-agent-state.ts
+/.pi/agent/sessions/
+/.pi/agent/packages/
+/.pi/agent/npm/
+/.pi/agent/node_modules/
+/.pi/agent/trust/
+/.pi/agent/cache/
+/.pi/session-search/index/
+/.config/pi/web-search-cache/
+/.pi/agent/*.log
+/.pi/agent/*.log.*
+.matplotlib/fontlist-*.json
+/.config/ccusage
