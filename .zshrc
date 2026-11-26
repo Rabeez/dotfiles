@@ -90,7 +90,7 @@ _theme_mode="dark"
 [[ -f "$HOME/.local/state/theme-mode" ]] && _theme_mode="$(cat "$HOME/.local/state/theme-mode")"
 
 _vivid_cache="$HOME/.cache/vivid-ls-colors"
-if [[ ! -f "$_vivid_cache" ]] && (( $+commands[vivid] )); then
+if [[ ! -f "$_vivid_cache" ]] && (($+commands[vivid])); then
     mkdir -p "$(dirname "$_vivid_cache")"
     local _vivid_flavor="catppuccin-mocha"
     [[ "$_theme_mode" == "light" ]] && _vivid_flavor="catppuccin-latte"
@@ -319,6 +319,7 @@ export GOOGLE_API_KEY=$(_load_secret "$HOME"/dotfiles/Secrets/google_api_key)
 export ANTHROPIC_API_KEY=$(_load_secret "$HOME"/dotfiles/Secrets/anthropic_api_key)
 export DEEPSEEK_API_KEY=$(_load_secret "$HOME"/dotfiles/Secrets/deepseek_api_key)
 export BACKBLAZE_API_KEY=$(_load_secret "$HOME"/dotfiles/Secrets/backblaze_api_key)
+export OPENCODE_API_KEY=$(_load_secret "$HOME"/dotfiles/Secrets/opencode_api_key)
 
 # Matplotlib config directory
 export MPLCONFIGDIR=$HOME/.matplotlib
@@ -444,10 +445,10 @@ function th() {
     local ws_json count main_id
     ws_json=$(herdr workspace list 2>/dev/null)
     count=$(printf '%s' "$ws_json" | jq -r '.result.workspaces | length' 2>/dev/null)
-    main_id=$(printf '%s' "$ws_json" \
-        | jq -r --arg l "$default_ws" \
-            '.result.workspaces[] | select(.label == $l) | .workspace_id' 2>/dev/null \
-        | head -1)
+    main_id=$(printf '%s' "$ws_json" |
+        jq -r --arg l "$default_ws" \
+            '.result.workspaces[] | select(.label == $l) | .workspace_id' 2>/dev/null |
+        head -1)
 
     if [ -z "$main_id" ]; then
         if [ "${count:-0}" -eq 0 ]; then
