@@ -83,6 +83,7 @@ test("single-choice UI returns a structured answer and renders responsively", as
   }, ["\r", "\r"], 36);
 
   assert.equal(options.overlay, true);
+  assert.deepEqual(options.blocked, { kind: "question", message: "Approach" });
   assert.ok(lines.every((line) => visibleWidth(line) === 36));
   const plain = lines.map(stripTerminalSequences);
   assert.equal(plain[0], `╭${"─".repeat(34)}╮`);

@@ -11,5 +11,24 @@
   "tabs": {
     "mode": "off"
   },
-  "plugins": ["./herdr-opencode"]
+  "attention": {
+    "notifications": false,
+    "sound": false
+  },
+  "plugins": [
+    "-opencode.sidebar.todo",
+    "./herdr-opencode",
+    {
+      "package": "./lsp-support",
+      "options": {
+        "sidebar": true
+      }
+    },
+    {
+      "package": "./rex-agent",
+      "options": {
+        "commands": true
+      }
+    }
+  ]
 }

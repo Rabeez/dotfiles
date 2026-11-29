@@ -79,9 +79,9 @@ return {
         local widgets = require("dap.ui.widgets")
         widgets.centered_float(widgets.scopes)
       end)
-      vim.keymap.set("n", "<leader>?", function()
+      vim.keymap.set("n", "<leader>d?", function()
         require("dapui").eval(nil, { context = "repl", enter = true, width = 100, height = 100 })
-      end)
+      end, { desc = "[D]AP: [?] eval expression" })
       -- End keymaps
 
       -- Begin UI listeners

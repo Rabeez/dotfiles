@@ -6,7 +6,7 @@ import editorPolish, {
   PolishedEditor,
   styleFileMentions,
 } from "../extensions/editor-polish.ts";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 
 const baseEditorTheme = {
   borderColor: (text: string) => text,
@@ -60,7 +60,8 @@ test("polished editor renders @files with the OpenCode warning treatment", () =>
     () => semanticTheme,
   );
   editor.setText("Check @README.md");
-  const output = editor.render(60).join("\n");
+  // Pi's editor emits nonprinting APC cursor markers inside the styled text.
+  const output = stripTerminalSequences(editor.render(60).join("\n"));
   assert.match(output, /<bold><warning>@README\.md<\/warning><\/bold>/);
 });
 

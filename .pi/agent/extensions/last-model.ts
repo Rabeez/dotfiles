@@ -9,7 +9,7 @@ interface ModelRef {
 }
 
 interface ModelSettings {
-  getGlobalSettings(): { defaultProvider?: string; defaultModel?: string };
+  getGlobalSettings(): unknown;
   setDefaultModelAndProvider(provider: string, modelId: string): void;
   flush(): Promise<void>;
   drainErrors(): Array<{ error?: unknown; message?: string }>;
@@ -50,7 +50,7 @@ export async function restoreGlobalModel(
     return "current";
   }
 
-  const global = settings.getGlobalSettings();
+  const global = settings.getGlobalSettings() as { defaultProvider?: string; defaultModel?: string };
   if (!global.defaultProvider || !global.defaultModel) {
     if (current) await persistGlobalModel(settings, current);
     return "missing";

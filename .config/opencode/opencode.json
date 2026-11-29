@@ -3,8 +3,17 @@
   "autoupdate": false,
   "layout": "auto",
   "plugins": [
-    "@mohak34/opencode-notifier@latest"
+    {
+      "package": "./lsp-support",
+      "options": {
+        "sidebar": true
+      }
+    }
+    // "@mohak34/opencode-notifier@latest"
   ],
+  "experimental": {
+    "todo": true
+  },
   "tool_output": {
     "max_lines": 200,
     "max_bytes": 8192
@@ -30,7 +39,7 @@
     },
     "pyrefly": {
       "command": [
-        "/Users/rabeezriaz/.local/share/nvim/mason/bin/pyrefly",
+        "{env:HOME}/.local/share/nvim/mason/bin/pyrefly",
         "lsp"
       ],
       "extensions": [
@@ -40,13 +49,49 @@
     },
     "ruff": {
       "command": [
-        "/Users/rabeezriaz/.local/share/nvim/mason/bin/ruff",
+        "{env:HOME}/.local/share/nvim/mason/bin/ruff",
         "server"
       ],
       "extensions": [
         ".py",
         ".pyi"
       ]
+    },
+    "typescript-language-server": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/typescript-language-server", "--stdio"],
+      "extensions": [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"]
+    },
+    "gopls": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/gopls"],
+      "extensions": [".go"]
+    },
+    "rust-analyzer": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/rust-analyzer"],
+      "extensions": [".rs"]
+    },
+    "lua-language-server": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/lua-language-server"],
+      "extensions": [".lua"]
+    },
+    "bash-language-server": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/bash-language-server", "start"],
+      "extensions": [".sh", ".bash", ".zsh"]
+    },
+    "json-language-server": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/vscode-json-language-server", "--stdio"],
+      "extensions": [".json", ".jsonc"]
+    },
+    "yaml-language-server": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/yaml-language-server", "--stdio"],
+      "extensions": [".yaml", ".yml"]
+    },
+    "taplo": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/taplo", "lsp", "stdio"],
+      "extensions": [".toml"]
+    },
+    "clangd": {
+      "command": ["{env:HOME}/.local/share/nvim/mason/bin/clangd", "--background-index"],
+      "extensions": [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp"]
     }
   },
   "provider": {
@@ -77,7 +122,9 @@
       "type": "local",
       "command": [
         "npx",
-        "@playwright/mcp@latest"
+        "-y",
+        "@playwright/mcp@0.0.86",
+        "--isolated"
       ],
       "enabled": true
     },
@@ -91,9 +138,27 @@
       "command": [
         "npx",
         "-y",
-        "chrome-devtools-mcp@latest"
+        "chrome-devtools-mcp@1.14.0",
+        "--isolated"
       ],
       "enabled": true
+    },
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "obsidian": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "obsidian-mcp@2.0.1",
+          "serve",
+          "--vault",
+          "main=/Users/rabeezriaz/Library/Mobile Documents/iCloud~md~obsidian/Documents/Obsidian Main"
+        ]
+      }
     }
   }
 }

@@ -164,3 +164,29 @@ test("focused sessions stay quiet while manual tests always fire", async () => {
   assert.deepEqual(sent, ["complete"]);
   assert.match(notices.at(-1) || "", /sent/);
 });
+
+test("Rex owns notifications without duplicate desktop alerts or app-only focus checks", async () => {
+  const events = new Map<string, any>();
+  const commands = new Map<string, any>();
+  let nativeTests = 0;
+  const notices: string[] = [];
+  registerNotifications({
+    on(name: string, handler: any) { events.set(name, handler); },
+    events: { on() {}, emit() {} },
+    registerCommand(name: string, options: any) { commands.set(name, options); },
+  }, {
+    managedByRex: () => true,
+    isFocused() { throw new Error("Rex, not the extension, must decide pane focus"); },
+    send() { throw new Error("Duplicate desktop notification"); },
+    testRex() { nativeTests++; },
+  });
+  const ctx = { mode: "tui", cwd: "/project", ui: { notify(message: string) { notices.push(message); } } };
+  events.get("before_agent_start")();
+  events.get("ui_prompt_start")({ kind: "confirm", title: "Approve?" }, ctx);
+  events.get("agent_before_settle")({ outcome: "completed" });
+  events.get("agent_settled")({}, ctx);
+  await commands.get("notify").handler("test", ctx);
+  await commands.get("notify").handler("off", ctx);
+  assert.equal(nativeTests, 1);
+  assert.match(notices.at(-1)!, /managed by Rex/);
+});

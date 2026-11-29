@@ -48,6 +48,8 @@ stow .
 
 `.stow-local-ignore` keeps `scripts/`, `Other/`, `Secrets/`, `Obsidian/`, etc. out of the stow tree.
 
+Pi's `.pi/` and `.config/pi/` are also excluded: `./scripts/setup_pi.sh` deploys their tracked configuration file-by-file, preserving credentials and runtime state. Do not use `stow --adopt` for these paths.
+
 ### 4. Install external tools (Homebrew, Cargo, Go, UV)
 
 The Brewfile installs everything: CLI tools, GUI casks, and the required nerd fonts (`Maple Mono NF`, `CaskaydiaCove Nerd Font`, `Symbols Only Nerd Font`, `SF Pro`, `Noto Color Emoji`).

@@ -250,7 +250,31 @@ test("sidebar registers only its local controls", () => {
 
   sidebar(pi);
   assert.deepEqual(commands, ["sidebar"]);
-  assert.deepEqual(shortcuts, ["ctrl+shift+s"]);
+  assert.deepEqual(shortcuts, ["ctrl+shift+b"]);
+});
+
+test("sidebar shortcut leaves web access search free and toggles visibility", async () => {
+  const shortcuts = new Map<string, any>([["ctrl+shift+s", { description: "Web search" }]]);
+  const modes: string[] = [];
+  sidebar({
+    on() {},
+    registerCommand() {},
+    registerShortcut(name: string, options: any) {
+      assert.equal(shortcuts.has(name), false, `Shortcut collision: ${name}`);
+      shortcuts.set(name, options);
+    },
+    events: {
+      on() { return () => {}; },
+      emit(_name: string, event: any) { modes.push(event.mode); },
+    },
+  });
+
+  assert.equal(shortcuts.get("ctrl+shift+s").description, "Web search");
+  const toggle = shortcuts.get("ctrl+shift+b");
+  assert.equal(toggle.description, "Toggle sidebar");
+  await toggle.handler({});
+  await toggle.handler({});
+  assert.deepEqual(modes, ["show", "hide"]);
 });
 
 test("todo pending call is compact while completed result owns the checklist", () => {

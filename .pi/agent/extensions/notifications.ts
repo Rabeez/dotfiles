@@ -9,6 +9,8 @@ export type NotificationEvent = "complete" | "error" | "permission" | "plan_exit
 interface NotificationRuntime {
   isFocused(): boolean;
   send(event: NotificationEvent, title: string, message: string): void;
+  managedByRex?(): boolean;
+  testRex?(): void;
 }
 
 const MAC_TERMINALS = new Set([
@@ -196,6 +198,11 @@ export function sendMacNotification(event: NotificationEvent, title: string, mes
 const defaultRuntime: NotificationRuntime = {
   isFocused: isTerminalFocused,
   send: sendMacNotification,
+  managedByRex: () => Boolean(process.env.REX_BLOCK && !process.env.TMUX && !process.env.HERDR_ENV),
+  testRex: () => {
+    const title = Buffer.from("Pi notification test").toString("base64");
+    process.stdout.write(`\x1b]7501;id=pi-notification-test:state=done:app=pi:title=${title}\x1b\\`);
+  },
 };
 
 export function registerNotifications(pi: any, runtime: NotificationRuntime = defaultRuntime): void {
@@ -213,6 +220,9 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
 
   function emit(event: NotificationEvent, ctx: any, force = false, dedupKey: string = event): boolean {
     if (!enabled || ctx?.mode !== "tui") return false;
+    // Pi reports OSC 7501 natively. Rex owns focus, sounds and clickable
+    // notifications, just as it does for OpenCode; never send a second alert.
+    if (runtime.managedByRex?.()) return false;
     const now = Date.now();
     if (!force && runtime.isFocused()) return false;
     if (!force && lastEvent === dedupKey && now - lastEventAt < 1000) return false;
@@ -262,10 +272,19 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
     emit("plan_exit", data?.ctx);
   });
 
-  pi.registerCommand("notify", {
+  const notificationCommand = {
     description: "Pi desktop notifications: /notify [status|on|off|test]",
     handler: async (args: string, ctx: any) => {
       const action = args.trim().toLowerCase() || "status";
+      if (runtime.managedByRex?.()) {
+        if (action === "test") {
+          runtime.testRex?.();
+          ctx.ui.notify("Native Rex notification test sent; background Rex to test macOS delivery", "info");
+        } else {
+          ctx.ui.notify("Notifications are managed by Rex for both agents: Settings > Notifications > Program Activity", "info");
+        }
+        return;
+      }
       if (action === "on") {
         enabled = true;
         ctx.ui.notify("Desktop notifications enabled", "info");
@@ -284,6 +303,11 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
         ctx.ui.notify("Usage: /notify [status|on|off|test]", "warning");
       }
     },
+  };
+  pi.registerCommand("notify", notificationCommand);
+  pi.registerCommand("rex", {
+    ...notificationCommand,
+    description: "Shared Rex integration: /rex [status|test]",
   });
 }
 

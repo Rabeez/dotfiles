@@ -12,3 +12,8 @@ tmux*.log
 rust_tools.txt
 go_tools.txt
 custom_agent_stuff
+
+# Pi is deployed file-by-file by scripts/setup_pi.sh, not Stow.
+# Exclude runtime state and the source-side node_modules symlink as well.
+^/\.pi(/|$)
+^/\.config/pi(/|$)

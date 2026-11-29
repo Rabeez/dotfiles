@@ -1,6 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { PaletteItem } from "./catalog.ts";
 
@@ -21,7 +21,29 @@ type PaletteSelector = (
   title?: string,
 ) => Promise<PaletteItem | undefined>;
 
-export const LSP_CONFIG = join(homedir(), ".pi", "agent", "lsp.json");
+export function lspConfigPath(env = process.env): string {
+  return join(env.PI_CODING_AGENT_DIR ?? env.PI_AGENT_DIR ?? join(homedir(), ".pi", "agent"), "lsp.json");
+}
+
+export const LSP_CONFIG = lspConfigPath();
+
+export function lspRuntimePath(configPath: string): string {
+  return join(dirname(configPath), "lsp.runtime.json");
+}
+
+async function readOverrides(configPath: string): Promise<Record<string, boolean>> {
+  try {
+    const runtime = JSON.parse(await readFile(lspRuntimePath(configPath), "utf8"));
+    if (runtime.version !== 1 || !runtime.enabled || typeof runtime.enabled !== "object" ||
+        Array.isArray(runtime.enabled) || Object.values(runtime.enabled).some((value) => typeof value !== "boolean")) {
+      throw new Error("Invalid LSP runtime overrides");
+    }
+    return runtime.enabled;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
 
 export async function toggleLspServer(
   configPath: string,
@@ -30,9 +52,14 @@ export async function toggleLspServer(
   const config = JSON.parse(await readFile(configPath, "utf8")) as LspConfig;
   const server = config.servers.find((candidate) => candidate.id === serverId);
   if (!server) throw new Error(`Unknown LSP server: ${serverId}`);
-  server.enabled = server.enabled === false;
-  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
-  return server.enabled;
+  const overrides = await readOverrides(configPath);
+  const enabled = !(overrides[serverId] ?? server.enabled ?? true);
+  overrides[serverId] = enabled;
+  const runtimePath = lspRuntimePath(configPath);
+  const temporaryPath = `${runtimePath}.${process.pid}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify({ version: 1, enabled: overrides }, null, 2)}\n`, { mode: 0o600 });
+  await rename(temporaryPath, runtimePath);
+  return enabled;
 }
 
 export async function manageLsp(
@@ -41,11 +68,12 @@ export async function manageLsp(
   configPath = LSP_CONFIG,
 ): Promise<void> {
   const config = JSON.parse(await readFile(configPath, "utf8")) as LspConfig;
+  const overrides = await readOverrides(configPath);
   const items = config.servers.map((server) => ({
     id: server.id,
     label: server.id,
-    description: server.enabled === false ? "Disabled · select to enable" : "Enabled · select to disable",
-    category: server.enabled === false ? "OFF" : "ON",
+    description: (overrides[server.id] ?? server.enabled) === false ? "Disabled · select to enable" : "Enabled · select to disable",
+    category: (overrides[server.id] ?? server.enabled) === false ? "OFF" : "ON",
   }));
   const selected = await selectPalette(ctx, items, "Language servers");
   if (!selected) return;

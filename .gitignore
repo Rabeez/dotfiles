@@ -87,7 +87,7 @@ scripts/themes/local.sh
 /.pi/agent/sessions/
 /.pi/agent/packages/
 /.pi/agent/npm/
-/.pi/agent/node_modules/
+/.pi/agent/node_modules
 /.pi/agent/trust/
 /.pi/agent/cache/
 /.pi/session-search/index/
@@ -96,3 +96,7 @@ scripts/themes/local.sh
 /.pi/agent/*.log.*
 .matplotlib/fontlist-*.json
 /.config/ccusage
+/.pi/agent/lsp.runtime.json
+/.pi/agent/lsp.runtime.json.*.tmp
+/scripts/lib/__pycache__/
+/scripts/tests/__pycache__/

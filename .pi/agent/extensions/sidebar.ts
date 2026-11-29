@@ -627,7 +627,8 @@ export default function sidebar(pi: any): void {
     },
   });
 
-  pi.registerShortcut("ctrl+shift+s", {
+  // Leave ctrl+shift+s to pi-web-access.
+  pi.registerShortcut("ctrl+shift+b", {
     description: "Toggle sidebar",
     handler: async (ctx: any) => {
       const rawColumns = compositor?.getRawColumns() ?? 0;

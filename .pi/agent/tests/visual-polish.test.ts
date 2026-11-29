@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import test, { before } from "node:test";
+import { initTheme } from "@earendil-works/pi-coding-agent";
 import { Markdown, Text, TruncatedText, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { loadThemeFromPath } from "../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
 
@@ -37,6 +38,9 @@ const theme = {
   bold: (text: string) => text,
   fg: (_token: string, text: string) => text,
 };
+
+// Pi's syntax highlighter uses the global theme, not the renderer's theme stub.
+before(() => initTheme(undefined, false));
 
 test("tool labels and arguments keep human-readable context", () => {
   assert.equal(toolDisplayName("mcp__example__search_entities"), "example / search entities");

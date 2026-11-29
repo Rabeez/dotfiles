@@ -669,13 +669,14 @@ test("activating a favorite changes only the current session model", async () =>
   assert.deepEqual(notices, ["Switched to OpenAI / GPT-6.1 Sol"]);
 });
 
-test("LSP toggles persist while preserving the server definition", async () => {
+test("LSP toggles persist in runtime overrides without changing the server definition", async () => {
   const directory = await mkdtemp(join(tmpdir(), "pi-palette-"));
   const configPath = join(directory, "lsp.json");
   await writeFile(configPath, `${JSON.stringify({ version: 1, servers: [{ id: "gopls", enabled: true, bin: "gopls" }] }, null, 2)}\n`);
 
   assert.equal(await toggleLspServer(configPath, "gopls"), false);
-  const disabled = JSON.parse(await readFile(configPath, "utf8"));
-  assert.deepEqual(disabled.servers[0], { id: "gopls", enabled: false, bin: "gopls" });
+  const disabled = JSON.parse(await readFile(join(directory, "lsp.runtime.json"), "utf8"));
+  assert.deepEqual(disabled, { version: 1, enabled: { gopls: false } });
+  assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")).servers[0], { id: "gopls", enabled: true, bin: "gopls" });
   assert.equal(await toggleLspServer(configPath, "gopls"), true);
 });

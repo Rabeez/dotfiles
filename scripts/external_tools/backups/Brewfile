@@ -268,8 +268,6 @@ cask "karabiner-elements"
 cask "keka"
 # Helper application for the Keka file archiver
 cask "kekaexternalhelper"
-# GPU-based terminal emulator
-cask "kitty"
 # Discover, download, and run local LLMs
 cask "lm-studio"
 # Add middle click for Trackpad and Magic Mouse
@@ -308,14 +306,14 @@ cask "trex"
 cask "utm"
 # Multimedia player
 cask "vlc"
-# GPU-accelerated cross-platform terminal emulator and multiplexer
-cask "wezterm@nightly"
 # VPN client for secure internet access and private browsing
 cask "windscribe"
 # REST, GraphQL and gRPC client
 cask "yaak"
 # YouTube Music Desktop App
 cask "th-ch/youtube-music/youtube-music"
+# Multiplayer code editor
+cask "zed@preview"
 # Gecko based web browser
 cask "zen"
 # Video communication and virtual meeting platform

@@ -42,12 +42,57 @@ local function exec_lines(argv, env)
 end
 
 local function agent_of(proc)
-  local fg = proc and proc.foreground
-  local name = (fg and (fg.script or fg.path or fg.name) or ""):lower()
-  if name:find("opencode", 1, true) or name:find("claude", 1, true)
-    or name:find("codex", 1, true) or name:find("/pi/", 1, true)
-    or (fg and fg.name == "pi") then
-    return fg.name
+  local function identify(p)
+    if not p then return nil end
+    -- Node's executable path hides Pi; Rex reports its invocation as argv0.
+    for _, field in ipairs({ "argv0", "script", "invoked_path", "path", "name" }) do
+      local value = (p[field] or ""):lower()
+      local base = value:match("([^/]+)$")
+      if base == "pi" or value:find("/pi-coding-agent/", 1, true) then return "pi" end
+      for _, agent in ipairs({ "opencode", "claude", "codex" }) do
+        if base == agent then return agent end
+      end
+    end
+  end
+  if not proc then return nil end
+  local agent = identify(proc.foreground)
+  if agent then return agent end
+  -- A tool subprocess can temporarily be foreground while its agent waits.
+  for _, ancestor in ipairs(proc.ancestors or {}) do
+    agent = identify(ancestor)
+    if agent then return agent end
+  end
+end
+
+local function agent_status(session_id, block_id, agent, proc)
+  local ok, result = pcall(rex.call, "com.superlogical.terminal.program_status", {
+    session_id = session_id, block_id = block_id, args = {},
+  })
+  if not ok or not result then return nil end
+  local live = {}
+  if proc.foreground then live[proc.foreground.pid] = proc.foreground.name end
+  for _, p in ipairs(proc.ancestors or {}) do live[p.pid] = p.name end
+  for _, record in ipairs(result.records or {}) do
+    -- Ignore child tasks and sticky completion reports from exited processes.
+    local owner = record.owner
+    if not record.id and (record.app or record.effective_app) == agent
+      and (not owner or live[owner.pid] == owner.name) then
+      return record
+    end
+  end
+end
+
+local function agent_title(session_id, block_id, proc)
+  local ok, result = pcall(rex.call, "com.superlogical.terminal.title", {
+    session_id = session_id, block_id = block_id, args = {},
+  })
+  if not ok or not result or not result.owner or result.title == "" then return nil end
+  local function owns(p)
+    return p and p.pid == result.owner.pid and p.name == result.owner.name
+  end
+  if owns(proc.foreground) then return result.title end
+  for _, p in ipairs(proc.ancestors or {}) do
+    if owns(p) then return result.title end
   end
 end
 
@@ -162,15 +207,22 @@ function M.agent_items()
     for _, block in ipairs(M.blocks(session.session_id)) do
       if block.placement == "placed" then
         local proc = process(session.session_id, block.block_id)
-        local fg = proc and proc.foreground
-        local name = fg and (fg.script or fg.path or fg.name) or ""
-        local agent = name:lower():match("opencode") or name:lower():match("claude")
-          or name:lower():match("codex") or name:lower():match("/pi/")
-          or (fg and fg.name == "pi" and "pi")
+        local agent = agent_of(proc)
         if agent then
+          local status = agent_status(session.session_id, block.block_id, agent, proc)
+          local detail = agent
+          if status then
+            detail = detail .. " · " .. status.state
+            if status.kind then detail = detail .. " (" .. status.kind .. ")" end
+          end
+          -- Pi's idle status intentionally omits its name, but its owned
+          -- terminal title includes it. Keep idle conversations searchable.
+          local title = (status and status.title)
+            or agent_title(session.session_id, block.block_id, proc)
+            or (status and status.msg)
           items[#items + 1] = {
-            id = block.block_id, title = session.label .. " · " .. block.label,
-            subtitle = short(cwd_of(proc)), detail = fg.name, icon = "code",
+            id = block.block_id, title = session.label .. " · " .. (title or block.label),
+            subtitle = short(cwd_of(proc)), detail = detail, icon = "code",
             session_id = session.session_id, window_id = block.window_id,
           }
         end

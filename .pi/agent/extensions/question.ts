@@ -416,6 +416,12 @@ export default function questionExtension(pi: any): void {
           },
         };
       }, {
+        // Custom overlays are not classified as blocking unless explicitly
+        // annotated. This drives Rex's native question indicator and alerts.
+        blocked: {
+          kind: "question",
+          message: questions.length === 1 ? questions[0].header.split(/\r?\n/, 1)[0] : `Answer ${questions.length} questions`,
+        },
         overlay: true,
         overlayOptions: { width: "80%", maxHeight: "80%", anchor: "center", margin: 1 },
       }) as QuestionResult;

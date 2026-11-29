@@ -1,62 +1,154 @@
 -- Rex configuration
--- Migrated from tmux, Zellij, Herdr, Ghostty, kitty and WezTerm.
--- The original init.lua was empty, so every line below is new; each source has
--- its own clearly commented section.
+--
+-- Scope: tmux (~/.config/tmux/tmux.conf) and Ghostty (~/.config/ghostty/config)
+-- are the only key sources. Zellij, Herdr, kitty and WezTerm key tables are no
+-- longer loaded. Everything Rex binds by default that is not on the allowlist
+-- below is forwarded to the terminal with client.key.forward.
+--
+-- Extras kept by explicit request: native session/workspace pickers, MRU,
+-- new-project/git-clone prompts, Rex UI (palette, sidebar, settings, reload)
+-- and ctrl+alt+s for the Rex toolbar layout. ctrl+s belongs to Neovim's LSP
+-- signature-help mapping and is handed to Neovim whenever Neovim is focused.
 
 -- ---------------------------------------------------------------------------
--- Shared: key modes
+-- Disable every Rex client default outside the allowlist
 -- ---------------------------------------------------------------------------
--- Zellij's modal key tables and Herdr's resize mode become Rex key modes.
--- Every source mode is exclusive: keys outside the mode do nothing.
-rex.mode("locked", { exclusive = true })
-rex.mode("resize", { exclusive = true })
-rex.mode("pane", { exclusive = true })
-rex.mode("move", { exclusive = true })
-rex.mode("tab", { exclusive = true })
-rex.mode("scroll", { exclusive = true })
-rex.mode("search", { exclusive = true })
-rex.mode("entersearch", { exclusive = true })
-rex.mode("renametab", { exclusive = true })
-rex.mode("renamepane", { exclusive = true })
-rex.mode("session", { exclusive = true })
-rex.mode("tmux", { exclusive = true })
+-- preview.25 predates Rex's built-in Pi resume rule. The extension reports only
+-- persisted session UUIDs; no prompts, shell fragments or arbitrary flags.
+rex.set("resume.trust.pi", {
+  command = { "pi", "--session", rex.match.uuid },
+})
 
--- Required once for Herdr's resize mode; also Zellij's shared Enter/Esc exits.
-rex.bind("resize/enter", "client.mode.exit")
-rex.bind("resize/escape", "client.mode.exit")
+-- These are the default shortcuts Rex's Mac client ships with, minus the ones
+-- deliberately kept below. Binding to client.key.forward keeps the key out of
+-- Rex without rex.unbind's "nothing is bound" keymap diagnostics.
+local forwarded = {}
+local function forward(key)
+  if forwarded[key] then return end
+  forwarded[key] = true
+  rex.bind(key, "client.key.forward")
+end
 
--- One wrapper shared by every Zellij binding that runs an action and then
--- returns to normal mode (see ~/.config/zellij/config.kdl:14).
-rex.action{
-  name  = "then_normal",
-  title = "Run an action and return to normal mode",
-  args  = { action = "string", args = "object?" },
-  run   = function(ctx, args)
-    rex.client.queue(args.action, args.args or {})
-    rex.client.queue("client.mode.exit_all")
-  end,
+local forwarded_defaults = {
+  "shift+cmd+,", "shift+cmd+u", "alt+shift+cmd+u", "shift+cmd+.",
+  "shift+cmd+n", "shift+cmd+w", "ctrl+cmd+f",
+  "cmd+n", "alt+cmd+n", "shift+cmd+t", "cmd+r",
+  "alt+cmd+w", "ctrl+tab", "shift+cmd+]", "shift+cmd+[",
+  "alt+cmd+u",
+  "shift+cmd+left", "shift+cmd+right", "shift+cmd+up", "shift+cmd+down",
+  "cmd+d", "shift+cmd+d", "cmd+enter",
+  "alt+cmd+left", "alt+cmd+right", "alt+cmd+up", "alt+cmd+down",
+  "cmd+]", "cmd+[", "alt+cmd+[", "alt+cmd+]",
+  "alt+shift+cmd+left", "alt+shift+cmd+right",
+  "alt+shift+cmd+up", "alt+shift+cmd+down",
+  "alt+cmd+enter", "alt+cmd+m", "alt+shift+cmd+enter", "shift+cmd+enter",
+  "shift+cmd+g", "cmd+p", "ctrl+cmd+i", "shift+cmd+c",
+  "cmd+backspace", "cmd+left", "cmd+right", "alt+left", "alt+right",
+  "cmd+up", "cmd+down", "cmd+y", "cmd+f", "cmd+g",
+  "shift+cmd+=", "cmd+=", "cmd+-", "cmd+0",
+  "cmd+/", "cmd+.", "alt+cmd+f", "shift+cmd+s",
+  "alt+cmd+t", "alt+shift+cmd+t",
+  -- Alt+arrows are not in tmux; M-h/M-j/M-k/M-l are bound below as resize.
+  "alt+up", "alt+down",
+  -- ctrl+p is a terminal key here, not a Rex key.
+  "ctrl+p",
+}
+for _, key in ipairs(forwarded_defaults) do
+  forward(key)
+end
+
+-- The documented default table is not exhaustive: the Mac client also owns
+-- keys such as ctrl+o. Forward the whole ctrl/alt space so any shortcut the
+-- client ships with, or any undocumented modal default, reaches the terminal.
+-- These are the only base-level keys intentionally kept by Rex.
+local keep_base = {
+  ["ctrl+a"] = true,  -- tmux prefix sequence
+  ["ctrl+w"] = true,  -- ctrl+w>... palette/send-key sequences
+  ["ctrl+h"] = true, ["ctrl+j"] = true, ["ctrl+k"] = true, ["ctrl+l"] = true,
+  ["alt+h"] = true, ["alt+j"] = true, ["alt+k"] = true, ["alt+l"] = true,
+  ["ctrl+s"] = true,       -- handed to Neovim by toolbar_or_nvim
+  ["ctrl+alt+s"] = true,   -- Rex toolbar toggle
 }
 
--- ---------------------------------------------------------------------------
--- tmux — ~/.config/tmux/tmux.conf (prefix ctrl+a)
--- ---------------------------------------------------------------------------
-rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
-rex.bind("ctrl+a>1", "client.tab.goto", { index = 1 })
-rex.bind("ctrl+a>2", "client.tab.goto", { index = 2 })
-rex.bind("ctrl+a>3", "client.tab.goto", { index = 3 })
-rex.bind("ctrl+a>4", "client.tab.goto", { index = 4 })
-rex.bind("ctrl+a>5", "client.tab.goto", { index = 5 })
-rex.bind("ctrl+a>h", "pane.split", { direction = "right" })
-rex.bind("ctrl+a>v", "pane.split", { direction = "down" })
-rex.bind("ctrl+a>c", "client.tab.new")
-rex.bind("ctrl+a>r", "client.config.reload")
-rex.bind("ctrl+a>x", "pane.close")
+-- These keys are bound in scroll/copy mode. They still need an explicit base
+-- forward: Rex checks the active mode first, so scroll bindings win in copy
+-- mode, while base forwards guarantee the key reaches Neovim outside it.
+local mode_bound_base = {
+  h = true, j = true, k = true, l = true,
+  left = true, right = true, up = true, down = true,
+  ["ctrl+u"] = true, ["ctrl+d"] = true, ["ctrl+v"] = true,
+  v = true, ["shift+v"] = true, y = true, enter = true,
+  ["/"] = true, ["shift+/"] = true, n = true, ["shift+n"] = true,
+  q = true, esc = true,
+}
 
--- tmux's no-prefix split navigation, ~/.config/tmux/tmux.conf:148-152:
---   bind-key -n C-h if -F "#{@pane-is-vim}" 'send-keys C-h'  'select-pane -L'
--- A key function gets ctx.block_id but not always ctx.session_id, so resolve
--- the session from the block. In Vim write the control byte directly; outside
--- Vim move focus on the server. Zellij's option/alt navigation stays disabled.
+local modifier_sets = {
+  "ctrl+", "shift+ctrl+", "alt+", "shift+alt+", "ctrl+alt+", "shift+ctrl+alt+",
+}
+
+local letters = "abcdefghijklmnopqrstuvwxyz"
+for letter in letters:gmatch(".") do
+  for _, mods in ipairs(modifier_sets) do
+    local key = mods .. letter
+    if not keep_base[key] then forward(key) end
+  end
+end
+
+local digits = "0123456789"
+for digit in digits:gmatch(".") do
+  for _, mods in ipairs(modifier_sets) do
+    forward(mods .. digit)
+  end
+end
+
+local punctuation = { "[", "]", "\\", ";", "'", ",", ".", "/", "`" }
+for _, mark in ipairs(punctuation) do
+  for _, mods in ipairs(modifier_sets) do
+    forward(mods .. mark)
+  end
+end
+
+local named_keys = {
+  "enter", "tab", "space", "backspace", "delete", "home", "end",
+  "pageup", "pagedown", "left", "right", "up", "down",
+  "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
+}
+for _, name in ipairs(named_keys) do
+  for _, mods in ipairs(modifier_sets) do
+    forward(mods .. name)
+  end
+end
+
+-- The Mac client also has undocumented unmodified shortcuts (for example "z"
+-- opens its keybinding browser). Forward bare keys too, so the only unmodified
+-- keys Rex sees are sequence continuations such as ctrl+a>w.
+for letter in letters:gmatch(".") do
+  forward(letter)
+  forward("shift+" .. letter)
+end
+for digit in digits:gmatch(".") do
+  forward(digit)
+  forward("shift+" .. digit)
+end
+for _, mark in ipairs(punctuation) do
+  forward(mark)
+  forward("shift+" .. mark)
+end
+for _, name in ipairs(named_keys) do
+  if not keep_base[name] then forward(name) end
+  forward("shift+" .. name)
+end
+
+-- Explicitly forward keys that also have scroll-mode bindings.
+for key in pairs(mode_bound_base) do
+  forward(key)
+end
+
+-- ---------------------------------------------------------------------------
+-- tmux helpers — navigation and resize with Neovim pass-through
+-- ---------------------------------------------------------------------------
+-- tmux sends C-h/C-j/C-k/C-l and M-h/M-j/M-k/M-l straight through when the
+-- pane is Neovim (smart-splits), and otherwise moves/resizes Rex blocks.
 local function session_of(ctx)
   if not ctx then return nil end
   if ctx.session_id then return ctx.session_id end
@@ -95,437 +187,300 @@ local function is_vim(ctx)
   for _, ancestor in ipairs(proc.ancestors or {}) do
     if is_editor(ancestor) then return true end
   end
+
+  -- Fallback for wrappers: a terminal title set by Neovim still identifies an
+  -- editor even when the foreground process is something else.
+  local ok_title, titled = pcall(rex.call, "com.superlogical.terminal.title", {
+    session_id = session_id,
+    block_id = ctx.block_id,
+    args = {},
+  })
+  if ok_title and titled then
+    local title = (titled.title or ""):lower()
+    if title:match("vim") then return true end
+  end
   return false
 end
 
 local ctrl_keys = { left = "\008", down = "\010", up = "\011", right = "\012" }
+local alt_keys  = { left = "\027h", down = "\027j", up = "\027k", right = "\027l" }
 
-local function nav_or_nvim(direction)
-  return function(ctx)
-    local session_id = session_of(ctx)
-    if not session_id or not ctx or not ctx.block_id then return false end
-    local method, args
-    if is_vim(ctx) then
-      -- tmux 'send-keys C-h': give the byte to Neovim/smart-splits.
-      method = "com.superlogical.terminal.write"
-      args = { session_id = session_id, block_id = ctx.block_id,
-               args = { data = ctrl_keys[direction] } }
-    else
-      method = "session.focus_direction"
-      args = { session_id = session_id, direction = direction, wrap = true }
-    end
-    local ok, result, err = pcall(rex.call, method, args)
-    if not ok then error(result, 0) end
-    if not result then error(err, 0) end
-    return true
-  end
+local function write_key(ctx, data)
+  local session_id = session_of(ctx)
+  if not session_id or not ctx or not ctx.block_id then return false end
+  local ok, result, err = pcall(rex.call, "com.superlogical.terminal.write", {
+    session_id = session_id,
+    block_id = ctx.block_id,
+    args = { data = data },
+  })
+  if not ok then error(result, 0) end
+  if not result then error(err, 0) end
+  return true
 end
 
 local function nav_action(name, title, direction)
   rex.action{
-    name  = name,
-    title = title,
-    repeats = true,
-    run   = nav_or_nvim(direction),
+    name = name, title = title, repeats = true,
+    run = function(ctx)
+      if is_vim(ctx) then return write_key(ctx, ctrl_keys[direction]) end
+      local ok, result, err = pcall(rex.call, "session.focus_direction", {
+        session_id = session_of(ctx), direction = direction, wrap = true,
+      })
+      if not ok then error(result, 0) end
+      if not result then error(err, 0) end
+      return true
+    end,
   }
 end
 
-nav_action("nav_left_or_nvim", "Navigate left or hand the key to Neovim", "left")
-nav_action("nav_down_or_nvim", "Navigate down or hand the key to Neovim", "down")
-nav_action("nav_up_or_nvim", "Navigate up or hand the key to Neovim", "up")
-nav_action("nav_right_or_nvim", "Navigate right or hand the key to Neovim", "right")
+nav_action("nav_left_or_nvim", "Navigate left or hand C-h to Neovim", "left")
+nav_action("nav_down_or_nvim", "Navigate down or hand C-j to Neovim", "down")
+nav_action("nav_up_or_nvim", "Navigate up or hand C-k to Neovim", "up")
+nav_action("nav_right_or_nvim", "Navigate right or hand C-l to Neovim", "right")
 
+local function resize_action(name, title, direction)
+  rex.action{
+    name = name, title = title, repeats = true,
+    run = function(ctx)
+      if is_vim(ctx) then return write_key(ctx, alt_keys[direction]) end
+      rex.client.queue("pane.resize", { direction = direction, amount = 3 })
+      return true
+    end,
+  }
+end
+
+resize_action("resize_left_or_nvim", "Resize left or hand M-h to Neovim", "left")
+resize_action("resize_down_or_nvim", "Resize down or hand M-j to Neovim", "down")
+resize_action("resize_up_or_nvim", "Resize up or hand M-k to Neovim", "up")
+resize_action("resize_right_or_nvim", "Resize right or hand M-l to Neovim", "right")
+
+-- C-s is an LSP signature-help mapping in Neovim (normal and insert). Outside
+-- an editor it keeps the Rex toolbar toggle behaviour.
+rex.action{
+  name = "toolbar_or_nvim",
+  title = "Toggle toolbar or hand C-s to Neovim",
+  run = function(ctx)
+    if is_vim(ctx) then return write_key(ctx, "\019") end
+    rex.client.queue("client.tab_style.toggle")
+    return true
+  end,
+}
+
+-- ---------------------------------------------------------------------------
+-- Copy mode — tmux copy-mode-vi equivalents
+-- ---------------------------------------------------------------------------
+-- Non-exclusive: keys this mode does not bind keep their normal terminal
+-- behaviour. Enter with ctrl+a>[ (tmux prefix + [).
+rex.mode("scroll", { exclusive = false })
+
+rex.action{
+  name = "enter_copy_mode",
+  title = "Enter tmux-style Copy Mode",
+  run = function()
+    rex.client.queue("client.mode.enter", { name = "scroll" })
+    rex.client.queue("pane.copy_mode.enter")
+    return true
+  end,
+}
+
+rex.action{
+  name = "exit_copy_mode",
+  title = "Exit Copy Mode",
+  run = function()
+    rex.client.queue("pane.copy_mode.exit")
+    rex.client.queue("client.mode.exit_all")
+    return true
+  end,
+}
+
+-- Movement. tmux's C-h/C-j/C-k/C-l select panes from inside copy mode.
+rex.bind("scroll/h", "pane.copy_mode.move", { to = "left" })
+rex.bind("scroll/left", "pane.copy_mode.move", { to = "left" })
+rex.bind("scroll/l", "pane.copy_mode.move", { to = "right" })
+rex.bind("scroll/right", "pane.copy_mode.move", { to = "right" })
+rex.bind("scroll/k", "pane.copy_mode.move", { to = "up" })
+rex.bind("scroll/up", "pane.copy_mode.move", { to = "up" })
+rex.bind("scroll/j", "pane.copy_mode.move", { to = "down" })
+rex.bind("scroll/down", "pane.copy_mode.move", { to = "down" })
+rex.bind("scroll/ctrl+u", "pane.copy_mode.move", { to = "half_page_up" })
+rex.bind("scroll/ctrl+d", "pane.copy_mode.move", { to = "half_page_down" })
+rex.bind("scroll/ctrl+h", "pane.focus", { direction = "left" })
+rex.bind("scroll/ctrl+j", "pane.focus", { direction = "down" })
+rex.bind("scroll/ctrl+k", "pane.focus", { direction = "up" })
+rex.bind("scroll/ctrl+l", "pane.focus", { direction = "right" })
+
+-- tmux's vi-style selection and yank.
+rex.bind("scroll/v", "pane.copy_mode.select", { mode = "char" })
+rex.bind("scroll/shift+v", "pane.copy_mode.select", { mode = "line" })
+rex.bind("scroll/ctrl+v", "pane.copy_mode.select", { mode = "block" })
+rex.bind("scroll/y", "pane.copy_mode.yank")
+rex.bind("scroll/enter", "pane.copy_mode.yank")
+
+-- Search and exits.
+rex.bind("scroll//", "pane.copy_mode.search", { direction = "forward" })
+rex.bind("scroll/shift+/", "pane.copy_mode.search", { direction = "backward" })
+rex.bind("scroll/n", "pane.copy_mode.search_again", { direction = "same" })
+rex.bind("scroll/shift+n", "pane.copy_mode.search_again", { direction = "opposite" })
+rex.bind("scroll/q", "exit_copy_mode")
+rex.bind("scroll/esc", "exit_copy_mode")
+rex.bind("scroll/ctrl+p", "client.key.forward")
+
+-- Every other copy-mode default is explicitly forwarded, so Rex does not
+-- silently own w/b/e, counts, character find, o, shift+d, etc.
+local forwarded_scroll = { ["ctrl+p"] = true }
+local function forward_scroll(key)
+  if forwarded_scroll[key] then return end
+  forwarded_scroll[key] = true
+  rex.bind("scroll/" .. key, "client.key.forward")
+end
+
+local keep_scroll = {
+  h = true, l = true, k = true, j = true,
+  left = true, right = true, up = true, down = true,
+  ["ctrl+u"] = true, ["ctrl+d"] = true,
+  ["ctrl+h"] = true, ["ctrl+j"] = true, ["ctrl+k"] = true, ["ctrl+l"] = true,
+  v = true, ["shift+v"] = true, ["ctrl+v"] = true,
+  y = true, enter = true,
+  ["/"] = true, ["shift+/"] = true, n = true, ["shift+n"] = true,
+  q = true, esc = true,
+}
+
+local forwarded_copy_defaults = {
+  "w", "b", "e", "shift+w", "shift+b", "shift+e",
+  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+  "home", "shift+6", "shift+4", "end",
+  "shift+h", "shift+m", "shift+l", "ctrl+b", "pageup", "ctrl+f",
+  "pagedown", "ctrl+y", "ctrl+e", "g", "shift+g", "shift+[", "shift+]",
+  "o", "shift+d", "f", "shift+f", "t", "shift+t", ";", ",",
+}
+for _, key in ipairs(forwarded_copy_defaults) do
+  forward_scroll(key)
+end
+
+-- Forward every remaining letter/modifier combination in copy mode as well.
+-- This makes the mode a true allowlist rather than relying on Rex's defaults.
+for letter in letters:gmatch(".") do
+  local candidates = {
+    letter, "shift+" .. letter, "ctrl+" .. letter, "shift+ctrl+" .. letter,
+    "alt+" .. letter, "shift+alt+" .. letter, "ctrl+alt+" .. letter,
+    "shift+ctrl+alt+" .. letter,
+  }
+  for _, key in ipairs(candidates) do
+    if not keep_scroll[key] then forward_scroll(key) end
+  end
+end
+
+for digit in digits:gmatch(".") do
+  forward_scroll(digit)
+  forward_scroll("shift+" .. digit)
+  forward_scroll("ctrl+" .. digit)
+  forward_scroll("alt+" .. digit)
+end
+
+for _, mark in ipairs(punctuation) do
+  forward_scroll(mark)
+  forward_scroll("shift+" .. mark)
+  forward_scroll("ctrl+" .. mark)
+  forward_scroll("alt+" .. mark)
+end
+
+for _, name in ipairs(named_keys) do
+  if not keep_scroll[name] then forward_scroll(name) end
+  forward_scroll("shift+" .. name)
+  forward_scroll("ctrl+" .. name)
+  forward_scroll("alt+" .. name)
+end
+
+-- ---------------------------------------------------------------------------
+-- tmux — ~/.config/tmux/tmux.conf (prefix ctrl+a)
+-- ---------------------------------------------------------------------------
+-- Prefix and window/pane commands.
+rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
+rex.bind("ctrl+a>1", "client.tab.goto", { index = 1 })
+rex.bind("ctrl+a>2", "client.tab.goto", { index = 2 })
+rex.bind("ctrl+a>3", "client.tab.goto", { index = 3 })
+rex.bind("ctrl+a>4", "client.tab.goto", { index = 4 })
+rex.bind("ctrl+a>5", "client.tab.goto", { index = 5 })
+rex.bind("ctrl+a>h", "pane.split", { direction = "right" })
+rex.bind("ctrl+a>v", "pane.split", { direction = "down" })
+rex.bind("ctrl+a>c", "client.tab.new")
+rex.bind("ctrl+a>r", "client.config.reload")
+rex.bind("ctrl+a>x", "pane.close")
+rex.bind("ctrl+a>[", "enter_copy_mode")
+
+-- No-prefix split navigation and M-h/M-j/M-k/M-l resize.
 rex.bind("ctrl+h", "nav_left_or_nvim")
 rex.bind("ctrl+j", "nav_down_or_nvim")
 rex.bind("ctrl+k", "nav_up_or_nvim")
 rex.bind("ctrl+l", "nav_right_or_nvim")
+rex.bind("alt+h", "resize_left_or_nvim")
+rex.bind("alt+j", "resize_down_or_nvim")
+rex.bind("alt+k", "resize_up_or_nvim")
+rex.bind("alt+l", "resize_right_or_nvim")
 
--- Rex.app ships option/alt+hjkl and option/alt+arrow pane-focus defaults.
--- Rebinding those keys to forward leaves them to the terminal: with Ghostty's
--- macos-option-as-alt=left they reach Neovim's mini.move instead of moving a
--- Rex pane. Binding (rather than rex.unbind) keeps keymap diagnostics empty.
-rex.bind("alt+h", "client.key.forward")
-rex.bind("alt+j", "client.key.forward")
-rex.bind("alt+k", "client.key.forward")
-rex.bind("alt+l", "client.key.forward")
-rex.bind("alt+left", "client.key.forward")
-rex.bind("alt+down", "client.key.forward")
-rex.bind("alt+up", "client.key.forward")
-rex.bind("alt+right", "client.key.forward")
-
--- Other Rex.app defaults that duplicate custom binds above. Forward them so
--- each action has one live key: pane focus (alt+cmd+arrows, cmd+[ / cmd+]),
--- tab focus (ctrl+tab, ctrl+shift+tab, shift+cmd+[ / ]), pane move and split
--- (alt+shift+cmd+arrows, shift+cmd+arrows, cmd+enter), find next/previous
--- (cmd+g, shift+cmd+g -> search mode n/p). cmd+k (session.switch) and
--- shift+cmd+p (command palette) are deliberately kept: both are Rex's own
--- pickers, and the explicit decision was to retain them.
-rex.bind("alt+cmd+left", "client.key.forward")
-rex.bind("alt+cmd+right", "client.key.forward")
-rex.bind("alt+cmd+up", "client.key.forward")
-rex.bind("alt+cmd+down", "client.key.forward")
-rex.bind("cmd+[", "client.key.forward")
-rex.bind("cmd+]", "client.key.forward")
-rex.bind("ctrl+tab", "client.key.forward")
-rex.bind("ctrl+shift+tab", "client.key.forward")
-rex.bind("shift+cmd+[", "client.key.forward")
-rex.bind("shift+cmd+]", "client.key.forward")
-rex.bind("alt+shift+cmd+left", "client.key.forward")
-rex.bind("alt+shift+cmd+right", "client.key.forward")
-rex.bind("alt+shift+cmd+up", "client.key.forward")
-rex.bind("alt+shift+cmd+down", "client.key.forward")
-rex.bind("shift+cmd+left", "client.key.forward")
-rex.bind("shift+cmd+right", "client.key.forward")
-rex.bind("shift+cmd+up", "client.key.forward")
-rex.bind("shift+cmd+down", "client.key.forward")
-rex.bind("cmd+enter", "client.key.forward")
-rex.bind("cmd+g", "client.key.forward")
-rex.bind("shift+cmd+g", "client.key.forward")
--- Keep the built-in command palette working; ctrl+w>p remains an extra way in.
-rex.bind("shift+cmd+p", "client.palette.toggle")
-
--- ---------------------------------------------------------------------------
--- Zellij — ~/.config/zellij/config.kdl
--- keybinds does NOT use clear-defaults=true, so Zellij's own defaults stay in
--- effect there; only the file's explicit bindings are migrated here.
--- ---------------------------------------------------------------------------
-
--- locked
-rex.bind("locked/ctrl+g", "client.mode.exit")
-
--- resize (config.kdl:23-31); the four arrow lines are the same bindings Herdr
--- declares for its resize mode, so they are written once here.
-rex.bind("resize/ctrl+n", "client.mode.exit")
-rex.bind("resize/h", "pane.resize", { direction = "left" })
-rex.bind("resize/left", "pane.resize", { direction = "left" })
-rex.bind("resize/j", "pane.resize", { direction = "down" })
-rex.bind("resize/down", "pane.resize", { direction = "down" })
-rex.bind("resize/k", "pane.resize", { direction = "up" })
-rex.bind("resize/up", "pane.resize", { direction = "up" })
-rex.bind("resize/l", "pane.resize", { direction = "right" })
-rex.bind("resize/right", "pane.resize", { direction = "right" })
-rex.bind("resize/shift+h", "pane.resize", { amount = -1, direction = "left" })
-rex.bind("resize/shift+j", "pane.resize", { amount = -1, direction = "down" })
-rex.bind("resize/shift+k", "pane.resize", { amount = -1, direction = "up" })
-rex.bind("resize/shift+l", "pane.resize", { amount = -1, direction = "right" })
-
--- pane
--- Ctrl+p is never a Rex key; pass it through in every mode.
-rex.bind("pane/ctrl+p", "client.key.forward")
-rex.bind("pane/h", "pane.focus", { direction = "left" })
-rex.bind("pane/left", "pane.focus", { direction = "left" })
-rex.bind("pane/l", "pane.focus", { direction = "right" })
-rex.bind("pane/right", "pane.focus", { direction = "right" })
-rex.bind("pane/j", "pane.focus", { direction = "down" })
-rex.bind("pane/down", "pane.focus", { direction = "down" })
-rex.bind("pane/k", "pane.focus", { direction = "up" })
-rex.bind("pane/up", "pane.focus", { direction = "up" })
-rex.bind("pane/n", "then_normal", { action = "pane.split", args = { direction = "auto" } })
-rex.bind("pane/d", "then_normal", { action = "pane.split", args = { direction = "down" } })
-rex.bind("pane/r", "then_normal", { action = "pane.split", args = { direction = "right" } })
-rex.bind("pane/x", "then_normal", { action = "pane.close" })
-rex.bind("pane/f", "then_normal", { action = "pane.zoom" })
-rex.bind("pane/c", "pane.rename")
-
--- move — plain h/j/k/l move panes; ctrl+h/j/k/l keep tmux navigation.
--- Enter and Esc still leave the mode (see the shared exits below).
-rex.bind("move/ctrl+h", "nav_left_or_nvim")
-rex.bind("move/ctrl+j", "nav_down_or_nvim")
-rex.bind("move/ctrl+k", "nav_up_or_nvim")
-rex.bind("move/ctrl+l", "nav_right_or_nvim")
-rex.bind("move/h", "pane.move", { direction = "left" })
-rex.bind("move/left", "pane.move", { direction = "left" })
-rex.bind("move/j", "pane.move", { direction = "down" })
-rex.bind("move/down", "pane.move", { direction = "down" })
-rex.bind("move/k", "pane.move", { direction = "up" })
-rex.bind("move/up", "pane.move", { direction = "up" })
-rex.bind("move/l", "pane.move", { direction = "right" })
-rex.bind("move/right", "pane.move", { direction = "right" })
-
--- tab
-rex.bind("tab/ctrl+t", "client.mode.exit")
-rex.bind("tab/r", "client.tab.rename")
-rex.bind("tab/h", "client.tab.previous")
-rex.bind("tab/left", "client.tab.previous")
-rex.bind("tab/up", "client.tab.previous")
-rex.bind("tab/k", "client.tab.previous")
-rex.bind("tab/l", "client.tab.next")
-rex.bind("tab/right", "client.tab.next")
-rex.bind("tab/down", "client.tab.next")
-rex.bind("tab/j", "client.tab.next")
-rex.bind("tab/n", "then_normal", { action = "client.tab.new" })
-rex.bind("tab/x", "then_normal", { action = "client.tab.close" })
-rex.bind("tab/1", "then_normal", { action = "client.tab.goto", args = { index = 1 } })
-rex.bind("tab/2", "then_normal", { action = "client.tab.goto", args = { index = 2 } })
-rex.bind("tab/3", "then_normal", { action = "client.tab.goto", args = { index = 3 } })
-rex.bind("tab/4", "then_normal", { action = "client.tab.goto", args = { index = 4 } })
-rex.bind("tab/5", "then_normal", { action = "client.tab.goto", args = { index = 5 } })
-rex.bind("tab/6", "then_normal", { action = "client.tab.goto", args = { index = 6 } })
-rex.bind("tab/7", "then_normal", { action = "client.tab.goto", args = { index = 7 } })
-rex.bind("tab/8", "then_normal", { action = "client.tab.goto", args = { index = 8 } })
-rex.bind("tab/9", "then_normal", { action = "client.tab.goto", args = { index = 9 } })
-
--- scroll / search
-rex.bind("scroll/ctrl+s", "client.mode.exit")
-rex.bind("search/n", "client.find.next")
-rex.bind("search/p", "client.find.previous")
-
--- entersearch
-rex.bind("entersearch/ctrl+c", "client.mode.enter", { name = "scroll" })
-rex.bind("entersearch/esc", "client.mode.enter", { name = "scroll" })
-rex.bind("entersearch/enter", "client.mode.enter", { name = "search" })
-
--- renametab / renamepane
-rex.bind("renametab/ctrl+c", "client.mode.exit")
-rex.bind("renamepane/ctrl+c", "client.mode.exit")
-
--- session
-rex.bind("session/ctrl+o", "client.mode.exit")
-rex.bind("session/ctrl+s", "client.mode.enter", { name = "scroll" })
-
--- tmux
-rex.bind("tmux/[", "client.mode.enter", { name = "scroll" })
-rex.bind("tmux/shift+'", "then_normal", { action = "pane.split", args = { direction = "down" } })
-rex.bind("tmux/shift+5", "then_normal", { action = "pane.split", args = { direction = "right" } })
-rex.bind("tmux/z", "then_normal", { action = "pane.zoom" })
-rex.bind("tmux/c", "then_normal", { action = "client.tab.new" })
-rex.bind("tmux/,", "client.mode.enter", { name = "renametab" })
-rex.bind("tmux/p", "then_normal", { action = "client.tab.previous" })
-rex.bind("tmux/n", "then_normal", { action = "client.tab.next" })
-rex.bind("tmux/left", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("tmux/right", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("tmux/down", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("tmux/up", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("tmux/h", "then_normal", { action = "pane.focus", args = { direction = "left" } })
-rex.bind("tmux/l", "then_normal", { action = "pane.focus", args = { direction = "right" } })
-rex.bind("tmux/j", "then_normal", { action = "pane.focus", args = { direction = "down" } })
-rex.bind("tmux/k", "then_normal", { action = "pane.focus", args = { direction = "up" } })
-rex.bind("tmux/o", "pane.focus_next")
-rex.bind("tmux/x", "then_normal", { action = "pane.close" })
-
--- shared_except "locked" — every mode except locked, plus normal (plain keys)
--- Ctrl g: enter locked
-rex.bind("ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("resize/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("pane/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("move/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("tab/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("scroll/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("search/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("entersearch/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("renametab/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("renamepane/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("session/ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("tmux/ctrl+g", "client.mode.enter", { name = "locked" })
-
--- Alt n: new pane
-rex.bind("alt+n", "pane.split", { direction = "auto" })
-rex.bind("resize/alt+n", "pane.split", { direction = "auto" })
-rex.bind("pane/alt+n", "pane.split", { direction = "auto" })
-rex.bind("move/alt+n", "pane.split", { direction = "auto" })
-rex.bind("tab/alt+n", "pane.split", { direction = "auto" })
-rex.bind("scroll/alt+n", "pane.split", { direction = "auto" })
-rex.bind("search/alt+n", "pane.split", { direction = "auto" })
-rex.bind("entersearch/alt+n", "pane.split", { direction = "auto" })
-rex.bind("renametab/alt+n", "pane.split", { direction = "auto" })
-rex.bind("renamepane/alt+n", "pane.split", { direction = "auto" })
-rex.bind("session/alt+n", "pane.split", { direction = "auto" })
-rex.bind("tmux/alt+n", "pane.split", { direction = "auto" })
-
--- Alt i / Alt o: move tab backward / forward
-rex.bind("alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("resize/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("pane/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("move/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("tab/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("scroll/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("search/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("entersearch/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("renametab/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("renamepane/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("session/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("tmux/alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("resize/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("pane/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("move/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("tab/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("scroll/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("search/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("entersearch/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("renametab/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("renamepane/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("session/alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("tmux/alt+o", "client.tab.move", { direction = "forward" })
-
--- Zellij's option/alt+hjkl and alt+arrow split navigation is intentionally
--- not written here: tmux's ctrl+hjkl is the only split navigation, above.
-
--- shared_except "normal" "locked" — Enter and Esc exit every other mode
-rex.bind("pane/enter", "client.mode.exit")
-rex.bind("pane/esc", "client.mode.exit")
-rex.bind("move/enter", "client.mode.exit")
-rex.bind("move/esc", "client.mode.exit")
-rex.bind("tab/enter", "client.mode.exit")
-rex.bind("tab/esc", "client.mode.exit")
-rex.bind("scroll/enter", "client.mode.exit")
-rex.bind("scroll/esc", "client.mode.exit")
-rex.bind("search/enter", "client.mode.exit")
-rex.bind("search/esc", "client.mode.exit")
-rex.bind("renametab/enter", "client.mode.exit")
-rex.bind("renametab/esc", "client.mode.exit")
-rex.bind("renamepane/enter", "client.mode.exit")
-rex.bind("renamepane/esc", "client.mode.exit")
-rex.bind("session/enter", "client.mode.exit")
-rex.bind("session/esc", "client.mode.exit")
-rex.bind("tmux/enter", "client.mode.exit")
-rex.bind("tmux/esc", "client.mode.exit")
-
--- Ctrl+p passes through in every mode; it is not a Rex key.
-rex.bind("ctrl+p", "client.key.forward")
-rex.bind("resize/ctrl+p", "client.key.forward")
-rex.bind("move/ctrl+p", "client.key.forward")
-rex.bind("tab/ctrl+p", "client.key.forward")
-rex.bind("scroll/ctrl+p", "client.key.forward")
-rex.bind("search/ctrl+p", "client.key.forward")
-rex.bind("entersearch/ctrl+p", "client.key.forward")
-rex.bind("renametab/ctrl+p", "client.key.forward")
-rex.bind("renamepane/ctrl+p", "client.key.forward")
-rex.bind("session/ctrl+p", "client.key.forward")
-rex.bind("tmux/ctrl+p", "client.key.forward")
-
--- shared_except "resize" "locked" — Ctrl n enters resize mode
-rex.bind("ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("pane/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("move/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("tab/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("scroll/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("search/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("entersearch/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("renametab/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("renamepane/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("session/ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("tmux/ctrl+n", "client.mode.enter", { name = "resize" })
-
--- shared_except "scroll" "locked" — Ctrl s enters scroll mode
-rex.bind("ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("resize/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("pane/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("move/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("tab/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("search/ctrl+s", "client.mode.exit")
-rex.bind("entersearch/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("renametab/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("renamepane/ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("tmux/ctrl+s", "client.mode.enter", { name = "scroll" })
-
--- shared_except "session" "locked" — Ctrl o enters session mode
-rex.bind("ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("resize/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("pane/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("move/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("tab/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("scroll/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("search/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("entersearch/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("renametab/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("renamepane/ctrl+o", "client.mode.enter", { name = "session" })
-rex.bind("tmux/ctrl+o", "client.mode.enter", { name = "session" })
-
--- shared_except "tab" "locked" — Ctrl t enters tab mode
-rex.bind("ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("resize/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("pane/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("move/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("scroll/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("search/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("entersearch/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("renametab/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("renamepane/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("session/ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("tmux/ctrl+t", "client.mode.enter", { name = "tab" })
-
--- shared_except "move" "locked" — Ctrl h enters move mode. The normal-mode
--- binding is omitted: ctrl+h there is tmux split navigation (see above).
-rex.bind("resize/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("pane/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("tab/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("scroll/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("search/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("entersearch/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("renametab/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("renamepane/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("session/ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("tmux/ctrl+h", "client.mode.enter", { name = "move" })
-
--- shared_except "tmux" "locked" — Ctrl b enters tmux mode
-rex.bind("ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("resize/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("pane/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("move/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("tab/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("scroll/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("search/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("entersearch/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("renametab/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("renamepane/ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("session/ctrl+b", "client.mode.enter", { name = "tmux" })
-
--- ---------------------------------------------------------------------------
--- Herdr — ~/.config/herdr/config.toml (prefix ctrl+a)
--- Conflict decision: tmux wins ctrl+a>1..5, >h, >v, >c, >r and >x, so Herdr's
--- lines for those keys are intentionally absent. Herdr's four resize arrow
--- bindings and resize Enter/Esc exits are already written in the shared and
--- Zellij sections above; each line appears only once.
--- ---------------------------------------------------------------------------
-rex.bind("ctrl+a>[", "client.tab.previous")
-rex.bind("ctrl+a>]", "client.tab.next")
-rex.bind("ctrl+a>6", "client.tab.goto", { index = 6 })
-rex.bind("ctrl+a>7", "client.tab.goto", { index = 7 })
-rex.bind("ctrl+a>8", "client.tab.goto", { index = 8 })
-rex.bind("ctrl+a>9", "client.tab.goto", { index = 9 })
-rex.bind("ctrl+a>shift+x", "client.tab.close")
-rex.bind("ctrl+a>shift+e", "client.tab.rename")
-rex.bind("ctrl+a>z", "pane.zoom")
-rex.bind("ctrl+a>left", "pane.focus", { direction = "left" })
-rex.bind("ctrl+a>down", "pane.focus", { direction = "down" })
-rex.bind("ctrl+a>up", "pane.focus", { direction = "up" })
-rex.bind("ctrl+a>right", "pane.focus", { direction = "right" })
-rex.bind("ctrl+a>shift+n", "session.new")
-rex.bind("ctrl+a>shift+w", "session.rename")
-rex.bind("ctrl+a>shift+d", "session.close")
-rex.bind("ctrl+a>b", "client.sidebar.toggle")
-rex.bind("ctrl+a>shift+r", "client.config.reload")
-rex.bind("ctrl+a>s", "client.settings")
+-- Native replacements for tmux/sesh popups (Open Workspace, Switch Workspace,
+-- Switch Agent, New Workspace) are bound by workspaces.lua at the bottom of
+-- this file, so they are not repeated here.
 
 -- ---------------------------------------------------------------------------
 -- Ghostty — ~/.config/ghostty/config
--- Ghostty's cmd keys are unbinds or two-key tmux text injections. The tmux
--- equivalents are already bound above, so Rex's built-in cmd defaults for
--- those keys are forwarded instead of allowed to fire. Its visual settings are
--- client settings in Rex, applied by "Apply Ghostty Visual Settings" from the
--- command palette (ctrl+a>g is now the git-clone popup). Rex has no exact
--- equivalent for background-opacity/background-blur, window-padding-balance,
--- maximize, confirm-close-surface, mouse-hide-while-typing, or a blank title.
 -- ---------------------------------------------------------------------------
--- Ghostty: split defaults are unbound; the cmd digit mappings below represent
--- its subsequent ctrl+a>digit text injections, not raw terminal forwarding.
-rex.bind("cmd+d", "client.key.forward")
-rex.bind("cmd+shift+d", "client.key.forward")
-rex.bind("cmd+1", "client.tab.goto", { index = 1 })
-rex.bind("cmd+2", "client.tab.goto", { index = 2 })
-rex.bind("cmd+3", "client.tab.goto", { index = 3 })
-rex.bind("cmd+4", "client.tab.goto", { index = 4 })
-rex.bind("cmd+5", "client.tab.goto", { index = 5 })
--- Translate the intended tmux action rather than forwarding the cmd key.
+-- Ghostty's cmd keys inject the tmux prefix, so the intended tmux action is
+-- bound directly. cmd+d / cmd+shift+d were unbound in Ghostty and stay
+-- forwarded above. Visual settings are available as the command-palette action
+-- "Apply Ghostty Visual Settings"; there is no key binding for them.
+-- client.tab.goto numbers tabs across every session in the sidebar. Resolve
+-- the position inside the active session instead, including after tab reorders.
+rex.action{
+  name = "session_tab_goto",
+  title = "Go to Tab in Current Session",
+  args = { index = "integer" },
+  run = function(ctx, args)
+    if not ctx.session_id or args.index < 1 or args.index > 9 then return end
+    local view, err = rex.call("session.view", { session_id = ctx.session_id })
+    if not view then error(err or "Could not read current session tabs", 0) end
+    local tab = (view.windows or {})[args.index]
+    if not tab then return end
+    rex.client.queue("session.select", {
+      session_id = ctx.session_id, window_id = tab.window_id,
+    })
+  end,
+}
+for index = 1, 9 do
+  rex.bind("cmd+" .. index, "session_tab_goto", { index = index })
+end
 rex.bind("cmd+t", "client.tab.new")
 rex.bind("cmd+w", "pane.close")
 rex.bind("cmd+z", "pane.zoom")
 rex.bind("cmd+l", "last_workspace")
+
+-- ---------------------------------------------------------------------------
+-- Kept Rex UI and session pickers
+-- ---------------------------------------------------------------------------
+rex.bind("cmd+k", "session.switch")
+rex.bind("shift+cmd+p", "client.palette.toggle")
+rex.bind("ctrl+w>p", "client.palette.toggle")
+rex.bind("ctrl+w>ctrl+w", "pane.send_key", { key = "ctrl+w" })
+rex.bind("ctrl+s", "toolbar_or_nvim")
+rex.bind("ctrl+alt+s", "client.tab_style.toggle")
+rex.bind("ctrl+a>b", "client.sidebar.toggle")
+rex.bind("ctrl+a>s", "client.settings")
+rex.bind("cmd+,", "client.settings")
+rex.bind("ctrl+a>shift+r", "client.config.reload")
+-- ctrl+a>shift+l (last workspace) is bound with the other native pickers in
+-- workspaces.lua.
+
+-- ---------------------------------------------------------------------------
+-- Sources intentionally not loaded as key tables
+-- ---------------------------------------------------------------------------
+-- Zellij, Herdr, kitty and WezTerm keybinds are omitted by request. Their
+-- visual/settings translations (where a Rex equivalent exists) remain in the
+-- command-palette action below and in workspaces.lua.
+
 rex.action{
-  name  = "apply_ghostty_settings",
+  name = "apply_ghostty_settings",
   title = "Apply Ghostty Visual Settings",
-  run   = function()
+  run = function()
     -- theme = dark:Catppuccin Mocha,light:Catppuccin Latte
     rex.client.queue("client.setting.interface.appearance.scheme", { value = "auto" })
     rex.client.queue("client.setting.themes.dark.palette", { value = "Catppuccin Mocha" })
@@ -549,18 +504,25 @@ rex.action{
   end,
 }
 
--- ---------------------------------------------------------------------------
--- kitty — ~/.config/kitty/kitty.conf
--- All ten mappings send the two-key tmux prefix sequence, which has no Rex
--- counterpart, so this section intentionally contains no bindings.
--- ---------------------------------------------------------------------------
-
--- ---------------------------------------------------------------------------
--- WezTerm — ~/.config/wezterm/wezterm.lua (leader ctrl+w)
--- ---------------------------------------------------------------------------
-rex.bind("ctrl+w>p", "client.palette.toggle")
--- The leader starts a sequence, so pass it through when pressed twice.
-rex.bind("ctrl+w>ctrl+w", "pane.send_key", { key = "ctrl+w" })
-
--- Native replacements for tmux/sesh popups and last-session navigation.
+-- Native replacements for tmux/sesh pickers and last-session navigation.
 dofile(os.getenv("HOME") .. "/.config/rex/workspaces.lua").setup()
+
+-- Client preferences are not rex.set settings yet. Run this once per Rex
+-- client (or after changing its notification preferences) from the palette.
+rex.action{
+  name = "configure_agent_notifications",
+  title = "Configure Shared Coding Agent Notifications",
+  run = function()
+    for _, setting in ipairs({ "tab_activity", "system_notifications", "dock_badge", "sounds" }) do
+      rex.client.queue("client.setting.notifications.activity." .. setting, { value = true })
+    end
+    rex.client.queue("client.setting.notifications.activity.status_working", {
+      tabs = true, notifications = false, dock_badge = false, sound = false,
+    })
+    for _, state in ipairs({ "blocked", "error", "done" }) do
+      rex.client.queue("client.setting.notifications.activity.status_" .. state, {
+        tabs = true, notifications = true, dock_badge = true, sound = true,
+      })
+    end
+  end,
+}

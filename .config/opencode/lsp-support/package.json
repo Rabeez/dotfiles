@@ -1,0 +1,16 @@
+{
+  "name": "opencode-v2-lsp-support",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./local.ts",
+    "./rpc": "./rpc.ts",
+    "./tui": "./tui.tsx"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types opencode_lsp_verify.mjs"
+  },
+  "dependencies": {
+    "smol-toml": "1.9.1"
+  }
+}
