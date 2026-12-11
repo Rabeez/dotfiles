@@ -2,6 +2,12 @@
 local M = {}
 local home = os.getenv("HOME")
 
+-- A last-session toggle is a two-slot register, not an undo-history cursor.
+-- Keep each app client independent; a config reload seeds from history again.
+-- Configured pickers record selections. Rex has no UI-selection event, so a
+-- native visit-and-return entirely between these actions isn't observable.
+local session_pairs = {}
+
 local function checked(result, err)
   if result == nil then error(err or "Rex returned no result", 0) end
   return result
@@ -129,10 +135,17 @@ function M.session_items(ctx)
     elseif agent then
       icon, detail = "code", agent .. " · " .. detail
     end
-    items[#items + 1] = {
+    local item = {
       id = session.session_id, title = session.label,
       subtitle = short(dir), detail = detail, icon = icon,
     }
+    -- The native picker initially selects its first row. Pin the invoking
+    -- pane's session there, retaining the server's order for all other rows.
+    if session.session_id == current then
+      table.insert(items, 1, item)
+    else
+      items[#items + 1] = item
+    end
   end
   return items
 end
@@ -232,8 +245,43 @@ function M.agent_items()
   return items
 end
 
-local function select_session(id, window_id)
+local function select_session(id, window_id, ctx)
+  if ctx and ctx.client_id and ctx.session_id and ctx.session_id ~= id then
+    session_pairs[ctx.client_id] = { ctx.session_id, id }
+  end
   rex.client.queue("session.select", { session_id = id, window_id = window_id })
+end
+
+function M.last_workspace(ctx)
+  if not (ctx and ctx.client_id and ctx.session_id) then return { reversed = false } end
+  local alive, count = {}, 0
+  for _, session in ipairs(M.sessions()) do
+    alive[session.session_id] = true
+    count = count + 1
+  end
+  local pair = session_pairs[ctx.client_id]
+  local target
+  if pair and alive[pair[1]] and alive[pair[2]] then
+    if ctx.session_id == pair[1] then target = pair[2] end
+    if ctx.session_id == pair[2] then target = pair[1] end
+  end
+  if target then
+    -- Let the app restore that session normally, not an old history window
+    -- that may have since been closed or superseded by another tab.
+    select_session(target, nil, ctx)
+    return { reversed = true, session_id = target }
+  end
+
+  session_pairs[ctx.client_id] = nil
+  if count < 2 or not alive[ctx.session_id] then return { reversed = false } end
+  -- Only seed a new pair from history: first use after reload, a closed pair
+  -- member, or a session selected outside our configured picker actions.
+  local result = call("focus_history.reverse", { not_session_id = ctx.session_id })
+  if result.reversed and result.session_id ~= ctx.session_id and alive[result.session_id] then
+    select_session(result.session_id, result.window_id, ctx)
+    return result
+  end
+  return { reversed = false }
 end
 
 function M.open_project(path, label, opts)
@@ -245,7 +293,7 @@ function M.open_project(path, label, opts)
     for _, session in ipairs(M.sessions()) do
       for _, block in ipairs(M.blocks(session.session_id)) do
         if cwd_of(process(session.session_id, block.block_id)) == path then
-          select_session(session.session_id, block.window_id)
+          select_session(session.session_id, block.window_id, opts and opts.ctx)
           return { session_id = session.session_id, reused = true }
         end
       end
@@ -263,15 +311,23 @@ function M.open_project(path, label, opts)
       n = n + 1
     end
   end
+  local terminal_options = { cwd = path }
+  if opts and opts.command then
+    -- A foreground command owns the new terminal, so progress and prompts
+    -- appear immediately instead of being buffered in a server-side exec.
+    terminal_options.cwd = opts.cwd or path
+    terminal_options.shell = "none"
+    terminal_options.command = opts.command
+  end
   local created = call("session.create", {
     label = name,
     initial_windows = {{
       layout = rex.layout.block{
-        flavor = "com.superlogical.terminal.shell", options = { cwd = path },
+        flavor = "com.superlogical.terminal.shell", options = terminal_options,
       },
     }},
   })
-  select_session(created.session_id)
+  select_session(created.session_id, nil, opts and opts.ctx)
   return created
 end
 
@@ -295,29 +351,29 @@ function M.setup()
         title = "Switch Workspace", placeholder = "Filter sessions",
         items = M.session_items(ctx),
       }
-      if id then select_session(id) end
+      if id then select_session(id, nil, ctx) end
     end,
   }
   rex.action{
     name = "pick_project", title = "Open Project",
-    run = function()
+    run = function(ctx)
       local id = rex.ui.pick{
         title = "Open Project", placeholder = "Filter sessions, saved sesh entries and zoxide projects",
         items = M.project_items(),
       }
       if not id then return end
-      if id:match("^session:") then
-        local session_id = id:sub(8)
-        select_session(session_id)
+      local session_id = id:match("^session:(.+)$")
+      if session_id then
+        select_session(session_id, nil, ctx)
         return { session_id = session_id, reused = true }
       end
       local path = id:match("^path:(.+)$")
-      if path then return M.open_project(path, nil, { new_session = true }) end
+      if path then return M.open_project(path, nil, { new_session = true, ctx = ctx }) end
     end,
   }
   rex.action{
     name = "pick_agent", title = "Switch Agent",
-    run = function()
+    run = function(ctx)
       local items = M.agent_items()
       local id = rex.ui.pick{
         title = "Switch Agent", placeholder = "Filter running agents",
@@ -327,7 +383,7 @@ function M.setup()
       for _, item in ipairs(items) do
         if item.id == id then
           call("session.focus_block", { session_id = item.session_id, block_id = id })
-          select_session(item.session_id, item.window_id)
+          select_session(item.session_id, item.window_id, ctx)
           return
         end
       end
@@ -335,7 +391,7 @@ function M.setup()
   }
   rex.action{
     name = "new_project", title = "New Project Workspace",
-    run = function()
+    run = function(ctx)
       local name = rex.ui.input{
         title = "New Project Workspace", placeholder = "Project name",
         confirm = "Create project",
@@ -353,12 +409,12 @@ function M.setup()
       if not mkdir.ok then error(mkdir.stderr, 0) end
       local git = checked(rex.exec({ "/usr/bin/git", "-C", path, "init" }))
       if not git.ok then error(git.stderr, 0) end
-      return M.open_project(path, name)
+      return M.open_project(path, name, { ctx = ctx })
     end,
   }
   rex.action{
     name = "git_clone_project", title = "Git Clone into Probe",
-    run = function()
+    run = function(ctx)
       local url = rex.ui.input{
         title = "Git Clone Project", placeholder = "https://github.com/user/repo.git",
         confirm = "Clone and open",
@@ -379,27 +435,21 @@ function M.setup()
       end
       local mkdir = checked(rex.exec({ "/bin/mkdir", "-p", probe }))
       if not mkdir.ok then error(mkdir.stderr, 0) end
-      local clone = checked(rex.exec({ "/usr/bin/git", "clone", "--", url, path }, { env = PATH_ENV }))
-      if not clone.ok then error(clone.stderr, 0) end
-      local zoxide = rex.exec({ "zoxide", "add", path }, { env = PATH_ENV })
-      if not zoxide or not zoxide.ok then rex.log("warn", "zoxide add failed for " .. path) end
-      return M.open_project(path, name)
+      -- Create/select first. The helper runs Git on the new terminal's PTY,
+      -- reports native activity, then execs the user's shell in the repo (or
+      -- the parent on failure). argv avoids shell interpolation of the URL.
+      return M.open_project(path, name, {
+        new_session = true, ctx = ctx, cwd = probe,
+        command = {
+          "/usr/bin/env", "PATH=" .. PATH_ENV.PATH,
+          "/bin/bash", home .. "/.config/rex/clone-project.sh", url, path,
+        },
+      })
     end,
   }
   rex.action{
     name = "last_workspace", title = "Switch to Last Session",
-    run = function(ctx)
-      -- focus_history.reverse walks this client's focus changes, so with the
-      -- current session excluded it returns the most recently used *other*
-      -- session. session.previous would cycle in a fixed order instead.
-      local result = call("focus_history.reverse", {
-        not_session_id = ctx and ctx.session_id or nil,
-      })
-      if result.reversed then
-        select_session(result.session_id, result.window_id)
-      end
-      return result
-    end,
+    run = M.last_workspace,
   }
   rex.bind("ctrl+a>w", "pick_workspace")
   rex.bind("ctrl+a>f", "pick_project")

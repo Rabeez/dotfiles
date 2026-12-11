@@ -1,4 +1,7 @@
 {
+  "session": {
+    "trust_all_worktrees": true
+  },
   "project_panel": {
     "dock": "left"
   },
@@ -25,7 +28,15 @@
     },
     "model_parameters": []
   },
-  "icon_theme": "Catppuccin Mocha",
+  "auto_install_extensions": {
+    "catppuccin": true,
+    "catppuccin-icons": true
+  },
+  "icon_theme": {
+    "mode": "system",
+    "light": "Catppuccin Latte",
+    "dark": "Catppuccin Mocha"
+  },
   "telemetry": {
     "diagnostics": false,
     "metrics": false

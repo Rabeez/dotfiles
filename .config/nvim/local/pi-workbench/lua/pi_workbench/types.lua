@@ -1,0 +1,254 @@
+---@meta
+
+---@alias PiWorkbenchAction 'edit'|'ask'|'locate'|'search'
+---@alias PiWorkbenchPosition [integer, integer] Zero-based byte position; end is exclusive.
+---@alias PiStatus 'running'|'ready'|'stale'|'complete'|'invalid'|'failed'|'cancelled'|'timeout'|'applied'|'rejected'|'superseded'
+
+---@class PiModel
+---@field provider string
+---@field id string
+
+---@class PiWorkbenchThread
+---@field root string Canonical project root.
+---@field file string Native Pi JSONL path.
+---@field id string Native Pi session ID.
+---@field promoted? string ISO timestamp; editor must no longer write the thread.
+
+---@class PiWorkbenchOrigin
+---@field path string
+---@field kind string
+---@field changedtick integer
+---@field start? PiWorkbenchPosition
+---@field end? PiWorkbenchPosition
+---@field linewise? boolean
+---@field insertion? boolean
+
+---@class PiWorkbenchDiagnostic
+---@field message string
+---@field severity integer
+---@field source? string
+---@field code? string|integer
+---@field start PiWorkbenchPosition Original diagnostic start, zero-based byte position.
+---@field end PiWorkbenchPosition Original diagnostic end, exclusive.
+
+---@class PiWorkbenchAttachmentRef
+---@field path string Project-relative logical path.
+---@field kind string
+---@field bytes integer
+---@field changedtick? integer
+
+---@class PiWorkbenchAttachment : PiWorkbenchAttachmentRef
+---@field text string
+
+---@class PiWorkbenchRange
+---@field buf integer
+---@field original string[]
+---@field file string
+---@field a PiWorkbenchPosition
+---@field b PiWorkbenchPosition
+---@field linewise boolean
+---@field insertion? boolean
+---@field guard? string
+---@field mark? integer
+---@field badge? integer
+---@field stale? string
+
+---@class PiWorkbenchLocation
+---@field filename string
+---@field lnum integer
+---@field col integer
+---@field text string
+
+---@class PiWorkbenchUsage
+---@field input? number
+---@field output? number
+---@field cacheRead? number
+---@field cacheWrite? number
+---@field total? number
+---@field totalTokens? number
+---@field cost? { total?: number }
+
+---@class PiWorkbenchStats
+---@field tokens? PiWorkbenchUsage
+---@field cost? number
+---@field contextUsage? { tokens?: number, percent?: number, contextWindow?: number }
+
+---@class PiWorkbenchSessionState
+---@field model? PiModel
+---@field thinkingLevel? string
+---@field sessionId? string
+---@field sessionFile? string
+---@field isStreaming? boolean
+---@field isCompacting? boolean
+
+---@class PiWorkbenchReply
+---@field error? string
+---@field raw? string
+---@field stderr? string
+---@field models? PiModel[]
+---@field state? PiWorkbenchSessionState
+---@field usage? PiWorkbenchUsage
+---@field stats? PiWorkbenchStats
+---@field assistant_timestamp? integer
+---@field compacted? string
+---@field latency_ms? number
+---@field ttft_ms? number
+---@field stream_ms? number
+
+---@class PiWorkbenchRunSpec
+---@field root string
+---@field id string
+---@field bin? string
+---@field persistent? boolean
+---@field thread? PiWorkbenchThread
+---@field model? PiModel
+---@field thinking? string
+---@field discover? boolean
+---@field discovery_only? boolean
+---@field prompt? string
+---@field max_output_bytes integer
+
+---@class PiWorkbenchRunHandlers
+---@field on_exit fun()
+---@field on_state fun(state: PiWorkbenchSessionState): boolean?, string?
+---@field phase fun(phase: string)
+---@field context? fun(usage: { tokens?: number, percent?: number, contextWindow?: number }?)
+---@field done fun(reply: PiWorkbenchReply)
+
+---@class PiWorkbenchOpts
+---@field provider? string Used with a string model, e.g. "openai-codex".
+---@field quota_source? fun(model: PiModel): PiWorkbenchQuotaWindow[]? Cached, non-blocking snapshot reader.
+---@field private_mode? boolean Do not write editor history or start project threads.
+---@field allow_non_git_projects? boolean
+---@field pi? string
+---@field rex? string
+---@field timeout_ms? integer
+---@field max_files? integer
+---@field max_attachment_bytes? integer
+---@field max_context_bytes? integer
+---@field max_output_bytes? integer
+---@field history_memory? integer
+---@field save_drafts? boolean
+---@field save_results? boolean
+---@field save_source? boolean
+---@field save_selection? boolean
+---@field excluded_dirs? string[]
+---@field state_dir? string
+---@field model? PiModel|string
+---@field thinking? string
+---@field project_root? fun(): string?
+---@field file_picker_options? fun(root: string): table
+
+---@class PiWorkbenchConfig : PiWorkbenchOpts
+---@field model? PiModel
+---@field pi string
+---@field rex string
+---@field timeout_ms integer
+---@field max_files integer
+---@field max_attachment_bytes integer
+---@field max_context_bytes integer
+---@field max_output_bytes integer
+---@field history_memory integer
+---@field excluded_dirs string[]
+---@field state_dir string
+
+---@class PiWorkbenchRequest
+---@field version integer
+---@field id string
+---@field action PiWorkbenchAction
+---@field persistent? boolean
+---@field root string
+---@field started string
+---@field started_us? integer
+---@field finished? string
+---@field reviewed_at? string
+---@field status PiStatus
+---@field outcome? string
+---@field origin? PiWorkbenchOrigin
+---@field diagnostic? PiWorkbenchDiagnostic
+---@field attachments PiWorkbenchAttachmentRef[]
+---@field context_bytes integer
+---@field draft? string
+---@field model? PiModel
+---@field thinking? string
+---@field thread_id? string
+---@field session_id? string
+---@field latency_ms? number
+---@field ttft_ms? number
+---@field output_rate? number
+---@field compacted? string
+---@field assistant_timestamp? integer
+---@field usage? PiWorkbenchUsage
+---@field stats? PiWorkbenchStats
+---@field saved_result? string
+---@field saved_output? string
+---@field saved_selection? string
+---@field location_hashes? table<string, string>
+---@field saved_edit? { original: string[], replacement: string }
+
+---@class PiWorkbenchDraft
+---@field diagnostic? PiWorkbenchDiagnostic
+---@field recap? table
+---@field revision? string
+---@field origin_buf? integer
+---@field excerpts? table<string,PiWorkbenchAttachment>
+---@field draft? string
+---@field paths? string[]
+---@field thread_id? string
+
+---@class PiWorkbenchEntry : PiWorkbenchDraft
+---@field sent_message? string
+---@field selection? string
+---@field req PiWorkbenchRequest
+---@field origin_buf integer
+---@field original? string[]
+---@field target? PiWorkbenchRange
+---@field clock integer
+---@field phase string
+---@field attachments? PiWorkbenchAttachment[]
+---@field value? string|PiWorkbenchLocation[]
+---@field raw? string
+---@field stderr? string
+---@field reason? string
+---@field stop? fun(reason?: string)
+---@field deadline? uv.uv_timer_t
+---@field native? PiWorkbenchThread
+---@field exited? boolean
+---@field answer_window? integer
+---@field qf_id? integer
+---@field location_hashes? table<string,string>
+
+---@class PiWorkbenchPrepared : PiWorkbenchDraft
+---@field selection? string
+---@field req PiWorkbenchRequest
+---@field target? PiWorkbenchRange
+---@field origin_buf integer
+---@field files PiWorkbenchAttachment[]
+---@field message string
+---@field previous? PiWorkbenchEntry
+
+---@class PiWorkbenchPrompt
+---@field details? string[]
+---@field root string
+---@field excluded string[]
+---@field max_files integer
+---@field file_picker_options? fun(root: string): table
+---@field draft? string
+---@field paths? string[]
+---@field describe fun(path: string): string
+---@field open_buffers? fun(): string[]
+---@field excerpt? fun(kind: string, callback: fun(path: string, text: string))
+---@field cancel? fun()
+---@field prepare fun(draft: string, paths: string[]): PiWorkbenchPrepared?, string?
+---@field submit fun(prepared: PiWorkbenchPrepared)
+
+---@class PiWorkbenchReview
+---@field req PiWorkbenchRequest
+---@field original string[]
+---@field value string
+---@field reason? string
+
+---@class PiWorkbenchReviewActions
+---@field apply? fun(): boolean?
+---@field reject? fun()
+---@field revise? fun(excerpt?: string)

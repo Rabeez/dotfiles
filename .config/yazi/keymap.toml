@@ -130,39 +130,52 @@ on = ["u", "t"]
 run = "plugin eza-preview"
 desc = "Toggle flat/tree dir preview"
 
+[[mgr.prepend_keymap]]
+on = "p"
+run = '''
+	shell -- /bin/sh "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/quick-look.sh" %h
+'''
+desc = "Quick Look at hovered item (macOS)"
+
+# Keep native paste available for moves; p is reserved for Quick Look.
+[[mgr.prepend_keymap]]
+on = ["u", "p"]
+run = "paste"
+desc = "Paste cut or copied files"
+
 # Permissions group
 [[mgr.prepend_keymap]]
-on = ["p", "p"]
+on = ["P", "p"]
 run = "plugin chmod"
 desc = "Chmod (interactive)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "r"]
+on = ["P", "r"]
 run = "shell 'chmod u+r \"$@\"' --confirm"
 desc = "Toggle +r (owner read)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "w"]
+on = ["P", "w"]
 run = "shell 'chmod u+w \"$@\"' --confirm"
 desc = "Toggle +w (owner write)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "x"]
+on = ["P", "x"]
 run = "shell 'chmod u+x \"$@\"' --confirm"
 desc = "Toggle +x (owner exec)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "R"]
+on = ["P", "R"]
 run = "shell 'chmod u-r \"$@\"' --confirm"
 desc = "Toggle -r (owner read)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "W"]
+on = ["P", "W"]
 run = "shell 'chmod u-w \"$@\"' --confirm"
 desc = "Toggle -w (owner write)"
 
 [[mgr.prepend_keymap]]
-on = ["p", "X"]
+on = ["P", "X"]
 run = "shell 'chmod u-x \"$@\"' --confirm"
 desc = "Toggle -x (owner exec)"
 

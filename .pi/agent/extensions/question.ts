@@ -1,11 +1,13 @@
+import { UI_COLORS } from "../lib/visual-polish/colors.ts";
+import { detailScroll, lineWindow, promptFrame, promptOverlay, promptText } from "../lib/prompt-layout.ts";
 import {
+  CURSOR_MARKER,
   Editor,
   type EditorTheme,
+  type TuiMouseEvent,
   Key,
   matchesKey,
   Text,
-  truncateToWidth,
-  visibleWidth,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 
@@ -35,6 +37,7 @@ export interface QuestionAnswer {
 export interface QuestionResult {
   answers: QuestionAnswer[];
   cancelled: boolean;
+  halted?: boolean;
 }
 
 export interface StoredAnswer {
@@ -142,6 +145,7 @@ export default function questionExtension(pi: any): void {
       "Use question only when user input is genuinely needed to continue safely or choose between meaningful alternatives.",
       "Keep headers under 30 characters, provide two to five concise options, and put the recommended option first.",
       "Use multiple only when choices can be combined. Do not add an Other option; the UI adds custom input automatically.",
+      "Cancelling the question halts the current run. Wait for the user's next message; do not re-ask or continue the old premise.",
     ],
     parameters: ParametersSchema,
     exposure: "model-only",
@@ -156,6 +160,15 @@ export default function questionExtension(pi: any): void {
       }
 
       const allowCustom = params.custom !== false;
+      let haltRequested = false;
+      const haltRun = () => {
+        if (haltRequested) return;
+        haltRequested = true;
+        // Public synchronous control hook. In TUI mode this also restores queued
+        // steering/follow-ups to the editor before aborting; never await idle
+        // from inside the tool whose completion is needed to reach idle.
+        ctx.abort();
+      };
       const result = await ctx.ui.custom((tui: any, theme: any, _keybindings: any, done: any) => {
         let current = 0;
         let cursor = 0;
@@ -163,23 +176,34 @@ export default function questionExtension(pi: any): void {
         let inputError = "";
         let cachedLines: string[] | undefined;
         let cachedWidth: number | undefined;
+        let cachedRows: number | undefined;
+        let detailTop = 0;
+        let detailRows = 0;
+        let detailMaxTop = 0;
+        let detailContent: { width: number; lines: string[]; choiceStart: number } | undefined;
+        let revealChoice = false;
+        let finished = false;
         const stored = questions.map<StoredAnswer>(() => ({ indices: new Set<number>() }));
 
         const editorTheme: EditorTheme = {
-          borderColor: (text) => theme.fg("accent", text),
+          borderColor: (text) => theme.fg(UI_COLORS.primary, text),
           selectList: {
-            selectedPrefix: (text) => theme.fg("accent", text),
-            selectedText: (text) => theme.fg("accent", text),
-            description: (text) => theme.fg("muted", text),
-            scrollInfo: (text) => theme.fg("dim", text),
-            noMatch: (text) => theme.fg("warning", text),
+            selectedPrefix: (text) => theme.fg(UI_COLORS.secondary, text),
+            selectedText: (text) => theme.fg(UI_COLORS.secondary, text),
+            description: (text) => theme.fg(UI_COLORS.muted, text),
+            scrollInfo: (text) => theme.fg(UI_COLORS.subtle, text),
+            noMatch: (text) => theme.fg(UI_COLORS.warning, text),
           },
         };
         const editor = new Editor(tui, editorTheme);
 
-        function refresh(): void {
+        function invalidate(): void {
           cachedLines = undefined;
-          cachedWidth = undefined;
+        }
+
+        function refresh(): void {
+          detailContent = undefined;
+          invalidate();
           tui.requestRender();
         }
 
@@ -210,10 +234,25 @@ export default function questionExtension(pi: any): void {
           };
         }
 
-        function advance(): void {
-          current = Math.min(current + 1, questions.length);
+        function finish(result: QuestionResult): void {
+          if (finished) return;
+          finished = true;
+          done(result);
+          // Stop in the same key event, not after an agent-visible cancellation
+          // result has given the model another opportunity to continue.
+          if (result.cancelled) haltRun();
+        }
+
+        function goTo(index: number): void {
+          current = index;
           cursor = 0;
+          detailTop = 0;
+          revealChoice = false;
           refresh();
+        }
+
+        function advance(): void {
+          goTo(Math.min(current + 1, questions.length));
         }
 
         function openCustom(): void {
@@ -260,7 +299,20 @@ export default function questionExtension(pi: any): void {
           refresh();
         }
 
+        function handleMouse(event: TuiMouseEvent) {
+          if (event.type !== "wheel") return;
+          const next = Math.max(0, Math.min(detailMaxTop, detailTop + (event.wheelDelta ?? 0)));
+          const changed = !finished && !editingCustom && next !== detailTop;
+          if (changed) {
+            detailTop = next;
+            revealChoice = false;
+            invalidate();
+          }
+          return { handled: true, render: changed };
+        }
+
         function handleInput(data: string): void {
+          if (finished) return;
           if (editingCustom) {
             if (matchesKey(data, Key.escape)) {
               editingCustom = false;
@@ -275,38 +327,41 @@ export default function questionExtension(pi: any): void {
           }
 
           if (matchesKey(data, Key.escape)) {
-            done(serialized(true));
+            finish(serialized(true));
             return;
           }
 
           const totalTabs = questions.length + 1;
           if (matchesKey(data, Key.tab) || matchesKey(data, Key.right)) {
-            current = (current + 1) % totalTabs;
-            cursor = 0;
-            refresh();
+            goTo((current + 1) % totalTabs);
             return;
           }
           if (matchesKey(data, Key.shift("tab")) || matchesKey(data, Key.left)) {
-            current = (current - 1 + totalTabs) % totalTabs;
-            cursor = 0;
+            goTo((current - 1 + totalTabs) % totalTabs);
+            return;
+          }
+
+          const delta = detailScroll(data, detailRows);
+          if (delta !== undefined) {
+            revealChoice = false;
+            detailTop = Number.isFinite(delta) ? detailTop + delta : delta;
             refresh();
             return;
           }
 
           if (current === questions.length) {
-            if (matchesKey(data, Key.enter) && allAnswered()) done(serialized(false));
+            if (matchesKey(data, Key.enter) && allAnswered()) finish(serialized(false));
             return;
           }
 
           const options = optionsFor();
-          if (matchesKey(data, Key.up)) {
-            cursor = Math.max(0, cursor - 1);
-            refresh();
-            return;
-          }
-          if (matchesKey(data, Key.down)) {
-            cursor = Math.min(options.length - 1, cursor + 1);
-            refresh();
+          if (matchesKey(data, Key.up) || matchesKey(data, Key.down)) {
+            const next = Math.max(0, Math.min(options.length - 1, cursor + (matchesKey(data, Key.up) ? -1 : 1)));
+            if (next !== cursor) {
+              cursor = next;
+              revealChoice = true;
+              refresh();
+            }
             return;
           }
 
@@ -327,93 +382,80 @@ export default function questionExtension(pi: any): void {
         }
 
         function render(width: number): string[] {
-          if (cachedLines && cachedWidth === width) return cachedLines;
-          const renderWidth = Math.max(3, Math.floor(width));
-          const innerWidth = renderWidth - 2;
-          const lines: string[] = [];
+          const rows: number = tui.terminal?.rows ?? 24;
+          if (cachedLines && cachedWidth === width && cachedRows === rows) return cachedLines;
+          const reviewing = current === questions.length;
+          const question = questions[current];
+          const border = (line: string) => theme.fg(UI_COLORS.primary, line);
+          const frame = promptFrame(width, rows, editingCustom ? 1 : 2, border);
+          const title = reviewing ? "Review answers"
+            : editingCustom ? "Your answer"
+              : `${current + 1}/${questions.length}  ${promptText(question.header).replaceAll("\n", " ")}`;
+          const heading = theme.bold(border(title));
+          const muted = (line: string) => theme.fg(UI_COLORS.subtle, line);
+          const wrap = (text: string) => wrapTextWithAnsi(promptText(text), frame.innerWidth);
+          let body: string[];
+          let footer: string[];
 
-          function addWrapped(text: string, prefix = ""): void {
-            const available = Math.max(1, innerWidth - visibleWidth(prefix));
-            const wrapped = wrapTextWithAnsi(text, available);
-            for (let index = 0; index < wrapped.length; index++) {
-              lines.push(`${index === 0 ? prefix : " ".repeat(visibleWidth(prefix))}${wrapped[index]}`);
-            }
-          }
-
-          const tabs = questions.map((question, index) => {
-            const answered = valuesFor(index).length > 0;
-            const label = `${answered ? "●" : "○"} ${question.header}`;
-            return index === current ? theme.bg("selectedBg", theme.fg("text", ` ${label} `)) : theme.fg(answered ? "success" : "muted", label);
-          });
-          const review = current === questions.length
-            ? theme.bg("selectedBg", theme.fg("text", " Review "))
-            : theme.fg(allAnswered() ? "success" : "dim", "Review");
-          addWrapped([...tabs, review].join(theme.fg("dim", "  ")), " ");
-          lines.push("");
-
-          if (current === questions.length) {
-            addWrapped(theme.bold(theme.fg("accent", "Review answers")), " ");
-            lines.push("");
-            questions.forEach((question, index) => {
-              const values = valuesFor(index);
-              addWrapped(theme.fg("muted", `${question.header}: `) + theme.fg(values.length ? "text" : "warning", values.join(", ") || "Unanswered"), " ");
-            });
-            lines.push("");
-            addWrapped(theme.fg(allAnswered() ? "success" : "warning", allAnswered() ? "Press Enter to submit" : "Answer every question before submitting"), " ");
+          if (editingCustom) {
+            // The editor budgets against terminal height, not the dialog. Keep its
+            // cursor in view even when the dialog has room for only one input row.
+            const editorLines = editor.render(frame.innerWidth).slice(1, -1);
+            const cursorLine = editorLines.findIndex((line) => line.includes(CURSOR_MARKER));
+            body = lineWindow(editorLines, frame.bodyRows, Math.max(0, cursorLine - frame.bodyRows + 1)).lines;
+            footer = [inputError ? theme.fg(UI_COLORS.warning, inputError) : muted("Enter save · Esc back")];
           } else {
-            const question = questions[current];
-            addWrapped(theme.fg("text", question.question), " ");
-            lines.push("");
-            optionsFor().forEach((option, index) => {
+            const options = reviewing ? [] : optionsFor();
+            const labels = options.map((option, index) => {
               const active = index === cursor;
-              const chosen = option.custom
-                ? Boolean(stored[current].custom)
-                : stored[current].indices.has(option.optionIndex!);
+              const chosen = option.custom ? Boolean(stored[current].custom) : stored[current].indices.has(option.optionIndex!);
               const marker = question.multiple ? `[${chosen ? "x" : " "}]` : `(${chosen ? "●" : " "})`;
-              const prefix = active ? theme.fg("accent", "> ") : "  ";
-              const label = option.custom && stored[current].custom ? `${option.label}: ${stored[current].custom}` : option.label;
-              addWrapped(theme.fg(active ? "accent" : "text", `${marker} ${label}`), prefix);
-              if (option.description) addWrapped(theme.fg("muted", option.description), "      ");
+              const label = promptText(option.label).replaceAll("\n", " ↵ ");
+              return theme.fg(active ? "accent" : "text", `${active ? ">" : " "}${index + 1} ${marker} ${label}`);
             });
-
-            if (editingCustom) {
-              lines.push("");
-              addWrapped(theme.fg("muted", "Your answer:"), " ");
-              for (const line of editor.render(Math.max(1, innerWidth - 1))) lines.push(` ${line}`);
-              if (inputError) addWrapped(theme.fg("warning", inputError), " ");
+            // Reuse wrapped text during rapid wheel events; only the viewport moves.
+            if (detailContent?.width !== frame.innerWidth) {
+              const lines = reviewing
+                ? questions.flatMap((item, index) => wrap(`${item.header}: ${valuesFor(index).join(", ") || "Unanswered"}`))
+                : wrap(question.question);
+              const choiceStart = lines.length + 1;
+              if (!reviewing) {
+                const selected = options[cursor];
+                const label = selected.custom && stored[current].custom
+                  ? `${selected.label}: ${stored[current].custom}` : selected.label;
+                lines.push("", ...wrap(`Choice ${cursor + 1}: ${label}`));
+                if (selected.description) lines.push(...wrap(selected.description));
+              }
+              detailContent = { width: frame.innerWidth, lines, choiceStart };
             }
+            const choiceRows = Math.min(labels.length, Math.ceil(frame.bodyRows / 2));
+            detailRows = frame.bodyRows - choiceRows;
+            const view = lineWindow(detailContent.lines, detailRows, revealChoice ? detailContent.choiceStart : detailTop);
+            detailMaxTop = view.maxTop;
+            if (detailRows > 0) {
+              detailTop = view.top;
+              revealChoice = false;
+            }
+            const choices = lineWindow(labels, choiceRows, cursor - Math.floor(choiceRows / 2));
+            body = [...view.lines, ...choices.lines];
+            const action = reviewing ? (allAnswered() ? "Enter submit" : "Answer all questions first")
+              : question.multiple ? "↑↓ choice · Space toggle · Enter next" : "↑↓ choice · Enter select";
+            footer = [muted(`${action} · Esc cancel`), muted(`${view.position} · PgUp/PgDn details · Tab ${reviewing ? "questions" : "next tab"}`)];
           }
 
-          lines.push("");
-          const help = editingCustom
-            ? "Enter submit · Esc back"
-            : current === questions.length
-              ? "Enter submit · ←/Shift-Tab back · Esc cancel"
-              : questions[current].multiple
-                ? "↑↓ move · Space toggle/edit · Enter continue · Tab/←→ questions · Esc cancel"
-                : "↑↓ move · Enter select · Tab/←→ questions · Esc cancel";
-          addWrapped(theme.fg("dim", help), " ");
-          const border = (text: string) => theme.fg("accent", text);
-          const row = (content: string) => {
-            const fitted = truncateToWidth(content, innerWidth, "");
-            return `${border("│")}${fitted}${" ".repeat(Math.max(0, innerWidth - visibleWidth(fitted)))}${border("│")}`;
-          };
-          cachedLines = [
-            border(`╭${"─".repeat(innerWidth)}╮`),
-            ...lines.map(row),
-            border(`╰${"─".repeat(innerWidth)}╯`),
-          ];
+          cachedRows = rows;
           cachedWidth = width;
+          cachedLines = frame.render(heading, body, footer);
           return cachedLines;
         }
 
         return {
+          get focused() { return editor.focused; },
+          set focused(value: boolean) { editor.focused = value; },
           render,
           handleInput,
-          invalidate: () => {
-            cachedLines = undefined;
-            cachedWidth = undefined;
-          },
+          handleMouse,
+          invalidate,
         };
       }, {
         // Custom overlays are not classified as blocking unless explicitly
@@ -423,11 +465,16 @@ export default function questionExtension(pi: any): void {
           message: questions.length === 1 ? questions[0].header.split(/\r?\n/, 1)[0] : `Answer ${questions.length} questions`,
         },
         overlay: true,
-        overlayOptions: { width: "80%", maxHeight: "80%", anchor: "center", margin: 1 },
-      }) as QuestionResult;
+        overlayOptions: promptOverlay,
+      }) as QuestionResult | undefined;
 
-      if (result.cancelled) {
-        return { content: [{ type: "text", text: "User cancelled the question" }], details: result };
+      if (!result || result.cancelled) {
+        // Native dismissal can resolve without our keyboard handler running.
+        haltRun();
+        return {
+          content: [{ type: "text", text: "Question cancelled. Agent halted; waiting for your next message." }],
+          details: { answers: result?.answers ?? [], cancelled: true, halted: true } satisfies QuestionResult,
+        };
       }
       return { content: [{ type: "text", text: formatAnswerContent(result.answers) }], details: result };
     },
@@ -435,14 +482,14 @@ export default function questionExtension(pi: any): void {
     renderCall(args: any, theme: any) {
       const questions = normalizeQuestions(args?.questions);
       const label = questions.length === 1 ? questions[0].header : `${questions.length} questions`;
-      return new Text(theme.fg("toolTitle", theme.bold("question ")) + theme.fg("muted", label), 0, 0);
+      return new Text(theme.fg(UI_COLORS.heading, theme.bold("question ")) + theme.fg(UI_COLORS.muted, label), 0, 0);
     },
 
     renderResult(result: any, _options: any, theme: any) {
       const details = result?.details as QuestionResult | undefined;
       if (!details) return new Text(String(result?.content?.[0]?.text ?? ""), 0, 0);
-      if (details.cancelled) return new Text(theme.fg("warning", "Cancelled"), 0, 0);
-      const lines = details.answers.map((answer) => `${theme.fg("success", "✓ ")}${theme.fg("accent", `${answer.header}: `)}${answer.answers.join(", ")}`);
+      if (details.cancelled) return new Text(theme.fg(UI_COLORS.warning, details.halted ? "Cancelled · agent halted · waiting for you" : "Cancelled"), 0, 0);
+      const lines = details.answers.map((answer) => `${theme.fg(UI_COLORS.success, "✓ ")}${theme.fg(UI_COLORS.primary, `${answer.header}: `)}${answer.answers.join(", ")}`);
       return new Text(lines.join("\n"), 0, 0);
     },
   });

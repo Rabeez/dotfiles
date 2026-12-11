@@ -7,7 +7,8 @@ return {
       function()
         require("which-key").show({ global = true })
       end,
-      desc = "Buffer local keymaps",
+      mode = { "n", "x" },
+      desc = "Show keymaps for current mode",
     },
   },
   config = function()
@@ -20,6 +21,9 @@ return {
       },
     })
     wk.add({
+      -- `x` covers characterwise, linewise, and blockwise Visual mode.
+      -- Register labels and icons only; actual mappings keep their own modes.
+      mode = { "n", "x" },
       { "<leader>l", group = "[L]SP", icon = { icon = "", color = "purple" } },
       { "<leader>g", group = "[G]it", icon = { icon = "󰊢", color = "red" } },
       { "<leader>e", group = "File [e]xplorer", icon = { icon = "", color = "azure" } },
@@ -27,7 +31,9 @@ return {
       { "<leader>f", group = "fuzzy [f]inder", icon = { icon = "", color = "azure" } },
       { "<leader>h", group = "[H]arpoon", icon = { icon = "", color = "azure" } },
       { "<leader>m", group = "[M]olten", icon = { icon = "󰺿", color = "purple" } },
-      { "<leader>a", group = "[A]I", icon = { icon = "", color = "yellow" } },
+      { "<leader>a", group = "Pi Workbench", icon = { icon = require("pi_workbench").icons.robot, color = "yellow" } },
+      { "<leader>ae", icon = { icon = "", color = "yellow" } },
+      { "<leader>aq", icon = { icon = "", color = "yellow" } },
       { "<leader>t", group = "[T]erminal", icon = { icon = "", color = "green" } },
       { "<leader>u", group = "[U]tilities", icon = { icon = "󱁤", color = "yellow" } },
       { "<leader>r", group = "[R]unner", icon = { icon = "󰜎", color = "purple" } },

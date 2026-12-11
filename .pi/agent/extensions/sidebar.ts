@@ -1,7 +1,8 @@
-import { execFile } from "node:child_process";
+import { UI_COLORS, type UIColorRole } from "../lib/visual-polish/colors.ts";
+import { installChatScrollbar } from "../lib/visual-polish/ui-hooks.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import {
   HStack,
   ScrollView,
@@ -20,42 +21,21 @@ import {
   touchedPathsFromBranch,
   type ModifiedFile,
 } from "../lib/sidebar/modified-files.ts";
-import { parseTodos, todosFromBranch, type TodoItem } from "../lib/todo/state.ts";
+import { showFileDiff } from "../lib/sidebar/diff-overlay.ts";
+import { parseTodos, todosFromBranch } from "../lib/todo/state.ts";
+import type { SidebarState } from "../lib/sidebar/state.ts";
+import { renderSidebarLayout, DEFAULT_SECTIONS, type SidebarSection } from "../lib/sidebar/rendering.ts";
+export { renderSidebar } from "../lib/sidebar/rendering.ts";
+export { contextPressureToken } from "../lib/visual-polish/usage-colors.ts";
 
 export { renderTodoList } from "../lib/todo/rendering.ts";
 
 const SIDEBAR_WIDTH = 41;
 const MIN_TERMINAL_WIDTH = 121;
-const MAX_FILES = 8;
 const SESSION_FILES_ENTRY = SESSION_ENTRIES.sidebarFiles;
 const MUTATING_TOOLS = new Set(["bash", "write", "edit", "apply_patch", "subagent"]);
 
 type VisibilityMode = SidebarMode;
-
-interface SidebarState {
-  title: string;
-  cwd: string;
-  contextTokens: number;
-  contextPercent: number | null;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  cost: number;
-  turns: number;
-  startedAt: number;
-  lastTokensPerSecond: number | null;
-  todos: TodoItem[];
-  modifiedFiles: ModifiedFile[];
-  mcpServers: Array<{ name: string; connected: boolean }>;
-  lspServers: string[];
-}
-
-interface LspDefinition {
-  id: string;
-  bin: string;
-  enabled?: boolean;
-}
 
 let piTheme: any = null;
 
@@ -76,49 +56,17 @@ export function wrapSidebarItem(content: string, prefix = "", width = SIDEBAR_WI
 
 export const wrapTodoItem = wrapSidebarItem;
 
-function color(name: string, text: string): string {
+function color(name: UIColorRole, text: string): string {
   try {
-    return piTheme?.fg?.(name, text) ?? text;
-  } catch {
-    return text;
-  }
-}
-
-function bold(text: string): string {
-  try {
-    return piTheme?.bold?.(text) ?? `\x1b[1m${text}\x1b[22m`;
+    return piTheme?.fg?.(UI_COLORS[name], text) ?? text;
   } catch {
     return text;
   }
 }
 
 function dim(text: string): string {
-  return color("dim", text);
+  return color("subtle", text);
 }
-
-function formatTokens(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
-  return String(Math.round(value));
-}
-
-function formatDuration(milliseconds: number): string {
-  const minutes = Math.floor(milliseconds / 60_000);
-  const hours = Math.floor(minutes / 60);
-  if (hours > 0) return `${hours}h ${minutes % 60}m`;
-  return `${minutes}m`;
-}
-
-function section(title: string): string[] {
-  return [bold(color("accent", title))];
-}
-
-export function contextPressureToken(percent: number | null): "text" | "warning" | "error" {
-  if (percent !== null && percent >= 90) return "error";
-  if (percent !== null && percent >= 75) return "warning";
-  return "text";
-}
-
 
 export function shouldShowSidebar(columns: number, mode: VisibilityMode): boolean {
   if (mode === "hide") return false;
@@ -141,6 +89,7 @@ export class ResponsiveSidebarCompositor {
   private isVisible: (columns: number) => boolean;
   private onContentClick?: (row: number) => boolean;
   private originalRoot: any;
+  private restoreChatScrollbar?: () => void;
   private installedRoot: any;
   private scrollView: ScrollView | null = null;
   private disposed = false;
@@ -164,6 +113,7 @@ export class ResponsiveSidebarCompositor {
     if (this.tui.mode !== "fullscreen" || typeof this.tui.setLayoutRoot !== "function") return;
     this.originalRoot = this.tui.layoutRoot;
     if (!this.originalRoot) return;
+    this.restoreChatScrollbar = installChatScrollbar(this.originalRoot);
 
     const content = {
       render: (width: number) => this.renderSidebar(width),
@@ -187,7 +137,7 @@ export class ResponsiveSidebarCompositor {
       overscroll: "contain",
       scrollbar: "auto",
       scrollbarTrackStyle: (text) => dim(text),
-      scrollbarThumbStyle: (text) => color("accent", text),
+      scrollbarThumbStyle: (text) => color("primary", text),
     });
     useNativeLayoutMouseRouting(this.scrollView);
     const sidebar = new VStack([
@@ -222,6 +172,7 @@ export class ResponsiveSidebarCompositor {
     if (this.disposed) return;
     this.disposed = true;
     if (this.installedRoot && this.tui.layoutRoot === this.installedRoot) this.tui.setLayoutRoot(this.originalRoot);
+    this.restoreChatScrollbar?.();
     this.scrollView = null;
   }
 }
@@ -239,119 +190,10 @@ function configuredMcpNames(): string[] {
   return Object.keys(config?.mcpServers ?? {}).sort();
 }
 
-function mcpStatus(pi: any): Array<{ name: string; connected: boolean }> {
-  const tools = Array.isArray(pi.getAllTools?.()) ? pi.getAllTools() : [];
-  return configuredMcpNames().map((name) => {
-    const prefix = `mcp__${name.replace(/[^A-Za-z0-9_]/g, "_")}__`;
-    return { name, connected: tools.some((tool: any) => tool?.name?.startsWith(prefix)) };
-  });
-}
-
-function configuredLsps(cwd: string): LspDefinition[] {
-  const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
-  const globalServers = readJson(join(agentDir, "lsp.json"))?.servers ?? [];
-  const projectServers = readJson(join(cwd, ".pi/lsp.json"))?.servers ?? [];
-  const merged = new Map<string, LspDefinition>();
-  for (const server of [...globalServers, ...projectServers]) {
-    if (typeof server?.id === "string" && typeof server?.bin === "string") merged.set(server.id, server);
-  }
-  return [...merged.values()].filter((server) => server.enabled !== false);
-}
-
-function pollConnectedLsps(cwd: string, callback: (servers: string[]) => void): void {
-  execFile("ps", ["-axo", "pid=,ppid=,command="], { timeout: 1500 }, (error, stdout) => {
-    if (error) return;
-    const processes = stdout.split("\n").flatMap((line) => {
-      const match = line.match(/^\s*(\d+)\s+(\d+)\s+(.+)$/);
-      return match ? [{ pid: Number(match[1]), ppid: Number(match[2]), command: match[3] }] : [];
-    });
-    const descendants = new Set<number>([process.pid]);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const processInfo of processes) {
-        if (descendants.has(processInfo.ppid) && !descendants.has(processInfo.pid)) {
-          descendants.add(processInfo.pid);
-          changed = true;
-        }
-      }
-    }
-    const commands = processes.filter((entry) => descendants.has(entry.pid)).map((entry) => entry.command);
-    const active = configuredLsps(cwd)
-      .filter((server) => {
-        const executable = basename(server.bin);
-        return commands.some((command) => command.includes(executable) || command.includes(server.id));
-      })
-      .map((server) => server.id)
-      .sort();
-    callback(active);
-  });
-}
-
-export function renderSidebar(state: SidebarState, width = SIDEBAR_WIDTH, filesExpanded = false): string[] {
-  const lines: string[] = [];
-  lines.push(...wrapSidebarTitle(state.title, width).map((line) => bold(color("accent", line))));
-  lines.push("");
-
-  lines.push(...section("Context"));
-  const percent = state.contextPercent === null
-    ? ""
-    : ` · ${color(contextPressureToken(state.contextPercent), `${Math.round(state.contextPercent)}% used`)}`;
-  lines.push(...wrapSidebarItem(`${formatTokens(state.contextTokens)} tokens${percent}`, " ", width));
-  lines.push(...wrapSidebarItem(`$${state.cost.toFixed(2)} spent · ${state.turns} turns · ${formatDuration(Date.now() - state.startedAt)}`, " ", width));
-  lines.push("");
-
-  lines.push(...section("Performance"));
-  lines.push(...wrapSidebarItem(`${formatTokens(state.inputTokens)} in · ${formatTokens(state.outputTokens)} out`, " ", width));
-  const cacheBase = state.inputTokens + state.cacheReadTokens;
-  const cacheHit = cacheBase > 0 ? Math.round((state.cacheReadTokens / cacheBase) * 100) : 0;
-  const speed = state.lastTokensPerSecond === null ? "—" : `${state.lastTokensPerSecond} tok/s`;
-  lines.push(...wrapSidebarItem(`${cacheHit}% cache hit · ${speed}`, " ", width));
-
-  if (state.mcpServers.length > 0) {
-    lines.push("");
-    const active = state.mcpServers.filter((server) => server.connected).length;
-    lines.push(...section(`MCP (${active}/${state.mcpServers.length})`));
-    for (const server of state.mcpServers) {
-      const dot = color(server.connected ? "success" : "dim", "•");
-      lines.push(...wrapSidebarItem(server.name, ` ${dot} `, width));
-    }
-  }
-
-  if (state.lspServers.length > 0) {
-    lines.push("");
-    lines.push(...section(`LSP (${state.lspServers.length})`));
-    for (const server of state.lspServers) lines.push(...wrapSidebarItem(server, ` ${color("success", "•")} `, width));
-  }
-
-  if (state.todos.length > 0) {
-    lines.push("");
-    const completed = state.todos.filter((todo) => todo.status === "completed").length;
-    lines.push(...section(`Todo (${completed}/${state.todos.length})`));
-    for (const todo of state.todos) {
-      const glyph = todo.status === "completed"
-        ? color("success", "✓")
-        : todo.status === "in_progress" ? color("warning", "◐") : dim("○");
-      const content = todo.status === "completed" ? dim(todo.content) : todo.content;
-      lines.push(...wrapTodoItem(content, ` ${glyph} `, width));
-    }
-  }
-
-  if (state.modifiedFiles.length > 0) {
-    lines.push("");
-    lines.push(...section("Modified Files"));
-    const files = filesExpanded ? state.modifiedFiles : state.modifiedFiles.slice(0, MAX_FILES);
-    for (const file of files) {
-      const stats = file.added === null ? "" : ` ${color("success", `+${file.added}`)} ${color("error", `-${file.removed}`)}`;
-      lines.push(...wrapSidebarItem(`${file.path}${stats}`, " ", width));
-    }
-    if (state.modifiedFiles.length > MAX_FILES) {
-      const label = filesExpanded ? "− Show fewer files" : `+${state.modifiedFiles.length - MAX_FILES} more files`;
-      lines.push(...wrapSidebarItem(color("accent", label), " ", width));
-    }
-  }
-
-  return lines;
+// Until the native status bridge reports readiness, configured names are unknown,
+// never inferred healthy from tool registrations or an unrelated process.
+function mcpStatus(): SidebarState["mcpServers"] {
+  return configuredMcpNames().map((name) => ({ name, connected: false, state: "unknown" }));
 }
 
 export default function sidebar(pi: any): void {
@@ -361,15 +203,24 @@ export default function sidebar(pi: any): void {
   let repaint: (() => void) | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let fileTimer: ReturnType<typeof setInterval> | null = null;
-  let unsubscribeMcp: (() => void) | null = null;
+  const unsubscribers: Array<() => void> = [];
+  let latestMcp: SidebarState["mcpServers"] | undefined;
+  const seenLsp = new Map<string, { serverId: string; root: string }>();
+  let unsubscribeUsage: (() => void) | null = null;
   let modifiedRefresh = 0;
   let sessionGeneration = 0;
   let touchedPaths = new Set<string>();
   const pendingPaths = new Map<string, string[]>();
   const pendingSnapshots = new Map<string, ModifiedFile[]>();
   let messageStartedAt: number | null = null;
-  let filesExpanded = false;
-  let fileToggleRow = -1;
+  let sections = { ...DEFAULT_SECTIONS };
+  let sectionRows = new Map<number, SidebarSection>();
+  let fileRows = new Map<number, ModifiedFile>();
+  let activeDiff: AbortController | undefined;
+  const closeDiff = () => {
+    activeDiff?.abort();
+    activeDiff = undefined;
+  };
   let state: SidebarState = {
     title: "New session",
     cwd: process.cwd(),
@@ -391,20 +242,17 @@ export default function sidebar(pi: any): void {
 
   const updateContext = (ctx: any) => {
     state.cwd = ctx?.cwd ?? state.cwd;
+    const provider = ctx?.model?.provider;
+    if (provider !== state.provider) state.providerUsage = [];
+    state.provider = provider;
     const usage = ctx?.getContextUsage?.();
     if (typeof usage?.tokens === "number") state.contextTokens = usage.tokens;
     if (typeof usage?.percent === "number") state.contextPercent = usage.percent;
   };
 
   const updateDynamicStatus = () => {
-    const generation = sessionGeneration;
-    state.mcpServers = mcpStatus(pi);
-    pollConnectedLsps(state.cwd, (servers) => {
-      if (generation !== sessionGeneration) return;
-      if (servers.join("\0") === state.lspServers.join("\0")) return;
-      state.lspServers = servers;
-      repaint?.();
-    });
+    pi.events?.emit?.(EVENTS.lspStatusRequest, {});
+    pi.events?.emit?.(EVENTS.mcpStatusRequest, {});
   };
 
   const updateModifiedFiles = () => {
@@ -421,21 +269,60 @@ export default function sidebar(pi: any): void {
     pi.appendEntry?.(SESSION_FILES_ENTRY, { paths: [...touchedPaths].sort() });
   };
 
+  const subscribe = (name: string, handler: (event: any) => void) => {
+    const off = pi.events?.on?.(name, handler);
+    if (typeof off === "function") unsubscribers.push(off);
+  };
+  subscribe(EVENTS.performance, (event) => {
+    state.performanceStatuses = Array.isArray(event?.statuses) ? event.statuses.filter((s: unknown) => typeof s === "string") : [];
+    repaint?.();
+  });
+  subscribe(EVENTS.mcpStatus, (event) => {
+    if (event?.version !== 1 || !Array.isArray(event.servers)) return;
+    latestMcp = event.servers.filter((s: any) => typeof s?.name === "string").map((s: any) => ({ name: s.name, state: String(s.state ?? "unknown"), connected: s.state === "connected" }));
+    state.mcpServers = latestMcp!;
+    repaint?.();
+  });
+  subscribe(EVENTS.lspStatus, (event) => {
+    if (event?.version !== 1 || !Array.isArray(event.servers)) return;
+    const attached = new Set<string>();
+    for (const server of event.servers) {
+      if (typeof server?.serverId !== "string" || typeof server.root !== "string" || server.state !== "attached") continue;
+      const key = JSON.stringify([server.serverId, server.root]);
+      seenLsp.set(key, { serverId: server.serverId, root: server.root });
+      attached.add(key);
+    }
+    const nameCounts = new Map<string, number>();
+    for (const { serverId } of seenLsp.values()) nameCounts.set(serverId, (nameCounts.get(serverId) ?? 0) + 1);
+    const live: string[] = [];
+    const disconnected: string[] = [];
+    for (const [key, { serverId, root }] of seenLsp) {
+      (attached.has(key) ? live : disconnected).push(nameCounts.get(serverId) === 1 ? serverId : `${serverId} · ${root}`);
+    }
+    state.lspServers = live.sort();
+    state.disconnectedLspServers = disconnected.sort();
+    repaint?.();
+  });
+
   pi.on("session_start", (_event: any, ctx: any) => {
-    if (!ctx?.hasUI) return;
+    if (ctx?.mode !== "tui") return;
     sessionGeneration += 1;
     const branch = ctx.sessionManager?.getBranch?.() ?? [];
     touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? process.cwd());
     pendingPaths.clear();
     pendingSnapshots.clear();
-    filesExpanded = false;
-    fileToggleRow = -1;
+    sections = { ...DEFAULT_SECTIONS };
+    sectionRows.clear();
+    fileRows.clear();
+    closeDiff();
     state = {
       ...state,
       title: ctx.sessionManager?.getSessionName?.() ?? "New session",
       cwd: ctx.cwd ?? process.cwd(),
       contextTokens: 0,
       contextPercent: null,
+      provider: ctx.model?.provider,
+      providerUsage: [],
       inputTokens: 0,
       outputTokens: 0,
       cacheReadTokens: 0,
@@ -446,8 +333,8 @@ export default function sidebar(pi: any): void {
       lastTokensPerSecond: null,
       todos: todosFromBranch(branch),
       modifiedFiles: [],
-      mcpServers: mcpStatus(pi),
-      lspServers: [],
+      mcpServers: latestMcp ?? mcpStatus(),
+      performanceStatuses: [],
     };
     for (const entry of branch) {
       const message = entry?.type === "message" ? entry.message : null;
@@ -460,6 +347,12 @@ export default function sidebar(pi: any): void {
       state.cost += message.usage?.cost?.total ?? 0;
     }
     updateContext(ctx);
+    unsubscribeUsage?.();
+    unsubscribeUsage = pi.events?.on?.(EVENTS.providerUsage, (event: any) => {
+      if (event?.provider !== state.provider) return;
+      state.providerUsage = Array.isArray(event.details) ? event.details.filter((line: unknown) => typeof line === "string") : [];
+      repaint?.();
+    }) ?? null;
     updateDynamicStatus();
     updateModifiedFiles();
 
@@ -469,18 +362,29 @@ export default function sidebar(pi: any): void {
       compositor = new ResponsiveSidebarCompositor(
         widgetTui,
         (width) => {
-          const lines = renderSidebar(state, width, filesExpanded);
-          fileToggleRow = lines.findIndex((line) => line.includes("more files") || line.includes("Show fewer files"));
-          return lines;
+          const layout = renderSidebarLayout(state, width, sections, piTheme);
+          sectionRows = layout.headings;
+          fileRows = layout.files;
+          return layout.lines;
         },
-        (width) => {
-          const cwd = state.cwd.startsWith(homedir()) ? `~${state.cwd.slice(homedir().length)}` : state.cwd;
-          return wrapSidebarItem(dim(cwd), " ", width);
-        },
+        () => [],
         (columns) => shouldShowSidebar(columns, visibility),
         (row) => {
-          if (row !== fileToggleRow) return false;
-          filesExpanded = !filesExpanded;
+          const file = fileRows.get(row);
+          if (file && ctx.ui.custom) {
+            if (!activeDiff) {
+              const request = activeDiff = new AbortController();
+              void showFileDiff(ctx.ui, state.cwd, file, request.signal).catch(() => {
+                if (!request.signal.aborted) ctx.ui.notify("Unable to open file diff", "error");
+              }).finally(() => {
+                if (activeDiff === request) activeDiff = undefined;
+              });
+            }
+            return true;
+          }
+          const section = sectionRows.get(row);
+          if (!section) return false;
+          sections[section] = !sections[section];
           repaint?.();
           return true;
         },
@@ -491,6 +395,7 @@ export default function sidebar(pi: any): void {
         render: () => [],
         invalidate() {},
         dispose() {
+          closeDiff();
           compositor?.dispose();
           compositor = null;
           repaint = null;
@@ -507,17 +412,16 @@ export default function sidebar(pi: any): void {
     if (fileTimer) clearInterval(fileTimer);
     fileTimer = setInterval(updateModifiedFiles, 2500);
 
-    if (pi.events) {
-      unsubscribeMcp?.();
-      unsubscribeMcp = pi.events.on("pi-mcp-adapter/status/v1", () => {
-        state.mcpServers = mcpStatus(pi);
-        repaint?.();
-      });
-    }
+
   });
 
   pi.on("session_info_changed", (event: any) => {
     state.title = event?.name || "New session";
+    repaint?.();
+  });
+
+  pi.on("model_select", (_event: any, ctx: any) => {
+    updateContext(ctx);
     repaint?.();
   });
 
@@ -593,13 +497,19 @@ export default function sidebar(pi: any): void {
   });
 
   pi.on("session_shutdown", () => {
+    closeDiff();
     sessionGeneration += 1;
+    seenLsp.clear();
+    state.lspServers = [];
+    state.disconnectedLspServers = [];
     if (timer) clearInterval(timer);
     timer = null;
     if (fileTimer) clearInterval(fileTimer);
     fileTimer = null;
-    unsubscribeMcp?.();
-    unsubscribeMcp = null;
+    for (const unsubscribe of unsubscribers) unsubscribe();
+    unsubscribers.length = 0;
+    unsubscribeUsage?.();
+    unsubscribeUsage = null;
   });
 
   const setVisibility = (mode: VisibilityMode, ctx: any) => {
@@ -610,9 +520,16 @@ export default function sidebar(pi: any): void {
   };
 
   pi.registerCommand("sidebar", {
-    description: "Control sidebar: /sidebar auto | show | hide | status",
+    description: "Control sidebar: auto | show | hide | status | context | perf | mcp | todo | lsp | files",
     handler: async (args: string, ctx: any) => {
       const command = args?.trim().toLowerCase();
+      const sectionAliases: Record<string, SidebarSection> = { context: "context", perf: "performance", performance: "performance", mcp: "mcp", todo: "todo", todos: "todo", lsp: "lsp", files: "files" };
+      const section = sectionAliases[command];
+      if (section) {
+        sections[section] = !sections[section];
+        repaint?.();
+        return;
+      }
       if (command === "auto" || command === "show" || command === "hide") {
         setVisibility(command, ctx);
         return;
@@ -637,8 +554,10 @@ export default function sidebar(pi: any): void {
     },
   });
 
-  pi.events?.on?.(EVENTS.todoUpdated, (event: any) => {
-    state.todos = parseTodos(event) ?? [];
+  subscribe(EVENTS.todoUpdated, (event) => {
+    const todos = parseTodos(event);
+    if (!todos) return;
+    state.todos = todos;
     repaint?.();
   });
 }

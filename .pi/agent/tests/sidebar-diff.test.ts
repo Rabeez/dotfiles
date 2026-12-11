@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import type { Theme } from "@earendil-works/pi-coding-agent";
+import { stripTerminalSequences, visibleWidth, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
+import sidebar from "../extensions/sidebar.ts";
+import { SESSION_ENTRIES } from "../lib/contracts/session-entries.ts";
+import { FileDiffOverlay } from "../lib/sidebar/diff-overlay.ts";
+import { loadFileDiff } from "../lib/sidebar/file-diff.ts";
+import { collectModifiedFiles } from "../lib/sidebar/modified-files.ts";
+
+function fixture(t: TestContext) {
+  const root = mkdtempSync(join(tmpdir(), "pi-sidebar-diff-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: root, encoding: "utf8" });
+  const write = (path: string, text: string) => writeFileSync(join(root, path), text);
+  git("init", "-q");
+  git("config", "user.name", "Diff test");
+  git("config", "user.email", "diff@example.test");
+  return { root, git, write };
+}
+
+async function waitFor<T>(read: () => T, accept: (value: T) => boolean) {
+  for (let retry = 0; retry < 150; retry++) {
+    const value = read();
+    if (accept(value)) return value;
+    await delay(20);
+  }
+  assert.fail(`Timed out waiting for the diff: ${read()}`);
+}
+
+const plainTheme = { fg: (_role: string, text: string) => text } as Theme;
+const file = (path: string) => ({ path, added: null, removed: null });
+
+test("file patch uses the repo root and literal paths, combining staged and unstaged changes", async (t) => {
+  const { root, git, write } = fixture(t);
+  const signal = new AbortController().signal;
+  const literal = ":(glob)[x].txt";
+  const subdir = join(root, "nested");
+  mkdirSync(subdir);
+  write(literal, "before\n");
+  write("deleted.txt", "gone soon\n");
+  write("rename old.txt", "rename me\n");
+  git("add", ".");
+  // The empty-tree comparison also works before the first commit.
+  assert.match((await loadFileDiff(root, file(literal), signal)).patch, /\+before/);
+  git("commit", "-qm", "base");
+  write(literal, "staged\n");
+  git("--literal-pathspecs", "add", "--", literal);
+  write(literal, "worktree\n");
+  rmSync(join(root, "deleted.txt"));
+  git("mv", "rename old.txt", "renamed.txt");
+  write("--new file.txt", "added\n\x1b[2J\n");
+  const { patch } = await loadFileDiff(subdir, file(literal), signal);
+  assert.match(patch, /-before\n\+worktree/);
+  assert.doesNotMatch(patch, /staged|gone soon|renamed/);
+  assert.match((await loadFileDiff(root, file("deleted.txt"), signal)).patch, /-gone soon/);
+  const added = (await loadFileDiff(root, file("--new file.txt"), signal)).patch;
+  assert.match(added, /\+added/);
+  assert.ok(!added.includes("\x1b"));
+  const renamed = (await collectModifiedFiles(root, null)).find((row) => row.path === "renamed.txt")!;
+  assert.match((await loadFileDiff(root, renamed, signal)).patch, /rename from rename old\.txt\nrename to renamed\.txt/);
+});
+
+test("wrapped file rows open one centered overlay and shutdown closes it", async (t) => {
+  const { root, write } = fixture(t);
+  const path = "a-file-name-long-enough-to-wrap-in-the-sidebar.txt";
+  write(path, "new\n");
+  const handlers = new Map<string, Function>();
+  const original = { render: () => ["chat"] };
+  const tui = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(layout: typeof original) { this.layoutRoot = layout; }, requestRender() {} };
+  sidebar({ on(name: string, handler: Function) { handlers.set(name, handler); }, registerCommand() {}, registerShortcut() {} });
+  let widget: { dispose(): void } | undefined;
+  let opens = 0;
+  let closes = 0;
+  const ctx = {
+    mode: "tui", cwd: root,
+    sessionManager: { getBranch: () => [{ type: "custom", customType: SESSION_ENTRIES.sidebarFiles, data: { paths: [path] } }] },
+    ui: {
+      setWidget(_name: string, factory: Function) { widget = factory(tui, plainTheme); },
+      custom(factory: Function, options: { overlay: boolean; overlayOptions: { anchor: string } }) {
+        opens++;
+        assert.equal(options.overlay, true);
+        assert.equal(options.overlayOptions.anchor, "center");
+        return new Promise<void>((resolve) => {
+          const overlay: FileDiffOverlay = factory(tui, plainTheme, undefined, () => { closes++; overlay.dispose(); resolve(); });
+          assert.match(overlay.render(120)[0], /Diff · a-file-name-long-enough-to-wrap-in-the-sidebar\.txt/);
+        });
+      },
+    },
+  };
+  try {
+    handlers.get("session_start")!({}, ctx);
+    const content = (tui.layoutRoot as any).children[3].children[1].children[0];
+    const render = () => content.render(41) as string[];
+    const collapsed = await waitFor(render, (rows) => rows.some((row) => row.includes("▸ Modified Files")));
+    const y = collapsed.findIndex((row) => row.includes("▸ Modified Files"));
+    const click = (row: number) => content.handleMouse({ type: "click", button: "left", y: row });
+    click(y);
+    const expanded = render();
+    assert.ok(expanded.length >= y + 3);
+    assert.match(expanded[y + 1], /a-file-name/);
+    assert.match(expanded[y + 2], /idebar\.txt/);
+    assert.deepEqual(click(y + 2), { handled: true, render: true });
+    click(y + 1);
+    assert.equal(opens, 1);
+  } finally {
+    handlers.get("session_shutdown")!();
+    widget?.dispose();
+  }
+  assert.equal(closes, 1);
+});
+
+test("Delta overlay scrolls and reflows from two columns to one without losing long lines", async (t) => {
+  if (spawnSync("delta", ["--version"]).error) return t.skip("Delta is not installed");
+  const { root, git, write } = fixture(t);
+  const path = "example.txt";
+  write(path, Array.from({ length: 30 }, (_, i) => `This is a line of text, before-${i}\n`).join(""));
+  git("add", ".");
+  git("commit", "-qm", "base");
+  write(path, Array.from({ length: 30 }, (_, i) => `This is a line of text, after-${i}\n`).join("") + `${"x".repeat(240)}TAIL\n`);
+  const tui = { terminal: { rows: 18 }, requestRender() {} } as unknown as TUI;
+  let closes = 0;
+  const overlay = new FileDiffOverlay(root, file(path), tui, plainTheme, () => { closes++; overlay.dispose(); });
+  t.after(() => overlay.dispose());
+  const read = (width: number) => {
+    const lines = overlay.render(width);
+    assert.equal(lines.length, 16);
+    assert.ok(lines.every((line) => visibleWidth(line) === width));
+    return stripTerminalSequences(lines.join("\n"));
+  };
+  const wide = await waitFor(() => read(142), (text) => text.includes("Side by side"));
+  assert.match(wide, /before-0.*after-0/);
+  assert.equal(overlay.handleMouse({ type: "wheel", wheelDelta: 4 } as TuiMouseEvent)?.handled, true);
+  assert.notEqual(read(142), wide);
+  overlay.handleInput("\x1b[F"); // End
+  assert.match(read(142), /after-29/);
+  await waitFor(() => read(55), (text) => text.includes("Unified ·"));
+  overlay.handleInput("\x1b[F");
+  assert.match(read(55), /TAIL/);
+  overlay.handleInput("\x1b[H"); // Home
+  assert.doesNotMatch(read(55), /before-0.*after-0/);
+  assert.match(read(55), /before-0/);
+  assert.doesNotMatch(read(55), /\[0K/);
+  overlay.handleInput("\x1b");
+  assert.equal(closes, 1);
+});

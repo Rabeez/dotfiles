@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Key, matchesKey, visibleWidth } from "@earendil-works/pi-tui";
 
 import securityGuard, {
   autoApproveFromEntries,
@@ -40,7 +41,7 @@ test("only clearly destructive or credential-touching commands require approval"
   assert.equal(destructiveCommandReason("rm build.log"), undefined);
 });
 
-test("guard asks in interactive mode and fails closed without UI", async () => {
+test("guard preserves RPC confirmation and fails closed without UI", async () => {
   let handler: any;
   securityGuard({ on(name: string, callback: any) { if (name === "tool_call") handler = callback; } });
 
@@ -50,10 +51,80 @@ test("guard asks in interactive mode and fails closed without UI", async () => {
   const prompts: string[] = [];
   const approved = await handler({ toolName: "read", input: { path: ".env" } }, {
     hasUI: true,
+    mode: "rpc",
     ui: { async confirm(title: string) { prompts.push(title); return true; } },
   });
   assert.equal(approved, undefined);
   assert.deepEqual(prompts, ["Approve protected action?"]);
+});
+
+test("TUI approval keeps actions visible as long details scroll and the terminal resizes", async () => {
+  let handler: any;
+  securityGuard({ on(name: string, callback: any) { if (name === "tool_call") handler = callback; } });
+  const command = `git reset --hard ${"long argument ".repeat(200)}\nfake control \u001b[2J\nFINAL-LINE`;
+  const event = { toolName: "bash", input: { command } };
+  const keys = {
+    matches(data: string, name: string) {
+      return (name === "tui.select.confirm" && matchesKey(data, Key.enter))
+        || (name === "tui.select.down" && matchesKey(data, Key.down));
+    },
+  };
+  function run(inspect: (component: any, terminal: { rows: number }) => void) {
+    return handler(event, { mode: "tui", hasUI: true, ui: {
+      custom(factory: any, options: any) {
+        assert.equal(options.overlay, true);
+        assert.deepEqual(options.blocked, { kind: "permission", message: "Approve protected action?" });
+        return new Promise((resolve, reject) => {
+          const terminal = { rows: 24 };
+          try {
+            const component = factory({ terminal, requestRender() {} }, { fg: (_: string, s: string) => s }, keys, resolve);
+            inspect(component, terminal);
+          } catch (error) { reject(error); }
+        });
+      },
+    } });
+  }
+
+  const denied = await run((component, terminal) => {
+    const first = component.render(72);
+    assert.ok(first.length <= terminal.rows);
+    assert.match(first.join("\n"), /hard Git reset/);
+    assert.match(first.join("\n"), /\[Deny\]  Allow once/);
+    assert.ok(!first.join("\n").includes("FINAL-LINE"));
+    component.handleInput("\u001b[6~"); // Page Down
+    assert.notDeepEqual(component.render(72), first);
+    terminal.rows = 7;
+    component.handleInput("\u001b[F"); // End
+    const last = component.render(32);
+    assert.ok(last.length <= terminal.rows);
+    assert.ok(last.every((line: string) => visibleWidth(line) <= 32));
+    assert.match(last.join("\n"), /FINAL-LINE/);
+    assert.match(last.join("\n"), /\\u\{1b\}\[2J/);
+    assert.match(last.join("\n"), /\[Deny\]  Allow once/);
+    component.handleInput("\r");
+  });
+  assert.deepEqual(denied, { block: true, reason: "Blocked hard Git reset" });
+
+  assert.equal(await run((component) => {
+    component.render(72);
+    component.handleInput("\u001b[C");
+    assert.match(component.render(72).join("\n"), /\[Allow once\]/);
+    component.handleInput("\r");
+  }), undefined);
+  assert.equal((await run((component) => {
+    component.render(72);
+    component.handleInput("\u001b[C");
+    component.handleInput("\u001b");
+  })).block, true);
+});
+
+test("a failed or dismissed approval overlay does not allow the tool call", async () => {
+  let handler: any;
+  securityGuard({ on(name: string, callback: any) { if (name === "tool_call") handler = callback; } });
+  const event = { toolName: "read", input: { path: ".env" } };
+  for (const custom of [async () => undefined, async () => { throw new Error("not available"); }]) {
+    assert.equal((await handler(event, { mode: "tui", hasUI: true, ui: { custom } })).block, true);
+  }
 });
 
 test("auto-approve is session-scoped, persisted, and bypasses guard prompts", async () => {

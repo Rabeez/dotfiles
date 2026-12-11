@@ -4,6 +4,14 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
+vim.keymap.set("n", "<leader>ud", function()
+  vim.notify("󰏘 Toggle mode", vim.log.levels.INFO)
+end, { noremap = true, silent = true, desc = "Toggle Dark/Light mode" })
+
+local open_target = require("config.open_target")
+vim.keymap.set("n", "gx", open_target.normal, { desc = "Open path in Neovim or URL externally" })
+vim.keymap.set("x", "gx", open_target.visual, { desc = "Open selected path in Neovim or URL externally" })
+
 -- Clear highlights on search when pressing <Esc> in normal mode
 --  See `:help hlsearch`
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
@@ -31,7 +39,6 @@ vim.api.nvim_set_keymap("n", "<C-j>", "<C-w>j", { noremap = true, silent = true 
 vim.api.nvim_set_keymap("n", "<C-k>", "<C-w>k", { noremap = true, silent = true })
 vim.api.nvim_set_keymap("n", "<C-l>", "<C-w>l", { noremap = true, silent = true })
 
--- NOTE: Naming (horiz/vert) is same as in wezterm for consistency
 vim.api.nvim_set_keymap("n", "<leader>wv", "<cmd>split<CR>", { noremap = true, silent = true })
 vim.api.nvim_set_keymap("n", "<leader>wh", "<cmd>vsplit<CR>", { noremap = true, silent = true })
 

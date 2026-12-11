@@ -1,0 +1,7 @@
+{
+  "exa": {"url": "https://mcp.exa.ai/mcp"},
+  "playwright": {"argv": ["npx", "-y", "@playwright/mcp@0.0.86", "--isolated"]},
+  "chrome-devtools": {"argv": ["npx", "-y", "chrome-devtools-mcp@1.14.0", "--isolated"]},
+  "context7": {"url": "https://mcp.context7.com/mcp"},
+  "obsidian": {"argv": ["npx", "-y", "obsidian-mcp@2.0.1", "serve"], "harnessArgsFrom": "--vault"}
+}

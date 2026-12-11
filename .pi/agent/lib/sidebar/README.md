@@ -1,0 +1,35 @@
+# Pi sidebar, lifecycle, and toasts
+
+Use `/sidebar` for the keyboard equivalent of clicking section headings. Completed todos stay visible until replaced or cleared. Disconnected LSPs stay visible with a warning; configured MCP servers without a live snapshot are unverified, not disconnected.
+
+## Follow status to its source
+
+```text
+Native MCP/LSP lifecycle -> versioned events -> sidebar state -> rows
+                                             `-> toast observer -> queue
+```
+
+- [Extension](../../extensions/sidebar.ts): session state and native scrollable compositor. It reserves a transcript column for the native scrollbar in every visibility mode and supplies track/thumb colors without changing the input dock or sidebar scrollbar.
+- [State](state.ts) and [rendering](rendering.ts): section order, visibility, width-safe rows, and explicit heading hit targets. Never infer hit targets from rendered strings.
+- [Event contracts](../contracts/events.ts): requesting a snapshot does not connect, ping, restart, or otherwise change a server.
+
+| Section | What it reports |
+|---|---|
+| Performance | Current-request pruning savings (not repeatedly accumulated), tokens/cache, and speed. Pruning stays out of the footer. |
+| MCP | Connected/ready versus configured counts, from the live bridge. |
+| LSP | Initialized connections; show roots when server names repeat. |
+| Context | Quota windows and session cost, not rolling dollar totals. |
+
+## Patch contracts
+
+- [LSP](../../../../scripts/lib/patch_pi_lsp.py) reports after initialization/configuration and reports transport close or process exit once. Diagnostic close/reopen isn't disconnect; guard replacement and shutdown events.
+- [MCP](../../../../scripts/lib/patch_pi_mcp.py) supplies read-only lifecycle status to the SDK and the active CLI bundle. It doesn't implement the connector, register `/mcp`, or take ownership of `mcp_servers_change`. Publish only name/state/enabled/tool count/resource support, not credentials, environment, URLs, arguments, auth challenges, or errors.
+- Both patches verify reviewed sources, are idempotent, and are reapplied by setup. Don't guess health from process names or registered tools. A connected server may have no tools; stale tools can outlive a connection. See [Pi recovery](../../README.md#use-and-troubleshoot) after upgrading.
+
+## Toast contracts
+
+[`extensions/toasts.ts`](../../extensions/toasts.ts) uses pi-toast@1.1.1's public renderer; its upstream extension is disabled with `extensions: []` to avoid focus capture and a model-callable toast tool. Use `/toast message` or `toast:show`.
+
+- [Dispatcher](../toasts/dispatcher.ts) bounds and coalesces the queue, strips controls, resolves live theme/icons, and uses non-capturing overlays. Keep the rounded pi-toast shape without adding emoji/icon prefixes to it. Teardown closes the overlay and guards late callbacks; upstream animation timers may finish but cannot redraw it.
+- [Observer](../toasts/observer.ts) deduplicates real MCP/LSP transitions, context at 75%+, quota at 90% used or explicitly blocked, and successful session-search sync. Unknown samples don't rearm; known recovery does. Quota/session sync use responsive footer data, with attributed quota before display rounding. Don't fetch quota or read credentials here.
+- Don't toast routine tool calls, pruning operations, or agent completion. Preserve native diagnostics and errors.

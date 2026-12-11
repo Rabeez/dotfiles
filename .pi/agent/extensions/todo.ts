@@ -1,3 +1,4 @@
+import { UI_COLORS } from "../lib/visual-polish/colors.ts";
 import { Text } from "@earendil-works/pi-tui";
 import { EVENTS } from "../lib/contracts/events.ts";
 import { renderTodoList } from "../lib/todo/rendering.ts";
@@ -28,7 +29,7 @@ export default function todo(pi: any): void {
     },
     renderCall(args: any, theme: any) {
       const count = parseTodos(args)?.length ?? 0;
-      return new Text(`${theme.fg("toolTitle", theme.bold("Update todos"))}${theme.fg("muted", `  ${count} items`)}`, 0, 0);
+      return new Text(`${theme.fg(UI_COLORS.heading, theme.bold("Update todos"))}${theme.fg(UI_COLORS.muted, `  ${count} items`)}`, 0, 0);
     },
     renderResult(result: any, _options: any, theme: any) {
       return renderTodoList(result?.details ?? result, theme);

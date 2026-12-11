@@ -1,0 +1,11 @@
+// Regenerate: dot -Tpng docs/setup-new-mac.dot -o docs/setup-new-mac.png
+digraph setup {
+  graph [rankdir=LR, bgcolor="#eff1f5", pad=.24, nodesep=.3, ranksep=.42, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=12,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".19,.12", penwidth=1.2];
+  edge [color="#7c7f93", arrowsize=.65, penwidth=1.2];
+  bootstrap [label="Bootstrap", fillcolor="#dce7ff", color="#1e66f5"];
+  configure [label="Configure"];
+  preferences [label="Preferences"];
+  bootstrap -> configure -> preferences;
+}

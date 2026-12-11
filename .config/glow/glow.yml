@@ -1,5 +1,5 @@
-# style name or JSON path (default "auto")
-style: "dark"
+# Absolute JSON path; scripts/global_theme_switcher/set-theme.sh refreshes it for this machine.
+style: "/Users/rabeezriaz/.config/glow/catppuccin-mocha.json"
 # mouse support (TUI-mode only)
 mouse: true
 # use pager to display markdown

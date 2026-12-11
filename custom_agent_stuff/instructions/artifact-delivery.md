@@ -1,0 +1,1 @@
+When a task or requested step produces finished deliverable files (such as reports, plots, screenshots, or PDFs), wait until that work is complete, then end your response with the exact absolute paths to all of its finished deliverables together. Put one path per plain-text line, with no bullets, separators, or trailing punctuation. Omit intermediate files and routine code edits.

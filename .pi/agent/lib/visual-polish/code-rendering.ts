@@ -1,3 +1,4 @@
+import { UI_COLORS } from "./colors.ts";
 import { homedir } from "node:os";
 import { Text } from "@earendil-works/pi-tui";
 import {
@@ -69,8 +70,8 @@ export function numberRenderedMarkdownCode(
 
 function highlightedNumberedCode(content: string, path: string, startLine: number, theme: any): string {
   const language = getLanguageFromPath(path);
-  const lines = language ? highlightCode(content, language) : content.split("\n").map((line) => theme.fg("toolOutput", line));
-  return numberCodeLines(lines, startLine, (text) => theme.fg("dim", text)).join("\n");
+  const lines = language ? highlightCode(content, language) : content.split("\n").map((line) => theme.fg(UI_COLORS.output, line));
+  return numberCodeLines(lines, startLine, (text) => theme.fg(UI_COLORS.subtle, text)).join("\n");
 }
 
 function rawResultText(result: any): string {
@@ -96,9 +97,9 @@ export function numberedReadResult(result: any, theme: any, context: any, compac
   const { code, notice } = splitReadNotice(output);
   const numbered = code ? highlightedNumberedCode(code, path, startLine, theme) : "";
   const header = compact
-    ? `  ${theme.fg("success", "✓")} ${theme.fg("toolTitle", theme.bold("Read"))}${path ? theme.fg("muted", `  ${compactPath(path)}`) : ""}`
+    ? `  ${theme.fg(UI_COLORS.success, "✓")} ${theme.fg(UI_COLORS.heading, theme.bold("Read"))}${path ? theme.fg(UI_COLORS.muted, `  ${compactPath(path)}`) : ""}`
     : "";
-  return new Text([header, numbered, notice && theme.fg("warning", notice)].filter(Boolean).join("\n"), 0, 0);
+  return new Text([header, numbered, notice && theme.fg(UI_COLORS.warning, notice)].filter(Boolean).join("\n"), 0, 0);
 }
 
 export function numberedNewFileResult(toolName: string, result: any, theme: any): any | undefined {
@@ -117,6 +118,6 @@ export function numberedNewFileResult(toolName: string, result: any, theme: any)
   }
   if (typeof content !== "string") return undefined;
   const lineCount = content.split("\n").length;
-  const header = theme.fg("success", `✓ new file (${lineCount} lines)`);
+  const header = theme.fg(UI_COLORS.success, `✓ new file (${lineCount} lines)`);
   return new Text(content ? `${header}\n${highlightedNumberedCode(content, path, 1, theme)}` : header, 0, 0);
 }

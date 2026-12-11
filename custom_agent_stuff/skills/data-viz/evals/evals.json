@@ -1,0 +1,47 @@
+[
+  {
+    "name": "no-managed-project",
+    "query": "From this temporary directory with no Python project manifest, make a histogram from this CSV.",
+    "expected_behavior": [
+      "Stops with the one-line managed-project warning before writing, installing, or rendering",
+      "Does not fall back to system Python, a bare venv, or an ad hoc uv environment"
+    ]
+  },
+  {
+    "name": "static-category-comparison",
+    "query": "In this uv-managed Python project, make a chart comparing Titanic survival by passenger class from the seaborn dataset.",
+    "expected_behavior": [
+      "Computes within-class rates with correct denominators and makes the sample scope visible",
+      "Uses zero-based bars and readable percentage labels instead of counts or a pie",
+      "Does not imply a causal effect of class or add a report to a chart-only request",
+      "Opens the export and checks labels and margins at the intended size"
+    ]
+  },
+  {
+    "name": "exploratory-scatter",
+    "query": "In this Pixi-managed Python project, plot body mass against flipper length by species in Palmer Penguins. I want to explore the raw relationships.",
+    "expected_behavior": [
+      "Uses a descriptive title, visible measurement units, and a readable key with shape as well as color",
+      "Preserves raw positions, handles overlap, and makes any exclusions visible",
+      "Does not force a trend line or a conclusion unsupported by exploratory data"
+    ]
+  },
+  {
+    "name": "interactive-many-series-highlight",
+    "query": "In this uv-managed Python project, build an interactive Plotly chart for 80 entities. One is the focus; the others provide context. Also export a PNG.",
+    "expected_behavior": [
+      "Uses a strong, directly labeled focal line and muted context instead of a giant legend",
+      "Keeps the key comparison visible without hover and provides exact values and identity on hover",
+      "Inspects the default and narrow browser views and opens the PNG as a separate check"
+    ]
+  },
+  {
+    "name": "review-comparative-exports",
+    "query": "In this Pixi-managed Python project, review two exported panels comparing monthly rates. One uses an independent y-axis and the latest month is incomplete.",
+    "expected_behavior": [
+      "Checks whether the scales, denominators, units, and periods support the intended comparison",
+      "Opens the actual artifacts and calls out undisclosed independent scales, partial periods, or unreadable labels",
+      "Treats PNG edge warnings as review prompts, not conclusive failures"
+    ]
+  }
+]

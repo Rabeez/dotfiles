@@ -5,7 +5,10 @@ import { join } from "node:path";
 
 import { isSubagentRole, type SubagentRoleId } from "../subagents/roles.ts";
 
+export type ReasoningDisplayMode = "full" | "minimized";
+
 export interface AppearanceConfig {
+  reasoningDisplay: ReasoningDisplayMode;
   compactTools: boolean;
   activityIndicator: boolean;
   responsiveFooter: boolean;
@@ -14,6 +17,7 @@ export interface AppearanceConfig {
 
 export const APPEARANCE_CONFIG_PATH = join(homedir(), ".pi", "agent", "appearance.json");
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
+  reasoningDisplay: "full",
   compactTools: true,
   activityIndicator: true,
   responsiveFooter: true,
@@ -22,6 +26,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
 
 function normalize(value: Record<string, unknown>): AppearanceConfig {
   return {
+    reasoningDisplay: value.reasoningDisplay === "minimized" ? "minimized" : "full",
     compactTools: value.compactTools !== false,
     activityIndicator: value.activityIndicator !== false,
     responsiveFooter: value.responsiveFooter !== false,

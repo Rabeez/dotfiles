@@ -1,12 +1,11 @@
 return {
   {
-    "williamboman/mason-lspconfig.nvim",
+    "mason-org/mason-lspconfig.nvim",
     event = { "BufReadPre", "BufNewFile" },
     dependencies = {
-      "williamboman/mason.nvim",
+      "mason-org/mason.nvim",
       "neovim/nvim-lspconfig",
       "WhoIsSethDaniel/mason-tool-installer.nvim",
-      "antosha417/nvim-lsp-file-operations",
     },
     config = function()
       -- Shared diagnostic helpers (used by <C-e> keymap and CursorHold autocmd)
@@ -46,73 +45,14 @@ return {
         end
         return table.concat(result, "\n")
       end
-      require("mason").setup({
-        pip = {
-          install_args = { "--index-url", "https://pypi.org/simple" },
-        },
-        ui = {
-          border = "rounded",
-          icons = {
-            package_installed = " ",
-            package_pending = " ",
-            package_uninstalled = " ",
-          },
-        },
-      })
-      require("mason-lspconfig").setup({
-        automatic_enable = true,
-        ensure_installed = {
-          "lua_ls",
-          "rust_analyzer",
-          "gopls",
-          "templ",
-          "htmx",
-          "html",
-          "cssls",
-          "tailwindcss",
-          "bashls",
-          "ts_ls",
-          "jsonls",
-          "ruff",
-          -- "basedpyright",
-          "pyrefly",
-          "yamlls",
-          "taplo",
-          "clangd",
-          "tinymist",
-          "ols",
-        },
-      })
-      require("mason-tool-installer").setup({
-        ensure_installed = {
-          "stylua",
-          "shellcheck",
-          "sleek",
-          "jsonlint",
-          "glow",
-          "prettierd",
-          "shfmt",
-          "clang-format",
-          "mdformat",
-        },
-      })
+      require("config.mason").setup()
 
-      -- LSP custom capabilities
-      local capabilities = vim.lsp.protocol.make_client_capabilities()
-      capabilities = require("blink.cmp").get_lsp_capabilities(capabilities)
-
-      -- Rounded borders for LSP windows
-      require("lspconfig.ui.windows").default_options.border = "rounded"
-      vim.lsp.handlers["textDocument/hover"] = function(err, result, ctx, config)
-        config = config or {}
-        config.border = "rounded"
-        return vim.lsp.handlers.hover(err, result, ctx, config)
-      end
-      vim.lsp.handlers["textDocument/signatureHelp"] = function(err, result, ctx, config)
-        config = config or {}
-        config.border = "rounded"
-        return vim.lsp.handlers.signature_help(err, result, ctx, config)
-      end
+      -- yazi.nvim forwards rename and move events itself; this handshake must not depend on Neo-tree.
+      local capabilities = require("blink.cmp").get_lsp_capabilities({
+        workspace = {
+          fileOperations = { willRename = true, didRename = true },
+        },
+      })
 
       local function set_underline_color_from_group(diagnostic_group, source_group)
         local hl = vim.api.nvim_get_hl(0, { name = source_group, link = false })
@@ -185,9 +125,6 @@ return {
           },
         },
       })
-      vim.lsp.config("bashls", {
-        filetypes = { "sh", "zsh" },
-      })
       vim.lsp.config("html", {
         filetypes = { "html", "templ", "jinja" },
       })
@@ -246,6 +183,33 @@ return {
         },
       })
 
+      -- Configure capabilities and server overrides before Mason can start clients.
+      local servers = {
+        "lua_ls",
+        "rust_analyzer",
+        "gopls",
+        "templ",
+        "htmx",
+        "html",
+        "cssls",
+        "tailwindcss",
+        "bashls",
+        "ts_ls",
+        "jsonls",
+        "ruff",
+        -- "basedpyright",
+        "pyrefly",
+        "yamlls",
+        "taplo",
+        "clangd",
+        "tinymist",
+        "ols",
+      }
+      require("mason-lspconfig").setup({
+        automatic_enable = true,
+        ensure_installed = servers,
+      })
+
       -- Setup keybinds
       vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
@@ -254,14 +218,14 @@ return {
             "n",
             "<leader>ld",
             vim.lsp.buf.definition,
-            { buffer = event.buf, desc = "[L]SP: Goto [d]efinition" }
+            { buf = event.buf, desc = "[L]SP: Goto [d]efinition" }
           )
           -- k("n", "gD", l.buf.declaration, bufopts)
           vim.keymap.set(
             "n",
             "<leader>li",
             vim.lsp.buf.implementation,
-            { buffer = event.buf, desc = "[L]SP: Goto [i]mplementations" }
+            { buf = event.buf, desc = "[L]SP: Goto [i]mplementations" }
           )
           vim.keymap.set(
             "n",
@@ -273,65 +237,58 @@ return {
                 auto_confirm = false,
               })
             end,
-            { buffer = event.buf, desc = "[L]SP: Goto [u]sage/references" }
+            { buf = event.buf, desc = "[L]SP: Goto [u]sage/references" }
           )
           vim.keymap.set(
             "n",
             "<leader>lt",
             vim.lsp.buf.type_definition,
-            { buffer = event.buf, desc = "[L]SP: Goto [t]ype definition" }
+            { buf = event.buf, desc = "[L]SP: Goto [t]ype definition" }
           )
-          vim.keymap.set(
-            "n",
-            "K",
-            vim.lsp.buf.hover,
-            { buffer = event.buf, desc = "LSP: Open hover panel for [k]eyword under cursor" }
-          )
+          vim.keymap.set("n", "K", function()
+            vim.lsp.buf.hover({ border = "rounded" })
+          end, { buf = event.buf, desc = "LSP: Open hover panel for [k]eyword under cursor" })
           vim.keymap.set(
             "n",
             "<leader>la",
             vim.lsp.buf.code_action,
-            { buffer = event.buf, desc = "[L]SP: Open code [a]ctions" }
+            { buf = event.buf, desc = "[L]SP: Open code [a]ctions" }
           )
-          vim.keymap.set(
-            "n",
-            "<leader>lr",
-            vim.lsp.buf.rename,
-            { buffer = event.buf, desc = "[L]SP: Execute [r]ename" }
-          )
+          vim.keymap.set("n", "<leader>lr", vim.lsp.buf.rename, { buf = event.buf, desc = "[L]SP: Execute [r]ename" })
           vim.keymap.set("n", "<C-e>", function()
-            vim.diagnostic.open_float(nil, {
+            vim.diagnostic.open_float({
               border = "rounded",
-              source = "always",
+              source = true,
               prefix = diag_prefix,
               severity_sort = true,
               header = "",
               format = diag_format,
             })
-          end, { buffer = event.buf, desc = "LSP: Open hover panel for [e]rror/diagnostic under cursor" })
-          vim.keymap.set(
-            { "n", "i" },
-            "<c-s>",
-            vim.lsp.buf.signature_help,
-            { buffer = event.buf, desc = "LSP: Open [s]ignature help" }
-          )
+          end, { buf = event.buf, desc = "LSP: Open hover panel for [e]rror/diagnostic under cursor" })
+          vim.keymap.set({ "n", "i" }, "<C-h>", function()
+            vim.lsp.buf.signature_help({ border = "rounded" })
+          end, { buf = event.buf, desc = "LSP: Signature [h]elp" })
 
           local client = vim.lsp.get_client_by_id(event.data.client_id)
           if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint) then
             vim.keymap.set("n", "<leader>lh", function()
-              vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }))
-            end, { buffer = event.buf, desc = "[L]SP: Toggle Inlay [H]ints" })
+              local filter = { bufnr = event.buf }
+              vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled(filter), filter)
+            end, { buf = event.buf, desc = "[L]SP: Toggle Inlay [H]ints" })
           end
 
-          -- Show diagnostic in hover for cursor line
+          -- One float per buffer, even when multiple servers attach.
+          local float_group = vim.api.nvim_create_augroup("LspCursorDiagnostics", { clear = false })
+          vim.api.nvim_clear_autocmds({ group = float_group, buffer = event.buf })
           vim.api.nvim_create_autocmd("CursorHold", {
-            buffer = event.buf,
+            group = float_group,
+            buf = event.buf,
             callback = function()
-              vim.diagnostic.open_float(nil, {
+              vim.diagnostic.open_float({
                 focusable = false,
                 close_events = { "BufLeave", "CursorMoved", "InsertEnter", "FocusLost" },
                 border = "rounded",
-                source = "always",
+                source = true,
                 prefix = diag_prefix,
                 scope = "cursor",
                 severity_sort = true,
@@ -354,17 +311,17 @@ return {
               clear = false,
             })
             vim.api.nvim_clear_autocmds({
-              buffer = event.buf,
+              buf = event.buf,
               group = "lsp_document_highlight",
             })
             vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
               group = "lsp_document_highlight",
-              buffer = event.buf,
+              buf = event.buf,
               callback = vim.lsp.buf.document_highlight,
             })
             vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
               group = "lsp_document_highlight",
-              buffer = event.buf,
+              buf = event.buf,
               callback = vim.lsp.buf.clear_references,
             })
           end
@@ -374,13 +331,23 @@ return {
   },
   {
     "folke/trouble.nvim",
-    opts = {},
+    opts = {
+      filters = {
+        project_scope = require("config.project_diagnostics").is_project_item,
+      },
+      modes = {
+        diagnostics = {
+          events = { "DiagnosticChanged", "BufEnter", "DirChanged" },
+          filter = { project_scope = true },
+        },
+      },
+    },
     cmd = "Trouble",
     keys = {
       {
         "<leader>lx",
         "<cmd>Trouble diagnostics toggle<cr>",
-        desc = "[L]SP: Diagnostics (Trouble)",
+        desc = "[L]SP: Project diagnostics (Trouble)",
       },
     },
   },

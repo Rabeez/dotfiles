@@ -23,6 +23,8 @@ import {
   touchedPathsFromBranch,
 } from "../lib/sidebar/modified-files.ts";
 import todo from "../extensions/todo.ts";
+import { renderSidebarLayout, DEFAULT_SECTIONS, FOLDER_ICON } from "../lib/sidebar/rendering.ts";
+import { EVENTS } from "../lib/contracts/events.ts";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
 test("auto visibility follows the OpenCode width threshold", () => {
@@ -32,12 +34,13 @@ test("auto visibility follows the OpenCode width threshold", () => {
   assert.equal(shouldShowSidebar(200, "hide"), false);
 });
 
-test("context pressure escalates only near the context limit", () => {
-  assert.equal(contextPressureToken(null), "text");
-  assert.equal(contextPressureToken(74), "text");
-  assert.equal(contextPressureToken(75), "warning");
-  assert.equal(contextPressureToken(89), "warning");
-  assert.equal(contextPressureToken(90), "error");
+test("context pressure uses the same 60/75 thresholds as the footer", () => {
+  assert.equal(contextPressureToken(null), "muted");
+  assert.equal(contextPressureToken(59.9), "muted");
+  assert.equal(contextPressureToken(60), "warning");
+  assert.equal(contextPressureToken(74.9), "warning");
+  assert.equal(contextPressureToken(75), "error");
+  assert.equal(contextPressureToken(100), "error");
 });
 
 test("long session titles wrap instead of clipping with an ellipsis", () => {
@@ -64,6 +67,7 @@ test("sidebar keeps completed todos visible and expands collapsed files", () => 
     cwd: "/tmp/project",
     contextTokens: 0,
     contextPercent: null,
+    providerUsage: ["5h:74% left (↺in 3h)", "7d:20% left (↺in 6d)", "5h:$0.00 · wk:$46.89 · mo:$47.02"],
     inputTokens: 0,
     outputTokens: 0,
     cacheReadTokens: 0,
@@ -82,14 +86,43 @@ test("sidebar keeps completed todos visible and expands collapsed files", () => 
     lspServers: [],
   };
   const rendered = renderSidebar(state, 24).join("\n");
-  const expanded = renderSidebar(state, 24, true).join("\n");
-  assert.match(rendered, /Todo \(4\/10\)/);
+  const expanded = renderSidebar(state, 24, { files: true }).join("\n");
+  const contextSection = rendered.split("Context")[1].split("Performance")[0];
+  assert.match(contextSection, /5h:74% left/);
+  assert.doesNotMatch(contextSection, /wk:\$|mo:\$/);
+  assert.match(contextSection, /7d:20% left/);
+  assert.ok(rendered.split("\n").every((line) => visibleWidth(line) <= 24));
+  assert.match(rendered, /▾ Todo · 4\/10/);
   assert.match(rendered, /✓ Todo item 0/);
   assert.match(rendered, /Todo item 9/);
-  assert.match(rendered, /\+2 more files/);
+  assert.match(rendered, /▸ Modified Files · 10/);
   assert.doesNotMatch(rendered, /file-9\.ts/);
   assert.match(expanded, /le-9\.ts/);
-  assert.match(expanded, /Show fewer files/);
+  assert.match(expanded, /▾ Modified Files · 10/);
+});
+
+test("modified files show only nonzero counts and keep their colors", () => {
+  const state = {
+    title: "Session", cwd: "/tmp/project", contextTokens: 0, contextPercent: null,
+    inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
+    cost: 0, turns: 0, startedAt: Date.now(), lastTokensPerSecond: null, todos: [],
+    mcpServers: [], lspServers: [],
+    modifiedFiles: [
+      { path: "added", added: 3, removed: 0 },
+      { path: "removed", added: 0, removed: 2 },
+      { path: "mixed", added: 3, removed: 2 },
+      { path: "empty", added: 0, removed: 0 },
+      { path: "binary", added: null, removed: null },
+    ],
+  };
+  assert.deepEqual(renderSidebar(state, 24, { files: true }).slice(-5), [
+    " added +3", " removed −2", " mixed +3 −2", " empty", " binary",
+  ]);
+  const theme = { fg: (token: string, text: string) => token === "success" ? `\x1b[32m${text}\x1b[39m` : token === "error" ? `\x1b[31m${text}\x1b[39m` : text };
+  const rendered = renderSidebar(state, 80, { files: true }, theme).slice(-5);
+  assert.match(rendered[0], /\x1b\[32m\+3/);
+  assert.match(rendered[1], /\x1b\[31m−2/);
+  assert.doesNotMatch(rendered.join("\n"), /[+−-]0\b/);
 });
 
 test("todo transcript renderer shows the complete status-colored checklist", () => {
@@ -294,4 +327,100 @@ test("todo pending call is compact while completed result owns the checklist", (
   assert.match(call, /Update todos.*1 items/);
   assert.doesNotMatch(call, /Only once/);
   assert.match(result, /Only once/);
+});
+
+
+test("sidebar defaults, order, folder prefix and hit rows are consistent at every width", () => {
+  const state = { title: "Session title", cwd: "/tmp/你好-project", contextTokens: 42, contextPercent: 42, inputTokens: 100, outputTokens: 200, cacheReadTokens: 50, cacheWriteTokens: 0, cost: 0, turns: 1, startedAt: Date.now(), lastTokensPerSecond: 30, performanceStatuses: ["pruned ~10K"], todos: [{ id: "1", content: "Pending work", status: "pending" as const }], modifiedFiles: [{ path: "modified.ts", added: 1, removed: 0 }], mcpServers: [{ name: "docs", connected: true, state: "connected" }], lspServers: ["tsserver"] };
+  const layout = renderSidebarLayout(state);
+  assert.deepEqual([...layout.headings.values()], ["context", "performance", "mcp", "todo", "lsp", "files"]);
+  assert.equal(layout.lines[1], `${FOLDER_ICON} /tmp/你好-project`);
+  const rendered = layout.lines.join("\n");
+  assert.match(rendered, /▾ Context/); assert.match(rendered, /▸ Performance · pruned ~10K/);
+  assert.match(rendered, /▸ MCP · 1\/1 ready/); assert.match(rendered, /▾ Todo · 0\/1/);
+  assert.match(rendered, /▸ LSP · 1 attached/); assert.match(rendered, /▸ Modified Files · 1/);
+  assert.match(rendered, /Pending work/);
+  assert.doesNotMatch(rendered, /modified.ts|tsserver|100 in|200 out|docs/);
+  const unverified = renderSidebarLayout({ ...state, mcpServers: [{ name: "docs", connected: false, state: "unknown" }] }, 41, { mcp: true }).lines.join("\n");
+  assert.match(unverified, /1 configured · unverified/);
+  assert.match(unverified, /Live status unavailable/);
+  assert.doesNotMatch(unverified, /0\/1 ready/);
+  for (const section of Object.keys(DEFAULT_SECTIONS)) {
+    const next = { ...DEFAULT_SECTIONS, [section]: !DEFAULT_SECTIONS[section as keyof typeof DEFAULT_SECTIONS] };
+    const opened = renderSidebarLayout(state, 41, next);
+    const index = [...opened.headings].find(([, id]) => id === section)![0];
+    assert.equal(opened.lines[index].startsWith(next[section as keyof typeof next] ? "▾" : "▸"), true);
+  }
+  for (const width of [1, 2, 4, 10, 24, 41]) {
+    const next = renderSidebarLayout(state, width, { performance: true, mcp: true, files: true, lsp: true });
+    assert.ok(next.lines.every((line) => visibleWidth(line) <= width));
+  }
+});
+
+test("live sidebar toggles only heading rows and uses actual MCP/LSP status snapshots", async () => {
+  const handlers = new Map<string, any>();
+  const subscriptions = new Map<string, Set<(event: any) => void>>();
+  const commands = new Map<string, any>();
+  let widget: any;
+  const original = { render: () => ["chat"] };
+  const tui: any = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(root: any) { this.layoutRoot = root; }, requestRender() {} };
+  const emit = (name: string, event: any) => { for (const fn of subscriptions.get(name) ?? []) fn(event); };
+  sidebar({
+    on(name: string, fn: any) { handlers.set(name, fn); }, registerCommand(name: string, spec: any) { commands.set(name, spec); }, registerShortcut() {},
+    getAllTools: () => [{ name: "mcp__fake__tool" }],
+    events: { emit, on(name: string, fn: any) { const set = subscriptions.get(name) ?? new Set(); set.add(fn); subscriptions.set(name, set); return () => set.delete(fn); } },
+  });
+  const theme = { fg: (_role: string, value: string) => value, bold: (value: string) => value };
+  const ctx: any = { mode: "tui", hasUI: true, cwd: "/tmp", getContextUsage: () => ({ percent: 42, tokens: 100 }), sessionManager: { getBranch: () => [], getSessionName: () => "Test session" }, ui: { notify() {}, setWidget(_name: string, factory: any) { widget = factory(tui, theme); } } };
+  try {
+    handlers.get("session_start")({}, ctx);
+    emit(EVENTS.mcpStatus, { version: 1, servers: [{ name: "zero-tool-server", state: "connected", toolCount: 0 }, { name: "failed-server", state: "failed" }] });
+    emit(EVENTS.lspStatus, { version: 1, servers: [{ serverId: "tsserver", root: "/tmp", state: "attached" }] });
+    emit(EVENTS.performance, { statuses: ["pruned ~10K"] });
+    const content = tui.layoutRoot.children[3].children[1].children[0];
+    let rows = content.render(41);
+    assert.match(rows.join("\n"), /MCP · 1\/2 ready/);
+    assert.match(rows.join("\n"), /LSP · 1 attached/);
+    const heading = rows.findIndex((line: string) => line.includes("▸ Performance"));
+    assert.deepEqual(content.handleMouse({ type: "click", button: "left", y: heading }), { handled: true, render: true });
+    rows = content.render(41);
+    assert.match(rows[heading], /▾ Performance/);
+    assert.equal(content.handleMouse({ type: "click", button: "left", y: heading + 1 }), undefined);
+    assert.equal(content.handleMouse({ type: "click", button: "right", y: heading }), undefined);
+    await commands.get("sidebar").handler("mcp", ctx);
+    rows = content.render(41);
+    assert.match(rows.join("\n"), /zero-tool-server · connected/);
+    assert.match(rows.join("\n"), /failed-server · failed/);
+    assert.doesNotMatch(rows.join("\n"), /mcp__fake/);
+    emit(EVENTS.mcpStatus, { version: 1, servers: [{ name: "zero-tool-server", state: "disconnected", toolCount: 0 }] });
+    assert.match(content.render(41).join("\n"), /MCP · 0\/1 ready/);
+    emit(EVENTS.mcpStatus, { version: 1, servers: [] });
+    rows = content.render(41);
+    assert.match(rows.join("\n"), /MCP · No servers configured/);
+    assert.equal(content.handleMouse({ type: "click", button: "left", y: rows.findIndex((line: string) => line.includes("MCP")) }), undefined);
+    assert.doesNotMatch(rows.join("\n"), /Todo|Modified Files|0\/0/);
+
+    const lsp = (state: string) => emit(EVENTS.lspStatus, { version: 1, servers: [
+      { serverId: "tsserver", root: "/tmp", state },
+      { serverId: "never-attached", root: "/tmp", state: "failed" },
+    ] });
+    lsp("detached");
+    assert.match(content.render(41).join("\n"), /LSP · 1 disconnected/);
+    await commands.get("sidebar").handler("lsp", ctx);
+    assert.match(content.render(41).join("\n"), /tsserver · disconnected/);
+    assert.doesNotMatch(content.render(41).join("\n"), /never-attached/);
+    lsp("attached");
+    assert.match(content.render(41).join("\n"), /LSP · 1 attached/);
+    assert.doesNotMatch(content.render(41).join("\n"), /LSP.*disconnected/);
+
+    const todo = (status: string) => ({ id: "1", content: "Test task", status });
+    emit(EVENTS.todoUpdated, { todos: [todo("in_progress")] });
+    assert.match(content.render(41).join("\n"), /▾ Todo · 0\/1/);
+    emit(EVENTS.todoUpdated, { todos: [todo("completed")] });
+    emit(EVENTS.todoUpdated, { malformed: true });
+    assert.match(content.render(41).join("\n"), /▾ Todo · 1\/1/);
+    emit(EVENTS.todoUpdated, { todos: [] });
+    assert.doesNotMatch(content.render(41).join("\n"), /Todo/);
+  } finally { handlers.get("session_shutdown")(); widget?.dispose(); }
+  assert.equal(tui.layoutRoot, original);
 });

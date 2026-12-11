@@ -1,3 +1,4 @@
+import { EVENTS } from "../lib/contracts/events.ts";
 const PROTECTED_TURNS = 2;
 const PROTECTED_TOOL_TOKENS = 8_000;
 const MINIMUM_PRUNABLE_TOKENS = 8_000;
@@ -112,21 +113,19 @@ function pruningEnabled(cwd: string): boolean {
 
 export default function contextPruning(pi: any): void {
   let enabled = true;
-  let totalPruned = 0;
 
   pi.on("session_start", async (_event: any, ctx: any) => {
     enabled = pruningEnabled(ctx.cwd ?? process.cwd());
-    totalPruned = 0;
+    ctx.ui?.setStatus?.("context-pruning", undefined);
   });
 
   pi.on("context", async (event: any, ctx: any) => {
     if (!enabled) return undefined;
 
     const result = pruneContext(event.messages);
+    const status = result.stats.messagesPruned ? `pruned ~${Math.round(result.stats.tokensPruned / 1000)}K` : "";
+    pi.events?.emit?.(EVENTS.performance, { statuses: status ? [status] : [], ...result.stats });
     if (result.stats.messagesPruned === 0) return undefined;
-
-    totalPruned += result.stats.tokensPruned;
-    ctx.ui.setStatus("context-pruning", `pruned ~${Math.round(totalPruned / 1000)}K`);
     return { messages: result.messages };
   });
 }

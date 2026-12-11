@@ -1,0 +1,12 @@
+{
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
+  "workspace.checkThirdParty": false,
+  "workspace.ignoreDir": ["local"],
+  "workspace.library": [
+    "$VIMRUNTIME/lua",
+    "/usr/local/share/nvim/runtime/lua",
+    "/opt/homebrew/opt/neovim/share/nvim/runtime/lua",
+    "${3rd}/luv/library"
+  ]
+}

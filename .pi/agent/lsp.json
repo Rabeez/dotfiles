@@ -78,7 +78,7 @@
       "cwd": "{root}",
       "languageIdByExtension": { ".lua": "lua" },
       "startupTimeoutMs": 45000,
-      "diagnosticsWaitMs": 1500
+      "diagnosticsWaitMs": 5000
     },
     {
       "id": "bash-language-server",
@@ -126,7 +126,7 @@
       "cwd": "{root}",
       "languageIdByExtension": { ".toml": "toml" },
       "startupTimeoutMs": 45000,
-      "diagnosticsWaitMs": 1000
+      "diagnosticsWaitMs": 10000
     },
     {
       "id": "clangd",

@@ -2,9 +2,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { EVENTS } from "../lib/contracts/events.ts";
+import { notificationTestSequence } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
 
-export type NotificationEvent = "complete" | "error" | "permission" | "plan_exit" | "question";
+export type NotificationEvent = "complete" | "error" | "permission" | "question";
 
 interface NotificationRuntime {
   isFocused(): boolean;
@@ -17,9 +17,7 @@ const MAC_TERMINALS = new Set([
   "terminal",
   "iterm2",
   "ghostty",
-  "wezterm-gui",
   "alacritty",
-  "kitty",
   "hyper",
   "warp",
   "tabby",
@@ -35,7 +33,6 @@ const EVENT_MESSAGES: Record<NotificationEvent, string> = {
   complete: "Session has finished",
   error: "Session encountered an error",
   permission: "Session needs permission",
-  plan_exit: "Plan ready for review",
   question: "Session has a question",
 };
 
@@ -43,7 +40,6 @@ const FALLBACK_SOUNDS: Record<NotificationEvent, string> = {
   complete: "Glass",
   error: "Basso",
   permission: "Glass",
-  plan_exit: "Glass",
   question: "Glass",
 };
 
@@ -71,7 +67,6 @@ export function expectedMacTerminalApps(env: NodeJS.ProcessEnv = process.env): S
   if (term === "iterm") return new Set(["iterm2"]);
   if (term === "vscode") return new Set(["visual studio code", "code", "code insiders"]);
   if (term === "warpterminal") return new Set(["warp"]);
-  if (term === "wezterm") return new Set(["wezterm-gui"]);
   return term ? new Set([term]) : new Set(MAC_TERMINALS);
 }
 
@@ -81,41 +76,12 @@ export function isTmuxPaneFocused(pane: string | undefined, probe: string | unde
   return Number(attached) > 0 && windowActive === "1" && paneActive === "1";
 }
 
-export function isHerdrPaneFocused(env: NodeJS.ProcessEnv, probe: string | undefined): boolean {
-  if (
-    env.HERDR_ENV !== "1" ||
-    !env.HERDR_SOCKET_PATH ||
-    !env.HERDR_WORKSPACE_ID ||
-    !env.HERDR_TAB_ID ||
-    !env.HERDR_PANE_ID ||
-    !probe
-  ) {
-    return false;
-  }
-
-  try {
-    const response = JSON.parse(probe);
-    const result = response?.result;
-    const snapshot = result?.snapshot;
-    return (
-      result?.type === "session_snapshot" &&
-      snapshot?.focused_workspace_id === env.HERDR_WORKSPACE_ID &&
-      snapshot?.focused_tab_id === env.HERDR_TAB_ID &&
-      snapshot?.focused_pane_id === env.HERDR_PANE_ID
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function focusState(
   frontmostApp: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
   tmuxProbe?: string,
-  herdrProbe?: string,
 ): boolean {
   if (!frontmostApp || !expectedMacTerminalApps(env).has(normalizeMacAppName(frontmostApp))) return false;
-  if (env.HERDR_ENV === "1") return isHerdrPaneFocused(env, herdrProbe);
   if (!env.TMUX) return true;
   return isTmuxPaneFocused(env.TMUX_PANE, tmuxProbe);
 }
@@ -135,15 +101,8 @@ export function isTerminalFocused(env: NodeJS.ProcessEnv = process.env): boolean
         "#{session_attached} #{window_active} #{pane_active}",
       ])
     : undefined;
-  const herdrProbe =
-    env.HERDR_ENV === "1" &&
-    env.HERDR_SOCKET_PATH &&
-    env.HERDR_WORKSPACE_ID &&
-    env.HERDR_TAB_ID &&
-    env.HERDR_PANE_ID
-      ? exec("herdr", ["api", "snapshot"], { ...process.env, HERDR_SOCKET_PATH: env.HERDR_SOCKET_PATH })
-      : undefined;
-  return focusState(frontmost, env, tmuxProbe, herdrProbe);
+
+  return focusState(frontmost, env, tmuxProbe);
 }
 
 function escapeAppleScript(value: string): string {
@@ -198,18 +157,14 @@ export function sendMacNotification(event: NotificationEvent, title: string, mes
 const defaultRuntime: NotificationRuntime = {
   isFocused: isTerminalFocused,
   send: sendMacNotification,
-  managedByRex: () => Boolean(process.env.REX_BLOCK && !process.env.TMUX && !process.env.HERDR_ENV),
-  testRex: () => {
-    const title = Buffer.from("Pi notification test").toString("base64");
-    process.stdout.write(`\x1b]7501;id=pi-notification-test:state=done:app=pi:title=${title}\x1b\\`);
-  },
+  managedByRex: () => Boolean(process.env.REX_BLOCK && !process.env.TMUX),
+  testRex: () => { process.stdout.write(notificationTestSequence("pi", "Pi notification test")); },
 };
 
 export function registerNotifications(pi: any, runtime: NotificationRuntime = defaultRuntime): void {
   let enabled = true;
   let agentRunning = false;
   let outcome: NotificationEvent | "aborted" = "complete";
-  let planReady = false;
   let lastEvent = "";
   let lastEventAt = 0;
 
@@ -240,7 +195,6 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
   pi.on("before_agent_start", () => {
     agentRunning = true;
     outcome = "complete";
-    planReady = false;
   });
 
   pi.on("agent_before_settle", (event: any) => {
@@ -249,13 +203,12 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
 
   pi.on("agent_settled", (_event: any, ctx: any) => {
     agentRunning = false;
-    if (!planReady && outcome !== "aborted") emit(outcome, ctx);
+    if (outcome !== "aborted") emit(outcome, ctx);
   });
 
   pi.on("ui_prompt_start", (event: any, ctx: any) => {
     const title = String(event?.title || "Pi is waiting for input");
     const kind = String(event?.kind || "");
-    pi.events?.emit?.("herdr:blocked", { active: true, label: title });
     if (!agentRunning && kind === "custom") return;
     const eventType = kind === "confirm" || /permission|approve|approval|allow|authorize|trust/i.test(title)
       ? "permission"
@@ -264,12 +217,6 @@ export function registerNotifications(pi: any, runtime: NotificationRuntime = de
   });
 
   pi.on("ui_prompt_end", () => {
-    pi.events?.emit?.("herdr:blocked", { active: false });
-  });
-
-  pi.events?.on?.(EVENTS.planReady, (data: any) => {
-    planReady = true;
-    emit("plan_exit", data?.ctx);
   });
 
   const notificationCommand = {

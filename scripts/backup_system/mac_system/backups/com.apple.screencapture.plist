@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>disable-shadow</key>
+	<true/>
+	<key>location</key>
+	<string>~/Pictures/Screenshots</string>
+	<key>show-thumbnail</key>
+	<false/>
+	<key>showsClicks</key>
+	<true/>
+	<key>showsCursor</key>
+	<true/>
+	<key>type</key>
+	<string>png</string>
+</dict>
+</plist>

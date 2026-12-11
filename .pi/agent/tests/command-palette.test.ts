@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
 
 import commandPalette, {
   activateFavoriteModel,
+  CommandPaletteComponent,
+  paletteLayout,
   executeSessionSplit,
   FAVORITE_MODELS,
   favoriteModelLabel,
@@ -41,12 +44,64 @@ test("fuzzy filtering matches labels, descriptions, and subsequences", () => {
   assert.equal(fuzzyScore("unmatched", items[0]), null);
 });
 
+test("picker rows show only names and distinct theme-colored categories, including the selected row", () => {
+  const theme = {
+    fg: (token: string, text: string) => `\x1b[${["mdLink", "accent", "success", "warning", "error", "bashMode", "thinkingMedium", "thinkingXhigh"].indexOf(token) + 30}m${text}\x1b[39m`,
+    bg: (_token: string, text: string) => `\x1b[47m${text}\x1b[49m`,
+    bold: (text: string) => text, inverse: (text: string) => text,
+  };
+  const categories = [...new Set(PALETTE_ITEMS.map((item) => item.category))];
+  const choices = categories.map((category) => ({ id: category, label: `Test ${category}`, category, description: "Preview text only" }));
+  const picker = new CommandPaletteComponent(choices, theme, {}, () => {});
+  const rows = picker.render(45);
+  const categoryTokens = categories.map((category, i) => rows[5 + i].match(new RegExp(`\\x1b\\[(\\d+)m${category} +\\x1b\\[39m|\\x1b\\[(\\d+)m${category}\\x1b\\[39m`))?.slice(1).find(Boolean));
+  assert.equal(new Set(categoryTokens).size, categories.length);
+  assert.ok(categoryTokens.every(Boolean));
+  assert.doesNotMatch(rows.join("\n"), /Preview text only|\[SESSION\]/);
+  assert.ok(rows.every((line) => visibleWidth(line) === 45));
+  assert.match(rows[5], /\x1b\[47m/);
+});
+
+test("preview follows selection, wraps by terminal columns, and shrinks to fit", () => {
+  const theme = { fg: (_token: string, text: string) => text, inverse: (text: string) => text, bold: (text: string) => text, bg: (_token: string, text: string) => text };
+  const long = "Wide 描述 wraps across several lines without overflowing the popup border.";
+  const picker = new CommandPaletteComponent([
+    { id: "long", label: "Long description", category: "CHAT", description: long },
+    { id: "short", label: "Short description", category: "SYSTEM", description: "Short detail" },
+  ], theme, { matches: (data: string, key: string) => data === key }, () => {});
+  const first = picker.renderPreview(27);
+  assert.equal(picker.selectedRow(10), 5);
+  assert.ok(first.every((line) => visibleWidth(line) === 27));
+  assert.ok(first.map((line) => line.slice(1, -1).trim()).join(" ").includes(long));
+  picker.handleInput("tui.select.down");
+  assert.equal(picker.selectedRow(10), 6);
+  const next = picker.renderPreview(27);
+  assert.ok(next.length < first.length);
+  assert.match(next.join("\n"), /Short detail/);
+  assert.doesNotMatch(next.join("\n"), /Short description/);
+  assert.ok(picker.render(27, 10, 8).slice(-next.length).includes(next[2]));
+  picker.handleInput("no-match");
+  assert.deepEqual(picker.renderPreview(27), []);
+});
+
+test("palette centers both popups as a group, with a narrow-screen fallback", () => {
+  for (const columns of [70, 80, 100, 180]) {
+    const { pickerWidth, pickerCol, previewWidth, previewCol } = paletteLayout(columns);
+    assert.ok(previewWidth > 0);
+    assert.equal(previewCol - pickerCol - pickerWidth, 1);
+    assert.ok(Math.abs(pickerCol - (columns - previewCol - previewWidth)) <= 1);
+  }
+  assert.equal(paletteLayout(120).pickerWidth, 54);
+  assert.ok(paletteLayout(120).previewWidth > paletteLayout(120).pickerWidth);
+  assert.equal(paletteLayout(60).previewWidth, 0);
+});
+
 test("palette exposes side questions without changing main context", () => {
   const item = PALETTE_ITEMS.find((candidate) => candidate.id === "conversation.btw");
   assert.deepEqual(item, {
     id: "conversation.btw",
     label: "Ask a side question",
-    description: "Get an answer without changing main context",
+    description: "Ask a side question using the current conversation as background. Pi shows the answer in chat but leaves it out of the context used for later replies.",
     category: "CHAT",
   });
 });
@@ -56,7 +111,7 @@ test("palette exposes one split-session entry", () => {
   assert.deepEqual(item, {
     id: "session.split",
     label: "Split session",
-    description: "Create and enter a new session with chosen history",
+    description: "Start empty, fork from an earlier message, or clone the current branch. Each option opens a separate session and leaves the original saved.",
     category: "SESSION",
   });
 });
@@ -65,72 +120,27 @@ test("palette exposes every distinct session workflow", () => {
   assert.deepEqual(
     PALETTE_ITEMS.filter((item) => item.id.startsWith("session.")).map((item) => item.id),
     [
+      "session.new",
       "session.switch",
       "session.rename",
       "session.split",
+      "session.prepare-handoff-doc-only",
+      "session.prepare-handoff-e2e",
       "session.tree",
       "session.compact",
     ],
   );
   assert.deepEqual(SPLIT_SESSION_ACTIONS.map((action) => action.nativeCommandLabel), [
-    "/new", "/fork", "/clone", "/handoff",
+    "/new", "/fork", "/clone",
   ]);
 });
 
-test("focused handoff never falls back to chat dispatch without command context", async () => {
-  let paletteCommand: any;
-  let customCalls = 0;
-  const sent: Array<{ content: string; options: unknown }> = [];
-  const notices: string[] = [];
-  const pi = {
-    registerCommand(name: string, options: any) {
-      if (name === "palette") paletteCommand = options;
-    },
-    registerShortcut() {},
-    sendUserMessage(content: string, options: unknown) { sent.push({ content, options }); },
-  };
-  commandPalette(pi);
-
-  await paletteCommand.handler("", {
-    mode: "tui",
-    ui: {
-      notify(message: string) { notices.push(message); },
-      async custom(factory: any) {
-        const call = customCalls++;
-        let selected: any;
-        const component = factory(
-          { requestRender() {} },
-          {},
-          {
-            matches(data: string, action: string) {
-              return (data === "enter" && action === "tui.select.confirm")
-                || (data === "down" && action === "tui.select.down");
-            },
-          },
-          (item: any) => { selected = item; },
-        );
-        if (call === 0) component.handleInput("split session");
-        else {
-          component.handleInput("down");
-          component.handleInput("down");
-          component.handleInput("down");
-        }
-        component.handleInput("enter");
-        return selected;
-      },
-    },
-  });
-
-  assert.deepEqual(sent, []);
-  assert.match(notices.at(-1) ?? "", /newSession is unavailable/);
-});
-
-test("palette exposes the plan mode toggle", () => {
-  const item = PALETTE_ITEMS.find((candidate) => candidate.id === "mode.plan");
+test("palette exposes the read-only mode toggle", () => {
+  const item = PALETTE_ITEMS.find((candidate) => candidate.id === "mode.read-only");
   assert.deepEqual(item, {
-    id: "mode.plan",
-    label: "Toggle plan mode",
-    description: "Switch read-only exploration mode on or off",
+    id: "mode.read-only",
+    label: "Toggle read-only mode",
+    description: "Switch between normal editing and read-only mode for this session. Read-only mode allows inspection and web research but blocks edits and commands that can change files.",
     category: "MODE",
   });
 });
@@ -138,8 +148,8 @@ test("palette exposes the plan mode toggle", () => {
 test("palette exposes session-scoped auto-approve", () => {
   assert.deepEqual(PALETTE_ITEMS.find((candidate) => candidate.id === "security.auto-approve"), {
     id: "security.auto-approve",
-    label: "Toggle auto-approve",
-    description: "Bypass protected-action prompts for this session",
+    label: "Toggle auto-approve permissions",
+    description: "Turn automatic approval of protected actions on or off for this session. When on, Pi skips those confirmation prompts; read-only restrictions still apply.",
     category: "MODE",
   });
 });
@@ -149,10 +159,15 @@ test("every palette action has an explicit busy policy", () => {
     .map((item) => item.id)
     .filter((id) => !IDLE_ONLY_PALETTE_ACTIONS.has(id));
   assert.deepEqual(busySafe, [
+    "editor.open",
+    "appearance.reasoning",
     "security.auto-approve",
     "subagent.select",
+    "skills.browse",
     "subagent.explain",
     "model.favorites",
+    "model.choose",
+    "model.thinking",
     "session.switch",
     "session.rename",
     "app.quit",
@@ -217,7 +232,7 @@ test("wide split-session picker explains history behavior and selects a mode", (
     assert.match(rendered, new RegExp(action.nativeCommandLabel.replace("/", "\\/")));
   }
   assert.match(rendered, /complete active branch/);
-  assert.match(rendered, /summarized prompt only/);
+  assert.doesNotMatch(rendered, /handoff/i);
   assert.ok(rendered.split("\n")[0].length >= 104);
   component.handleInput("down");
   component.handleInput("down");
@@ -372,16 +387,157 @@ test("local palette actions use events instead of slash commands", async () => {
           },
           (item: any) => { selected = item; },
         );
-        component.handleInput("toggle plan mode");
+        component.handleInput("toggle read-only mode");
         component.handleInput("enter");
         return selected;
       },
     },
   };
   await paletteCommand.handler("", ctx);
-  assert.equal(emitted[0]?.name, "local-plan/toggle/v1");
+  assert.equal(emitted[0]?.name, "local-read-only/toggle/v1");
   assert.equal(emitted[0]?.data.ctx, ctx);
 });
+
+test("Rename session prefills the editable current title and ignores cancel, blank and unchanged submissions", async () => {
+  let paletteCommand: any;
+  let currentName: string | undefined = "Current session title";
+  const renamed: string[] = [];
+  const prefills: string[] = [];
+  commandPalette({
+    registerCommand(_name: string, options: any) { paletteCommand = options; },
+    registerShortcut() {},
+    getSessionName: () => currentName,
+    setSessionName(name: string) { renamed.push(name); currentName = name; },
+  });
+
+  async function rename(response?: string) {
+    await paletteCommand.handler("", {
+      mode: "tui",
+      isIdle: () => false,
+      ui: {
+        custom: async () => PALETTE_ITEMS.find((item) => item.id === "session.rename"),
+        editor: async (title: string, prefill: string) => {
+          assert.equal(title, "Rename session");
+          prefills.push(prefill);
+          return response;
+        },
+      },
+    });
+  }
+
+  await rename();
+  await rename("  ");
+  await rename("Current session title");
+  await rename("  Edited session title  ");
+  await rename();
+  currentName = undefined;
+  await rename("First title");
+  assert.deepEqual(prefills, [...Array(4).fill("Current session title"), "Edited session title", ""]);
+  assert.deepEqual(renamed, ["Edited session title", "First title"]);
+});
+
+test("end-to-end handoff palette action dispatches its registered command", async () => {
+  let paletteCommand: any;
+  const sent: string[] = [];
+  commandPalette({
+    registerCommand(_name: string, options: any) { paletteCommand = options; },
+    registerShortcut() {},
+    sendUserMessage(message: string) { sent.push(message); },
+  });
+  await paletteCommand.handler("", {
+    mode: "tui", isIdle: () => true,
+    ui: { custom: async () => PALETTE_ITEMS.find((item) => item.id === "session.prepare-handoff-e2e") },
+  });
+  assert.deepEqual(sent, ["/prepare-handoff-e2e"]);
+});
+
+test("Open Editor invokes the native prompt action after the palette closes", async () => {
+  let paletteCommand: any;
+  let opens = 0;
+  let focused: unknown;
+  const editor = {
+    actionHandlers: new Map([["app.editor.external", () => { opens += 1; }]]),
+  };
+  commandPalette({
+    registerCommand(name: string, options: any) { if (name === "palette") paletteCommand = options; },
+    registerShortcut() {},
+    sendUserMessage() { assert.fail("Open Editor must not submit the draft"); },
+  });
+
+  await paletteCommand.handler("", {
+    mode: "tui",
+    isIdle: () => false,
+    ui: {
+      notify(message: string) { assert.fail(message); },
+      async custom(factory: any) {
+        let selected: any;
+        const overlay = factory(
+          { requestRender() {}, getFocusedComponent: () => focused },
+          {},
+          { matches: (data: string, action: string) => data === "enter" && action === "tui.select.confirm" },
+          (item: any) => { selected = item; },
+        );
+        focused = overlay;
+        overlay.handleInput("open editor");
+        overlay.handleInput("enter");
+        assert.equal(selected?.label, "Open Editor");
+        assert.equal(opens, 0);
+        focused = editor;
+        return selected;
+      },
+    },
+  });
+  assert.equal(opens, 1);
+});
+
+for (const [label, expectedCall] of [
+  ["Choose model", "app.model.select"],
+  ["Model thinking mode", "/thinking"],
+]) {
+  test(`${label} opens the native picker without losing the draft`, async () => {
+    let paletteCommand: any;
+    let draft = "keep this unsent draft";
+    const calls: string[] = [];
+    const editor = {
+      actionHandlers: new Map([["app.model.select", () => calls.push("app.model.select")]]),
+      onSubmit: (text: string) => { calls.push(text); draft = ""; },
+      getText: () => draft,
+      setText: (text: string) => { draft = text; },
+    };
+    let focused: unknown;
+    commandPalette({
+      registerCommand(name: string, options: any) { if (name === "palette") paletteCommand = options; },
+      registerShortcut() {},
+      sendUserMessage() { assert.fail("native pickers must not send chat text"); },
+    });
+
+    await paletteCommand.handler("", {
+      mode: "tui",
+      isIdle: () => false,
+      ui: {
+        notify(message: string) { assert.fail(message); },
+        async custom(factory: any) {
+          let selected: any;
+          const overlay = factory(
+            { requestRender() {}, getFocusedComponent: () => focused },
+            {},
+            { matches: (data: string, action: string) => data === "enter" && action === "tui.select.confirm" },
+            (item: any) => { selected = item; },
+          );
+          focused = overlay;
+          overlay.handleInput(label.toLowerCase());
+          overlay.handleInput("enter");
+          assert.equal(selected?.label, label);
+          assert.deepEqual(calls, []);
+          focused = editor;
+          return selected;
+        },
+      },
+    });
+    assert.deepEqual(calls, [expectedCall]);
+    assert.equal(draft, "keep this unsent draft");
+  });
+}
 
 test("split-session picker starts an empty native session", async () => {
   let paletteCommand: any;
@@ -469,9 +625,11 @@ test("clone split uses ctx.fork at the current leaf without chat dispatch", asyn
   assert.deepEqual(forks, [{ id: "leaf-42", options: { position: "at" } }]);
 });
 
-test("every split category preserves the original session byte-for-byte", async () => {
+test("every split category preserves the original session byte-for-byte", async (t) => {
+  const state = await mkdtemp(join(tmpdir(), "pi-split-state-"));
+  t.after(() => rm(state, { recursive: true, force: true }));
   for (const action of SPLIT_SESSION_ACTIONS) {
-    const directory = await mkdtemp(join(tmpdir(), `pi-split-${action.id}-`));
+    const directory = await mkdtemp(join(state, `pi-split-${action.id}-`));
     const originalPath = join(directory, "original.jsonl");
     const targetPath = join(directory, `${action.id}.jsonl`);
     const original = `${JSON.stringify({ type: "session", id: "original" })}\n${JSON.stringify({ type: "message", id: "user-1", message: { role: "user", content: [{ type: "text", text: "Keep me" }] } })}\n`;
@@ -483,19 +641,13 @@ test("every split category preserves the original session byte-for-byte", async 
     };
     const ctx: any = {
       mode: "tui",
-      model: { id: "test-model" },
       sessionManager: {
         getSessionFile: () => originalPath,
         getLeafId: () => "user-1",
         getBranch: () => [{
-          id: "user-1",
-          type: "message",
-          timestamp: new Date().toISOString(),
+          id: "user-1", type: "message", timestamp: new Date().toISOString(),
           message: { role: "user", content: [{ type: "text", text: "Keep me" }] },
         }],
-        buildSessionContext: () => ({
-          messages: [{ role: "user", content: [{ type: "text", text: "Keep me" }] }],
-        }),
       },
       async newSession(options?: any) {
         const result = await createTarget();
@@ -507,10 +659,7 @@ test("every split category preserves the original session byte-for-byte", async 
       async fork() { return createTarget(); },
       ui: {
         notify() {},
-        input: async () => "Continue safely",
-        editor: async (_title: string, prompt: string) => prompt,
         async custom(factory: any) {
-          if (action.id === "handoff") return "Generated handoff prompt";
           let selected: any;
           const component = factory(
             { requestRender() {} },
@@ -524,7 +673,7 @@ test("every split category preserves the original session byte-for-byte", async 
       },
     };
 
-    await executeSessionSplit({}, ctx, action);
+    await executeSessionSplit(ctx, action);
 
     assert.equal(await readFile(originalPath, "utf8"), original, `${action.id} changed the original session`);
     assert.notEqual(targetPath, originalPath);
@@ -635,8 +784,10 @@ test("favorite models resolve exact catalog entries without changing the catalog
   assert.equal(choices[0].current, true);
   assert.equal(choices[0].provider, "opencode");
   assert.equal(choices[0].model?.id, "big-pickle");
-  assert.equal(choices[1].provider, "openai");
-  assert.equal(choices[1].modelId, "gpt-6.1-sol");
+  assert.equal(choices[1].provider, "openai-codex");
+  assert.equal(choices[1].modelId, "gpt-6.2-sol");
+  assert.equal(choices[2].modelId, "gpt-6.1-sol");
+  assert.equal(choices[2].provider, "openai-codex");
   assert.equal(choices.at(-1)?.model, undefined);
   assert.equal(available.size, 1);
 });
@@ -644,29 +795,30 @@ test("favorite models resolve exact catalog entries without changing the catalog
 test("favorite labels identify the provider and model as one choice", () => {
   assert.deepEqual(FAVORITE_MODELS.map(favoriteModelLabel), [
     "OpenCode / Big Pickle",
-    "OpenAI / GPT-6.1 Sol",
+    "OpenAI Codex / GPT-6.2 Sol",
+    "OpenAI Codex / GPT-6.1 Sol",
   ]);
 });
 
 test("activating a favorite changes only the current session model", async () => {
-  const model = { provider: "openai", id: "gpt-6.1-sol" };
+  const model = { provider: "openai-codex", id: "gpt-6.1-sol" };
   const selected: unknown[] = [];
   const notices: string[] = [];
   const pi = { async setModel(value: unknown) { selected.push(value); return true; } };
   const ctx = { ui: { notify(message: string) { notices.push(message); } } };
 
   const success = await activateFavoriteModel(pi, ctx, {
-    provider: "openai",
+    provider: "openai-codex",
     modelId: "gpt-6.1-sol",
     modelLabel: "GPT-6.1 Sol",
-    providerLabel: "OpenAI",
+    providerLabel: "OpenAI Codex",
     model,
     current: false,
   });
 
   assert.equal(success, true);
   assert.deepEqual(selected, [model]);
-  assert.deepEqual(notices, ["Switched to OpenAI / GPT-6.1 Sol"]);
+  assert.deepEqual(notices, ["Switched to OpenAI Codex / GPT-6.1 Sol"]);
 });
 
 test("LSP toggles persist in runtime overrides without changing the server definition", async () => {
@@ -679,4 +831,76 @@ test("LSP toggles persist in runtime overrides without changing the server defin
   assert.deepEqual(disabled, { version: 1, enabled: { gopls: false } });
   assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")).servers[0], { id: "gopls", enabled: true, bin: "gopls" });
   assert.equal(await toggleLspServer(configPath, "gopls"), true);
+});
+
+
+test("busy reasoning toggle emits a display event without model chat or steering", async () => {
+  let paletteCommand: any;
+  const emitted: Array<{ name: string; event: any }> = [];
+  const ctx: any = {
+    mode: "tui", isIdle: () => false,
+    ui: {
+      notify() {},
+      async custom(factory: any) {
+        let selected: any;
+        const component = factory({ requestRender() {} }, {}, {
+          matches(data: string, action: string) { return data === "enter" && action === "tui.select.confirm"; },
+        }, (item: any) => { selected = item; });
+        component.handleInput("reasoning display");
+        component.handleInput("enter");
+        return selected;
+      },
+    },
+  };
+  commandPalette({
+    events: { emit(name: string, event: any) { emitted.push({ name, event }); } },
+    registerCommand(name: string, value: any) { if (name === "palette") paletteCommand = value; },
+    registerShortcut() {},
+    sendUserMessage() { throw new Error("display toggle must not queue chat"); },
+    setThinkingLevel() { throw new Error("display toggle must not change reasoning effort"); },
+  });
+  await paletteCommand.handler("", ctx);
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].name, "local-reasoning/toggle-display/v1");
+  assert.equal(emitted[0].event.ctx, ctx);
+});
+
+
+test("subagent info includes model-fit guidance and remains scrollable in short terminals", () => {
+  const theme = { bold: (text: string) => text, fg: (_role: string, text: string) => text };
+  const keys = { matches: (data: string, action: string) => data === action };
+  const full = new SubagentExplanationComponent(theme, keys, () => {});
+  const text = full.render(88).join(" ").replace(/\s+/g, " ");
+  for (const role of SUBAGENT_ROLES) {
+    assert.ok(role.modelGuidance.startsWith("Model fit:"), role.id);
+    assert.ok(text.includes(role.modelGuidance), role.id);
+  }
+  assert.match(SUBAGENT_ROLES.find((role) => role.id === "scout")!.modelGuidance, /low effort/);
+  const short = new SubagentExplanationComponent(theme, keys, () => {}, () => 12);
+  const first = short.render(70);
+  assert.ok(first.length <= 12);
+  assert.match(first.at(-2)!, /scroll/);
+  short.handleInput("tui.select.pageDown");
+  const next = short.render(70);
+  assert.notDeepEqual(next, first);
+  assert.equal(next[0], first[0]);
+  assert.deepEqual(short.handleMouse({ type: "wheel", wheelDelta: 1000 }), { handled: true, render: true });
+  assert.match(short.render(70).join("\n"), /delegate|parent model/);
+  for (const width of [8, 24, 42, 70]) assert.ok(short.render(width).every((line) => visibleWidth(line) <= width));
+});
+
+test("New session uses the same empty-session operation as /new without sending chat", async () => {
+  let paletteCommand: any;
+  let calls = 0;
+  commandPalette({
+    registerCommand(_name: string, options: any) { paletteCommand = options; },
+    registerShortcut() {},
+    sendUserMessage() { throw new Error("must not send chat"); },
+  });
+  await paletteCommand.handler("", {
+    mode: "tui", isIdle: () => true,
+    newSession: async () => { calls++; return { cancelled: false }; },
+    ui: { custom: async () => PALETTE_ITEMS.find((item) => item.id === "session.new") },
+  });
+  assert.equal(calls, 1);
 });

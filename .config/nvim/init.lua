@@ -1,11 +1,9 @@
 -- NOTE: These are the colorschemes shown in the custom picker
--- These mappings are from nvim name to wezterm name
 AVAILABLE_COLORSCHEMES = {
   ["catppuccin-frappe"] = "Catppuccin Frappe",
   ["catppuccin-latte"] = "Catppuccin Latte",
   ["catppuccin-macchiato"] = "Catppuccin Macchiato",
   ["catppuccin-mocha"] = "Catppuccin Mocha",
-  -- ["kanagawa-lotus"] = "catppuccin-macchiato", -- NOTE: not available in wezterm??
   ["kanagawa-dragon"] = "Kanagawa Dragon (Gogh)",
   ["kanagawa-wave"] = "Kanagawa (Gogh)",
   ["nightfox"] = "nightfox",
@@ -23,13 +21,9 @@ AVAILABLE_COLORSCHEMES = {
 
 require("config.core")
 require("config.keymaps")
-require("config.lazy")
+require("config.lazy").setup()
 require("config.custom")
-
--- Global keymap to toggle modes based on environment variable
-vim.keymap.set("n", "<leader>ud", function()
-  vim.notify("󰏘 Toggle mode", vim.log.levels.INFO)
-end, { noremap = true, silent = true, desc = "Toggle Dark/Light mode" })
+require("config.spelling").setup()
 
 -- NOTE: Set overall default color scheme
 DEFAULT_SCHEME = "catppuccin-mocha"

@@ -65,23 +65,6 @@ test("polished editor renders @files with the OpenCode warning treatment", () =>
   assert.match(output, /<bold><warning>@README\.md<\/warning><\/bold>/);
 });
 
-test("tab toggles mode unless autocomplete is already visible", () => {
-  let toggles = 0;
-  const editor = new PolishedEditor(
-    { terminal: { rows: 30 }, requestRender() {} } as any,
-    baseEditorTheme,
-    { matches: () => false } as any,
-    () => identityTheme,
-    () => { toggles += 1; },
-  );
-  editor.handleInput("\t");
-  assert.equal(toggles, 1);
-
-  (editor as any).isShowingAutocomplete = () => true;
-  editor.handleInput("\t");
-  assert.equal(toggles, 1);
-});
-
 test("escape requires confirmation while an agent is running and ctrl-c exposes the exit hint", () => {
   const hints: string[] = [];
   let interrupts = 0;
@@ -94,7 +77,6 @@ test("escape requires confirmation while an agent is running and ctrl-c exposes 
       },
     } as any,
     () => identityTheme,
-    () => {},
     () => true,
     (kind) => hints.push(kind),
   );

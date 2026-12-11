@@ -1,10 +1,11 @@
+import { UI_COLORS, UI_BACKGROUNDS } from "../lib/visual-polish/colors.ts";
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 import type {
   EditorTheme,
   KeybindingsManager,
   TUI,
 } from "@earendil-works/pi-tui";
-import { Key, getKeybindings, matchesKey, visibleWidth } from "@earendil-works/pi-tui";
+import { Key, matchesKey, visibleWidth } from "@earendil-works/pi-tui";
 import { EVENTS } from "../lib/contracts/events.ts";
 
 const ANSI = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))/g;
@@ -88,15 +89,15 @@ export function createPickerTheme(
   return {
     borderColor: base.borderColor,
     selectList: {
-      selectedPrefix: (text) => semanticTheme().fg("text", text),
+      selectedPrefix: (text) => semanticTheme().fg(UI_COLORS.text, text),
       selectedText: (text) => {
         const withoutArrow = text.replace(/^→ /, "  ");
         const padding = " ".repeat(Math.max(0, pickerWidth() - visibleWidth(withoutArrow)));
-        return semanticTheme().bg("selectedBg", semanticTheme().fg("text", withoutArrow + padding));
+        return semanticTheme().bg(UI_BACKGROUNDS.selection, semanticTheme().fg(UI_COLORS.text, withoutArrow + padding));
       },
-      description: (text) => semanticTheme().fg("muted", text),
-      scrollInfo: (text) => semanticTheme().fg("dim", text),
-      noMatch: (text) => semanticTheme().fg("muted", text),
+      description: (text) => semanticTheme().fg(UI_COLORS.muted, text),
+      scrollInfo: (text) => semanticTheme().fg(UI_COLORS.subtle, text),
+      noMatch: (text) => semanticTheme().fg(UI_COLORS.muted, text),
     },
   };
 }
@@ -104,7 +105,6 @@ export function createPickerTheme(
 export class PolishedEditor extends CustomEditor {
   private readonly pickerState: { width: number };
   private readonly semanticTheme: () => SemanticTheme;
-  private readonly togglePlan: () => void;
   private readonly isAgentRunning: () => boolean;
   private readonly showControlHint: (kind: "interrupt-confirm" | "exit-confirm" | "clear") => void;
   private lastInterruptAt = 0;
@@ -115,7 +115,6 @@ export class PolishedEditor extends CustomEditor {
     editorTheme: EditorTheme,
     keybindings: KeybindingsManager,
     semanticTheme: () => SemanticTheme,
-    togglePlan: () => void = () => {},
     isAgentRunning: () => boolean = () => false,
     showControlHint: (kind: "interrupt-confirm" | "exit-confirm" | "clear") => void = () => {},
   ) {
@@ -123,7 +122,6 @@ export class PolishedEditor extends CustomEditor {
     super(tui, createPickerTheme(editorTheme, semanticTheme, () => pickerState.width), keybindings as any);
     this.pickerState = pickerState;
     this.semanticTheme = semanticTheme;
-    this.togglePlan = togglePlan;
     this.isAgentRunning = isAgentRunning;
     this.showControlHint = showControlHint;
   }
@@ -139,10 +137,6 @@ export class PolishedEditor extends CustomEditor {
   }
 
   handleInput(data: string): void {
-    if (getKeybindings().matches(data, "tui.input.tab") && !this.isShowingAutocomplete()) {
-      this.togglePlan();
-      return;
-    }
     if (matchesKey(data, Key.escape) && !this.isShowingAutocomplete() && this.isAgentRunning()) {
       const now = Date.now();
       if (now - this.lastInterruptAt >= 1200) {
@@ -159,15 +153,15 @@ export class PolishedEditor extends CustomEditor {
   }
 
   protected renderBottomBorder(width: number, hiddenLineCount: number): string {
-    if (this.isShowingAutocomplete()) return this.semanticTheme().fg("border", "─".repeat(width));
+    if (this.isShowingAutocomplete()) return this.semanticTheme().fg(UI_COLORS.border, "─".repeat(width));
     return super.renderBottomBorder(width, hiddenLineCount);
   }
 
   render(width: number): string[] {
     this.pickerState.width = Math.max(1, width - this.getPaddingX() * 2);
-    const mentionStyle = (text: string) => this.semanticTheme().bold(this.semanticTheme().fg("warning", text));
+    const mentionStyle = (text: string) => this.semanticTheme().bold(this.semanticTheme().fg(UI_COLORS.warning, text));
     const lines = super.render(width).map((line) => styleFileMentions(line, mentionStyle));
-    if (this.isShowingAutocomplete()) lines.push(this.semanticTheme().fg("border", "─".repeat(width)));
+    if (this.isShowingAutocomplete()) lines.push(this.semanticTheme().fg(UI_COLORS.border, "─".repeat(width)));
     return lines;
   }
 }
@@ -189,7 +183,6 @@ export default function editorPolish(pi: any): void {
         editorTheme,
         keybindings,
         () => ctx.ui.theme,
-        () => pi.events.emit(EVENTS.planToggle, { ctx }),
         () => agentRunning,
         (kind) => pi.events.emit(EVENTS.editorControlHint, { kind }),
       )

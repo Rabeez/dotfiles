@@ -13,13 +13,6 @@ return {
       end
     end,
   },
-  {
-    "stevearc/dressing.nvim",
-    -- event = "VeryLazy",
-    config = function()
-      require("dressing").setup()
-    end,
-  },
   -- {
   --   "rcarriga/nvim-notify",
   --   config = function()
@@ -54,12 +47,13 @@ return {
       "echasnovski/mini.icons",
       "bwpge/lualine-pretty-path",
       "letieu/harpoon-lualine",
-      "AndreM222/copilot-lualine",
     },
     config = function()
+      local project_diagnostics = require("config.project_diagnostics")
+
       ---Check number of available tool updates in Mason
       ---https://github.com/williamboman/mason.nvim/discussions/1535
-      ---@return (integer | string)
+      ---@return string
       local function lualine_mason_updates()
         local registry = require("mason-registry")
         local installed_packages = registry.get_installed_package_names()
@@ -104,6 +98,7 @@ return {
       ---  return count > 0 and count or ""
       ---end
 
+      ---@type DotfilesLualine.ComponentOptions
       local pretty_path = {
         "pretty_path",
         icon_show = false,
@@ -131,7 +126,61 @@ return {
 
       local tb = get_catppuccin_palette()
 
-      require("lualine").setup({
+      -- Keep update text the same color as lualine_x.
+      local function update_color()
+        local fg = vim.api.nvim_get_hl(0, { name = "lualine_c_normal", link = false }).fg
+        return fg and { fg = ("#%06x"):format(fg) } or {}
+      end
+
+      -- Use the actual draw result so hidden components (including diagnostics
+      -- cached in insert mode) cannot leave an orphaned divider.
+      local load_component = require("lualine_require").require
+      ---@param options DotfilesLualine.ComponentOptions
+      ---@param format fun(text: string): string
+      ---@return DotfilesLualine.ComponentOptions
+      local function after_draw(options, format)
+        local name = options[1]
+        assert(type(name) == "string" or type(name) == "function")
+        local is_function = type(name) == "function"
+        local base = load_component("lualine.components." .. (is_function and "special.function_component" or name))
+        local component = base:extend()
+        if is_function then
+          function component:init(opts)
+            opts[1] = name
+            base.init(self, opts)
+          end
+        end
+        function component:draw(...)
+          self.status = format(base.draw(self, ...))
+          return self.status
+        end
+        options[1] = component
+        options.component_name = type(name) == "string" and name or nil
+        return options
+      end
+
+      local function divider_between(glyph)
+        -- Native transitions use background colors and vanish when they match.
+        local divider = "%#lualine_c_normal#" .. glyph
+        local pending = false
+        return function(text)
+          pending = text ~= ""
+          return text
+        end, function(text)
+          if pending and text ~= "" then
+            pending = false
+            return divider .. text
+          end
+          return text
+        end
+      end
+
+      local harpoon_draw, diagnostics_draw = divider_between(" ")
+      local workbench_draw, updates_draw = divider_between("")
+      local lazy_status = require("lazy.status")
+
+      ---@type DotfilesLualine.Config
+      local config = {
         options = {
           theme = "catppuccin-nvim",
           component_separators = { left = "", right = "" },
@@ -177,89 +226,66 @@ return {
         },
         sections = {
           lualine_a = {
-            { "mode", separator = { left = "", right = "" }, right_padding = 0, left_padding = 0 },
+            { "mode", separator = { left = "", right = "" } },
           },
           lualine_b = {
-            {
+            after_draw({
               "harpoon2",
               icon = "",
               indicators = harpoon_indicators,
               active_indicators = harpoon_active_indicators,
-              separator = { left = "", right = "" },
-              right_padding = 0,
-              left_padding = 0,
+              separator = { left = "" },
               no_harpoon = "Harpoon not loaded",
               on_click = function()
-                require("harpoon").ui:toggle_quick_menu(require("harpoon"):list(), harpoon_toggle_opts)
+                require("harpoon").ui:toggle_quick_menu(require("harpoon"):list())
               end,
-            },
+            }, harpoon_draw),
           },
           lualine_c = {
-            {
+            after_draw({
               "diagnostics",
               icon = " ",
+              sources = { project_diagnostics.buffer_counts },
               on_click = function()
                 vim.cmd("Trouble diagnostics filter.buf=0")
               end,
               symbols = { error = " ", warn = " ", info = " ", hint = " " },
-            },
-            {
+            }, diagnostics_draw),
+            after_draw({
               "diagnostics",
               icon = " ",
-              sources = { "nvim_workspace_diagnostic" },
+              sources = { project_diagnostics.project_counts },
               on_click = function()
                 vim.cmd("Trouble diagnostics")
               end,
               symbols = { error = " ", warn = " ", info = " ", hint = " " },
-            },
-            {
+            }, diagnostics_draw),
+            after_draw({
               -- https://github.com/folke/noice.nvim/wiki/Configuration-Recipes#show-recording-messages
               require("noice").api.status.mode.get,
               cond = require("noice").api.status.mode.has,
               color = { fg = tb.yellow },
-            },
+            }, diagnostics_draw),
           },
-          lualine_x = {
-            {
-              "copilot",
-              on_click = function()
-                require("copilot.status").status()
-              end,
-            },
-            {
+          lualine_x = { after_draw(require("pi_workbench").lualine_integration(), workbench_draw) },
+          lualine_y = {
+            after_draw({
               -- https://github.com/williamboman/mason.nvim/discussions/1535
               lualine_mason_updates,
               icon = "",
+              color = update_color,
               on_click = function()
                 vim.cmd("Mason")
               end,
-            },
-            {
-              require("lazy.status").updates,
-              cond = require("lazy.status").has_updates,
+            }, updates_draw),
+            after_draw({
+              lazy_status.updates,
+              cond = lazy_status.has_updates,
+              color = update_color,
               on_click = function()
                 vim.cmd("Lazy")
               end,
-            },
-          },
-          lualine_y = {
-            -- {
-            --   lualine_formatters_count,
-            --   icon = "󰛖",
-            --   on_click = function()
-            --     vim.cmd("ConformInfo")
-            --   end,
-            -- },
-            -- {
-            --   lualine_lsp_count,
-            --   icon = " ",
-            --   separator = { left = "", right = "" },
-            --   right_padding = 1,
-            --   left_padding = 0,
-            --   on_click = function()
-            --     vim.cmd("LspInfo")
-            --   end,
-            -- },
+            }, updates_draw),
           },
           lualine_z = {},
         },
@@ -272,20 +298,15 @@ return {
           lualine_z = {},
         },
         winbar = {
-          lualine_c = {
-            { "filetype", icon_only = true, left_padding = 0, right_padding = 0 },
-            pretty_path,
-          },
+          lualine_c = { { "filetype", icon_only = true }, pretty_path },
           lualine_x = {},
           lualine_y = {},
         },
         inactive_winbar = {
-          lualine_c = {
-            { "filetype", icon_only = true, left_padding = 0, right_padding = 0 },
-            pretty_path,
-          },
+          lualine_c = { { "filetype", icon_only = true }, pretty_path },
         },
-      })
+      }
+      require("lualine").setup(config)
 
       -- Refresh palette reference when colorscheme changes (used by noice recording indicator)
       vim.api.nvim_create_autocmd("ColorScheme", {

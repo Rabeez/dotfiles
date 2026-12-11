@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+# Coding-agent usage: harness > provider > model > UTC date.
+# Message-level Pi/OpenCode accounting; ccusage fallback for other harnesses.
+
+set -uo pipefail
+export TZ=UTC
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/log.sh"
+source "$SCRIPT_DIR/../lib/checks.sh"
+
+require_cmd gum jq npx awk date python3
+
+usage() {
+	local name
+	name=$(basename "$0")
+	cat <<EOF
+$name: unified coding-agent usage report
+
+Usage: $name [OPTIONS]
+
+Modes (mutually exclusive):
+  (default)       Detailed report for the current month-to-date.
+  -ts [N]         Monthly time-series for N completed months plus current MTD
+                  (default: 6).
+  -s [N]          Top N sessions by tokens (default: 15).
+
+Filters:
+  -m YYYY-MM      Report a specific month. Valid with the default and -s modes.
+  -a AGENT        Limit usage to one harness ID, such as pi, opencode,
+                  claude, codex, copilot, or gemini (default: all).
+
+Other:
+  -h, --help      Show this help message and exit.
+
+Data sources:
+  Pi JSONL        Raw message usage, providers/models, session dates and tools.
+  OpenCode SQLite Raw message usage, providers/models and session dates.
+  ccusage         Fallback for other/unavailable harnesses (unknown provider).
+
+Default view: harness > provider > model > UTC date, with rollups.
+Session view: period usage, harness + session ID, creation and last chat dates.
+Session dates span the whole conversation, not just the selected month.
+
+Pi sessions are read from ~/.pi/agent/sessions and sessions-archive. Agents
+supported by ccusage remain visible even when no local metadata enricher exists.
+EOF
+}
+
+# Portable date arithmetic (GNU date -d on Linux, BSD date -j/-v on macOS).
+_date_shift() {
+	local base="$1" shift="$2" fmt="${3:-%Y-%m-%d}"
+	case "$fmt" in +*) ;; *) fmt="+$fmt" ;; esac
+	if date -d "$base $shift" "$fmt" >/dev/null 2>&1; then
+		date -d "$base $shift" "$fmt"
+	else
+		local bsd_shift
+		bsd_shift=$(printf '%s' "$shift" | awk '{
+			n=$1; unit=$2; gsub(/^\+/, "", n)
+			if (n ~ /^-/) { sign="-"; sub(/^-/, "", n) } else { sign="+" }
+			if (unit ~ /^day/) u="d"; else if (unit ~ /^month/) u="m"; else if (unit ~ /^year/) u="y"; else u="d"
+			printf "%s%s%s", sign, n, u
+		}')
+		date -j -v"$bsd_shift" -f "%Y-%m-%d" "$base" "$fmt" 2>/dev/null
+	fi
+}
+
+MODE="report"
+TARGET_MONTH=""
+AGENT_FILTER="all"
+TOP_N=15
+SERIES_MONTHS=6
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-m | --month)
+			[ -n "${2:-}" ] || {
+				log_error "$1 requires YYYY-MM"
+				exit 1
+			}
+			TARGET_MONTH="$2"
+			shift 2
+			;;
+		-a | --agent)
+			[ -n "${2:-}" ] || {
+				log_error "$1 requires an agent ID"
+				exit 1
+			}
+			AGENT_FILTER=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
+			shift 2
+			;;
+		-ts | --timeseries)
+			[ "$MODE" = "report" ] || {
+				log_error "$1 cannot be combined with another mode"
+				exit 1
+			}
+			MODE="timeseries"
+			if [[ "${2:-}" =~ ^[1-9][0-9]*$ ]]; then
+				SERIES_MONTHS="$2"
+				shift 2
+			else
+				shift
+			fi
+			;;
+		-s | --sessions)
+			[ "$MODE" = "report" ] || {
+				log_error "$1 cannot be combined with another mode"
+				exit 1
+			}
+			MODE="sessions"
+			if [[ "${2:-}" =~ ^[1-9][0-9]*$ ]]; then
+				TOP_N="$2"
+				shift 2
+			else
+				shift
+			fi
+			;;
+		-h | --help)
+			usage
+			exit 0
+			;;
+		*)
+			log_error "Unknown argument: $1"
+			usage >&2
+			exit 1
+			;;
+	esac
+done
+
+if [ "$MODE" = "timeseries" ] && [ -n "$TARGET_MONTH" ]; then
+	log_error "-ts and -m are mutually exclusive"
+	exit 1
+fi
+
+if [ -n "$TARGET_MONTH" ]; then
+	if ! [[ "$TARGET_MONTH" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then
+		log_error "Invalid month: '$TARGET_MONTH' (expected YYYY-MM)"
+		exit 1
+	fi
+	if [[ "$TARGET_MONTH" > "$(date +%Y-%m)" ]]; then
+		log_error "Month $TARGET_MONTH is in the future"
+		exit 1
+	fi
+fi
+
+CURRENT_MONTH=$(date +%Y-%m)
+TODAY=$(date +%Y-%m-%d)
+
+if [ "$MODE" = "timeseries" ]; then
+	RANGE_START=$(_date_shift "${CURRENT_MONTH}-01" "-${SERIES_MONTHS} months" +%Y-%m-%d)
+	RANGE_END="$TODAY"
+else
+	REPORT_MONTH="${TARGET_MONTH:-$CURRENT_MONTH}"
+	RANGE_START="${REPORT_MONTH}-01"
+	if [ "$REPORT_MONTH" = "$CURRENT_MONTH" ]; then
+		RANGE_END="$TODAY"
+	else
+		RANGE_END=$(_date_shift "$(_date_shift "$RANGE_START" "+1 month" +%Y-%m-%d)" "-1 day" +%Y-%m-%d)
+	fi
+fi
+
+TMP_USAGE=$(mktemp -t agent-usage.XXXXXX.json)
+TMP_REPORT=$(mktemp -t agent-report.XXXXXX.txt)
+trap 'rm -f "$TMP_USAGE" "$TMP_REPORT"' EXIT
+
+run_ccusage() {
+	npx --yes ccusage@latest daily \
+		--json --by-agent --sections daily,monthly,session \
+		--since "$RANGE_START" --until "$RANGE_END"
+}
+
+if [ -t 1 ]; then
+	if ! gum spin --spinner minidot --title "Loading agent usage..." -- \
+		bash -c "npx --yes ccusage@latest daily --json --by-agent --sections daily,monthly,session --since '$RANGE_START' --until '$RANGE_END' > '$TMP_USAGE' 2>/dev/null"; then
+		log_error "ccusage failed"
+		exit 1
+	fi
+else
+	log_info "Loading agent usage..."
+	if ! run_ccusage >"$TMP_USAGE" 2>/dev/null; then
+		log_error "ccusage failed"
+		exit 1
+	fi
+fi
+
+if ! jq -e '.daily and .monthly and .session' "$TMP_USAGE" >/dev/null 2>&1; then
+	log_error "ccusage returned an unsupported JSON shape"
+	exit 1
+fi
+
+REPORT_ARGS=(
+	"$SCRIPT_DIR/agent_usage.py"
+	--usage "$TMP_USAGE" --start "$RANGE_START" --end "$RANGE_END"
+	--agent "$AGENT_FILTER" --mode "$MODE" --top "$TOP_N"
+)
+
+if [ -t 1 ]; then
+	# Buffer the styled report so the spinner also covers raw-session analysis,
+	# without mixing its animation into the report or losing terminal styling.
+	if ! REPORT_OUTPUT="$TMP_REPORT" CLICOLOR_FORCE=1 gum spin \
+		--spinner minidot --show-error --title "Analyzing sessions and building report..." -- \
+		bash -c 'python3 "$@" > "$REPORT_OUTPUT"' _ "${REPORT_ARGS[@]}"; then
+		log_error "Agent usage analysis failed"
+		exit 1
+	fi
+	cat "$TMP_REPORT"
+else
+	python3 "${REPORT_ARGS[@]}"
+fi

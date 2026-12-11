@@ -1,8 +1,52 @@
+-- Apply to scans (files/grep) and results (git files, buffers, LSP, etc.).
+-- Keep these excluded even when a picker includes hidden or ignored files.
+local project_scope = require("config.project_scope")
+
 return {
   {
     "folke/snacks.nvim",
     priority = 1000,
     lazy = false,
+    init = function()
+      if vim.env.TERM_PROGRAM ~= "rex" then
+        return
+      end
+      local group = vim.api.nvim_create_augroup("RexImageBuffers", { clear = true })
+      vim.api.nvim_create_autocmd("BufHidden", {
+        group = group,
+        callback = function(ev)
+          if vim.bo[ev.buf].filetype == "image" then
+            -- Explicitly release standalone previews when the last window leaves them.
+            require("snacks").image.placement.clean(ev.buf)
+            vim.b[ev.buf].rex_image_hidden = true
+          end
+        end,
+      })
+      vim.api.nvim_create_autocmd("BufWinEnter", {
+        group = group,
+        callback = function(ev)
+          if vim.b[ev.buf].rex_image_hidden then
+            vim.b[ev.buf].rex_image_hidden = nil
+            require("snacks").image.buf.attach(ev.buf)
+          end
+        end,
+      })
+    end,
+    config = function(_, opts)
+      local snacks = require("snacks")
+      snacks.setup(opts)
+      if vim.env.TERM_PROGRAM == "rex" then
+        -- Snacks doesn't detect Rex's Kitty Unicode placeholders on its own.
+        table.insert(snacks.image.terminal.envs(), 1, {
+          name = "rex",
+          env = { TERM_PROGRAM = "^rex$" },
+          supported = true,
+          placeholders = true,
+        })
+      end
+    end,
+    ---@module 'snacks'
+    ---@type snacks.Config
     opts = {
       animate = {
         enabled = true,
@@ -21,9 +65,25 @@ return {
         hl = "SnacksIndent",
       },
       scope = { enabled = false },
+      input = { enabled = true },
+      image = {
+        enabled = true,
+        -- Keep headings and other text styling in render-markdown; Snacks draws the images.
+        doc = { enabled = true, inline = true, float = false },
+        convert = { notify = true },
+      },
       picker = {
         enabled = true,
         ui_select = true,
+        exclude = project_scope.excluded_dirs,
+        filter = {
+          filter = function(item)
+            if type(item.file) ~= "string" then
+              return true
+            end
+            return not project_scope.is_dependency(item.file)
+          end,
+        },
       },
       notifier = {
         enabled = true,
@@ -44,7 +104,7 @@ return {
       {
         "<leader>fp",
         function()
-          Snacks.picker.files({ hidden = true, ignored = true, cwd = vim.fn.getcwd() })
+          Snacks.picker.files(project_scope.file_picker_options())
         end,
         desc = "[F]inder: Find [p]roject files in directory",
       },
@@ -101,24 +161,30 @@ return {
         "<leader>fn",
         function()
           Snacks.picker.notifications({
+            -- The stock finder forwards the picker filter table to notifier
+            -- history, which expects a predicate instead.
+            finder = function()
+              return vim.tbl_map(function(notif)
+                return {
+                  text = Snacks.picker.util.text(notif, { "level", "title", "msg" }),
+                  item = notif,
+                  severity = notif.level,
+                  preview = { text = notif.msg, ft = "markdown" },
+                }
+              end, Snacks.notifier.get_history({ reverse = true }))
+            end,
             confirm = function(picker, item)
               picker:close()
               if not item then
                 return
               end
-              local content = item.item.title .. "\n" .. item.item.msg
+              local title = item.item.title or ""
+              local content = (title ~= "" and (title .. "\n") or "") .. item.item.msg
               vim.fn.setreg("+", content)
             end,
           })
         end,
         desc = "[F]inder: Find [n]otifications",
-      },
-      {
-        "<leader>fs",
-        function()
-          Snacks.picker.spelling()
-        end,
-        desc = "[F]inder: Find [s]pellings",
       },
       {
         "<leader>ft",
@@ -130,15 +196,24 @@ return {
       {
         "<leader>gg",
         function()
+          -- Keep the regular LazyGit theme and settings; only embedded sessions use remote editing.
+          local config_files = vim.env.LG_CONFIG_FILE
+          if not config_files or config_files == "" then
+            local config_dir = vim.trim(vim.fn.system({ "lazygit", "-cd" }))
+            if vim.v.shell_error ~= 0 or config_dir == "" then
+              vim.notify("Could not find the LazyGit config directory", vim.log.levels.ERROR)
+              return
+            end
+            config_files = vim.fs.joinpath(config_dir, "config.yml")
+          end
+          local embedded_config = vim.api.nvim_get_runtime_file("lazygit.yml", false)[1]
+          if not embedded_config then
+            vim.notify("Could not find the Neovim LazyGit config", vim.log.levels.ERROR)
+            return
+          end
           Snacks.lazygit({
             configure = false,
-            config = {
-              os = { editPreset = "nvim-remote" },
-              gui = {
-                -- set to an empty string "" to disable icons
-                nerdFontsVersion = "",
-              },
-            },
+            args = { "--use-config-file", config_files .. "," .. embedded_config },
           })
         end,
         desc = "[G]it: Lazygit",

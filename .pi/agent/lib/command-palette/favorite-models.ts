@@ -19,8 +19,24 @@ type PaletteSelector = (
 ) => Promise<PaletteItem | undefined>;
 
 export const FAVORITE_MODELS: FavoriteModelDefinition[] = [
-  { provider: "opencode", modelId: "big-pickle", modelLabel: "Big Pickle", providerLabel: "OpenCode" },
-  { provider: "openai", modelId: "gpt-6.1-sol", modelLabel: "GPT-6.1 Sol", providerLabel: "OpenAI" },
+  {
+    provider: "opencode",
+    modelId: "big-pickle",
+    modelLabel: "Big Pickle",
+    providerLabel: "OpenCode",
+  },
+  {
+    provider: "openai-codex",
+    modelId: "gpt-6.2-sol",
+    providerLabel: "OpenAI Codex",
+    modelLabel: "GPT-6.2 Sol",
+  },
+  {
+    provider: "openai-codex",
+    modelId: "gpt-6.1-sol",
+    modelLabel: "GPT-6.1 Sol",
+    providerLabel: "OpenAI Codex",
+  },
 ];
 
 export function favoriteModelLabel(favorite: FavoriteModelDefinition): string {
@@ -47,7 +63,10 @@ export async function activateFavoriteModel(
 ): Promise<boolean> {
   const label = favoriteModelLabel(choice);
   if (!choice.model) {
-    ctx.ui.notify(`${label} is not available in Pi's current model catalog`, "warning");
+    ctx.ui.notify(
+      `${label} is not available in Pi's current model catalog`,
+      "warning",
+    );
     return false;
   }
   if (choice.current) {
@@ -56,7 +75,9 @@ export async function activateFavoriteModel(
   }
   const success = await pi.setModel(choice.model);
   ctx.ui.notify(
-    success ? `Switched to ${label}` : `No configured authentication for ${choice.providerLabel}`,
+    success
+      ? `Switched to ${label}`
+      : `No configured authentication for ${choice.providerLabel}`,
     success ? "info" : "warning",
   );
   return success;
@@ -71,7 +92,11 @@ export async function selectFavoriteModel(
   const items = choices.map((choice) => ({
     id: `${choice.provider}/${choice.modelId}`,
     label: favoriteModelLabel(choice),
-    description: choice.current ? "Active" : choice.model ? "Available" : "Unavailable in Pi",
+    description: choice.current
+      ? "This model is already active. Selecting it leaves the model unchanged."
+      : choice.model
+        ? "Switch to this model for the current conversation and save it as the default for future sessions."
+        : "This favorite is not in Pi’s current model catalog, so it cannot become the active model.",
     category: choice.current ? "CURRENT" : choice.model ? "MODEL" : "MISSING",
   }));
   const selected = await selectPalette(ctx, items, "Favorite models");

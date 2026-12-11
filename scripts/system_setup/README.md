@@ -1,0 +1,29 @@
+# Setup and maintenance commands
+
+For a new machine, follow [New Mac setup](../../docs/setup-new-mac.md). After setup, these commands are on Zsh's `PATH` and run from any directory:
+
+| Task | Command |
+|---|---|
+| Preview pinned Zsh plugin setup | `setup_zsh_plugins.sh` (add `--apply` to install missing pins) |
+| Reinstall pinned Yazi plugins | `update_yazi_plugins.sh -f` (use `-u` to update pins) |
+| Rebuild bat's syntax cache | `bat cache --build` |
+| Install missing tmux plugins | `prefix + I` in tmux (TPM comes from Homebrew) |
+| Build Neovim | `install_nvim.sh --apply` (omit `--apply` to preview; needs Homebrew build tools) |
+| Restore Neovim plugins and tools | `setup_nvim_plugins.sh` |
+| Redeploy Pi without sign-in prompts | `setup_pi.sh --skip-auth` |
+| Refresh all plugin dependencies | `install_plugins.sh` (writes; run after Stow) |
+
+Neovim builds from the upstream `master` checkout at `~/Programming/ThirdParty/neovim` into `~/.local/opt/neovim`. The [build script](install_nvim.sh) refuses dirty, diverged, or unrelated checkouts; it won't overwrite local work. Open Neovim afterward for any editor-managed downloads.
+
+## How deployment is split
+
+```text
+configure
+|-- Compatibility check: native Pi MCP patch before deployment
+|-- Stow: simulate, then link configs; no adoption
+|-- Plugin setup: Zsh pins, bat, Yazi, OpenCode parser, isolated TPM
+|-- Neovim: build, then restore Lazy and Mason dependencies
+`-- Pi: deploy files, install packages, patch, and check
+```
+
+[Plugin setup](install_plugins.sh) checks out Zsh pins from their [manifest](../../.config/zsh/plugins.tsv), not from Homebrew. The tmux plugin gitlinks have no `.gitmodules`; use TPM rather than `git submodule update --init`. See the [Zsh guide](../../.config/zsh/README.md#repair-plugins) if its installed checkouts don't match the recipe.

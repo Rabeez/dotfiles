@@ -1,0 +1,4 @@
+# Loaded only by <leader>gg, after the standalone LazyGit config.
+os:
+  # Quit the terminal UI and open the selected file through the parent Neovim socket.
+  editPreset: nvim-remote

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /bin/bash "$HOME/dotfiles/scripts/backup_system/lib/dispatch.sh" backup "$@"

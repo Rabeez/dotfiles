@@ -1,0 +1,22 @@
+# Switch the global theme
+
+Use **Global Theme Toggle** in the Rex command palette or `prefix + T` in tmux. To select a mode explicitly or repair a partial switch, run one command from the repo root:
+
+```sh
+./scripts/global_theme_switcher/set-theme.sh dark
+```
+
+Use `light` for Catppuccin Latte; `dark` selects Mocha.
+
+```text
+Rex / tmux / CLI -> set-theme.sh
+                    |-- macOS appearance -> Ghostty follows system
+                    |-- tool palettes -> reload running SketchyBar
+                    `-- publish mode last -> Zsh refreshes at next prompt
+```
+
+If the script fails, fix the reported target and rerun the same explicit mode. Earlier updates aren't rolled back, and a failed switch doesn't publish the new mode. [Optional desktop theme imports](desktop/README.md) are separate.
+
+## Maintainer notes
+
+[`set-theme.sh`](set-theme.sh) owns `~/.local/state/theme-mode` and the list of configured switchers. Keep optional apps optional. Edit generated settings at their source (for example, the [Yazi Latte](yazi-latte.toml) and [Mocha](yazi-mocha.toml) templates), not the live output. Keep machine-specific wallpaper settings in ignored `local.sh`. [`theme.zsh`](../../.config/zsh/theme.zsh) reads the published mode; in [`.zshrc`](../../.zshrc), initialize it before registering the prompt refresh. Check both directions without rewriting unrelated settings.

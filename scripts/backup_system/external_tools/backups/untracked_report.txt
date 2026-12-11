@@ -1,0 +1,30 @@
+# Untracked Report — 2026-12-09 14:37:43
+# Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile.
+# Add items to backups/Miscfile to suppress these warnings.
+
+## Applications (/Applications)
+  .Karabiner-VirtualHIDDevice-Manager
+  AeroSpace
+  Annotate
+  BetterDiscord
+  Disk Inspector
+  Emacs
+  Karabiner-Elements
+  Karabiner-EventViewer
+  Loom
+  Parsec
+  PokeMMO
+  qdigidoc4
+  RetroArch
+  Rex
+  Safari
+  Seanime Denshi
+  TinkerTool
+  web-eid-safari
+  Windscribe
+  zoom.us
+
+## Binaries (/usr/local/bin, ~/.local/bin)
+  /usr/local/bin/codecrafters
+  /usr/local/bin/nvim
+  /usr/local/bin/windscribe-cli

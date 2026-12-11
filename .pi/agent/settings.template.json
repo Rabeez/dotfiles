@@ -7,35 +7,107 @@
   "editorPaddingX": 1,
   "outputPad": 1,
   "autocompleteMaxVisible": 10,
+  "transport": "sse",
+  "retry": {
+    "enabled": true,
+    "maxRetries": 6,
+    "baseDelayMs": 2000,
+    "provider": {
+      "maxRetries": 3
+    }
+  },
   "defaultTools": [
-    "read", "bash", "edit", "write", "todo", "grep", "find", "ls", "tool_search",
-    "lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols",
-    "session_search", "session_list", "session_read", "subagent", "bg_wait", "subagent_supervisor"
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "todo",
+    "grep",
+    "find",
+    "ls",
+    "tool_search",
+    "lsp_diagnostics",
+    "lsp_hover",
+    "lsp_definition",
+    "lsp_references",
+    "lsp_symbols",
+    "session_search",
+    "session_list",
+    "session_read",
+    "subagent",
+    "bg_wait",
+    "subagent_supervisor"
   ],
-  "compaction": { "enabled": true, "reserveTokens": 32768, "keepRecentTokens": 8000 },
-  "contextPruning": { "enabled": true },
-  "terminal": { "showImages": true, "images": "auto", "trueColor": "auto" },
-  "images": { "autoResize": true, "blockImages": false },
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 32768,
+    "keepRecentTokens": 8000
+  },
+  "contextPruning": {
+    "enabled": true
+  },
+  "terminal": {
+    "showImages": true,
+    "imageWidthCells": 240,
+    "images": "auto",
+    "trueColor": "auto"
+  },
+  "images": {
+    "autoResize": true,
+    "blockImages": false
+  },
   "subagents": {
     "watchdog": {
       "enabled": true,
-      "main": { "model": "openai/gpt-6.1-sol", "thinking": "high" },
-      "scope": { "enabled": true }
+      "main": {
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "high"
+      },
+      "scope": {
+        "enabled": true
+      }
     },
     "agentOverrides": {
-      "scout": { "advertise": true, "model": "opencode/big-pickle", "thinking": "off" },
+      "scout": {
+        "advertise": true,
+        "model": "openai-codex/gpt-6-luna",
+        "thinking": "low"
+      },
       "researcher": {
         "advertise": true,
-        "model": "opencode/big-pickle",
-        "thinking": "off",
-        "subagentOnlyExtensions": ["~/.pi/agent/npm/node_modules/pi-web-access/dist/index.js"]
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium",
+        "subagentOnlyExtensions": [
+          "~/.pi/agent/npm/node_modules/pi-web-access/dist/index.js"
+        ]
       },
-      "worker": { "advertise": true, "model": "openai/gpt-6.1-sol", "thinking": "max" },
-      "reviewer": { "advertise": true, "model": "openai/gpt-6.1-sol", "thinking": "high" },
-      "oracle": { "advertise": true, "model": "openai/gpt-6.1-sol", "thinking": "high" },
-      "delegate": { "advertise": true, "model": "inherit" },
-      "evidence-auditor": { "disabled": true }
-    }
+      "worker": {
+        "advertise": true,
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "medium"
+      },
+      "reviewer": {
+        "advertise": true,
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "high"
+      },
+      "oracle": {
+        "advertise": true,
+        "model": "openai-codex/gpt-6.2-astra",
+        "thinking": "high"
+      },
+      "delegate": {
+        "advertise": true,
+        "model": "inherit"
+      },
+      "evidence-auditor": {
+        "disabled": true,
+        "model": "openai-codex/gpt-6.2-sol",
+        "thinking": "high"
+      }
+    },
+    "defaultProvider": "openai-codex",
+    "defaultModel": "openai-codex/gpt-6.2-sol"
   },
   "packages": [
     "npm:@latentminds/pi-quotas@0.5.0",
@@ -44,9 +116,13 @@
     "npm:catppuccin-pi@0.1.0",
     "npm:pi-lsp@0.1.7",
     "npm:pi-session-search@1.6.0",
-    "npm:pi-subagents@0.76.1",
-    "npm:pi-web-access@0.37.0"
+    "npm:pi-subagents@0.90.0",
+    "npm:pi-web-access@0.37.0",
+    {
+      "source": "npm:pi-toast@1.1.1",
+      "extensions": []
+    }
   ],
-  "defaultProvider": "openai",
-  "defaultModel": "gpt-6.1-sol"
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol"
 }

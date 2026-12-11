@@ -2,7 +2,7 @@
   "toolActivation": "eager",
   "inlineToolDisplay": "rich",
   "mainWindowRenderer": {
-    "horizontalSpacing": 0,
+    "horizontalSpacing": 1,
     "compactResultMaxLines": 6
   },
   "fleetView": true,

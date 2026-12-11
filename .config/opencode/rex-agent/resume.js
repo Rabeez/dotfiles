@@ -1,16 +1,11 @@
-import { createHash } from "node:crypto";
-
-export function resumeSequence(body, token) {
-  const mac = createHash("sha256").update(`${body}:${token}`).digest("hex");
-  return `\x1b]7577;${body}:mac=${mac}\x1b\\`;
-}
+import { resumeReport } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
+export { resumeSequence } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
 
 /** The terminal client reports the selected conversation, never the server. */
 export function setupResume(api, runtime) {
   if (!runtime.token) return;
   let previous;
-  const base = () => `pid=${runtime.pid}:time=${Math.floor(runtime.now() / 1000)}`;
-  const clear = () => runtime.write(resumeSequence(`${base()}:clear=1`, runtime.token));
+  const clear = () => runtime.write(resumeReport(runtime.token, runtime.pid, runtime.now()));
   const sync = () => {
     const route = api.ui.router.current();
     const id = route.type === "session" && route.sessionID;
@@ -21,8 +16,9 @@ export function setupResume(api, runtime) {
     if (next === previous) return;
     previous = next;
     if (!next) { clear(); return; }
-    const argv = ["opencode", "--session", id].map((s) => Buffer.from(s).toString("base64")).join(",");
-    runtime.write(resumeSequence(`${base()}:argv=${argv}:cwd=${Buffer.from(cwd).toString("base64")}`, runtime.token));
+    runtime.write(resumeReport(runtime.token, runtime.pid, runtime.now(), {
+      argv: ["opencode", "--session", id], cwd,
+    }));
   };
   const stop = api.data.listen(sync);
   const interval = runtime.interval(sync, 250);

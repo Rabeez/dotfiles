@@ -1,4 +1,7 @@
 import { basename, normalize } from "node:path";
+import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import { Key, matchesKey, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { detailScroll, lineWindow, promptFrame, promptOverlay, promptText } from "../lib/prompt-layout.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
 import { SESSION_ENTRIES, latestCustomEntry } from "../lib/contracts/session-entries.ts";
 
@@ -84,6 +87,62 @@ export function autoApproveFromEntries(entries: unknown): boolean {
   return latestCustomEntry<{ enabled?: boolean }>(entries, SESSION_ENTRIES.autoApprove)?.enabled === true;
 }
 
+function confirmProtectedAction(ui: ExtensionUIContext, reason: string, detail: string) {
+  const title = "Approve protected action?";
+  const text = promptText(detail);
+  return ui.custom<boolean>((tui, theme, keys, done) => {
+    let approve = false;
+    let top = 0;
+    let maxTop = 0;
+    let rows = 0;
+    let canDisplayApproval = false;
+    let wrappedWidth = 0;
+    let wrapped: string[] = [];
+    return {
+      invalidate() {},
+      render(width) {
+        const frame = promptFrame(width, tui.terminal.rows, 2, (line) => theme.fg("warning", line));
+        rows = frame.bodyRows;
+        canDisplayApproval = rows > 0 && frame.innerWidth >= 12;
+        if (!canDisplayApproval) approve = false;
+        if (wrappedWidth !== frame.innerWidth) {
+          wrappedWidth = frame.innerWidth;
+          wrapped = wrapTextWithAnsi(text, frame.innerWidth);
+        }
+        const view = lineWindow(wrapped, rows, top);
+        top = view.top;
+        maxTop = view.maxTop;
+        const deny = approve ? "Deny" : theme.fg("accent", "[Deny]");
+        const allow = approve ? theme.fg("accent", "[Allow once]") : "Allow once";
+        const actions = !canDisplayApproval ? deny : frame.innerWidth < 20
+          ? (approve ? allow : deny) : `${deny}  ${allow}`;
+        return frame.render(theme.fg("warning", `${reason} · ${view.position}`), view.lines, [
+          actions,
+          theme.fg("dim", "←→ choose · Enter select · Esc deny · ↑↓/PgUp/PgDn scroll"),
+        ]);
+      },
+      handleMouse(event) {
+        if (event.type !== "wheel") return;
+        const next = Math.max(0, Math.min(maxTop, top + (event.wheelDelta ?? 0)));
+        const changed = next !== top;
+        top = next;
+        return { handled: true, render: changed };
+      },
+      handleInput(data) {
+        if (matchesKey(data, Key.escape) || keys.matches(data, "tui.select.cancel")) return done(false);
+        if (keys.matches(data, "tui.select.confirm")) return done(approve && canDisplayApproval);
+        const delta = detailScroll(data, rows)
+          ?? (keys.matches(data, "tui.select.up") ? -1 : keys.matches(data, "tui.select.down") ? 1 : undefined);
+        if (delta !== undefined) top = Number.isFinite(delta) ? top + delta : delta;
+        else if (matchesKey(data, Key.left)) approve = false;
+        else if (matchesKey(data, Key.right)) approve = canDisplayApproval;
+        else return;
+        tui.requestRender();
+      },
+    };
+  }, { overlay: true, overlayOptions: promptOverlay, blocked: { kind: "permission", message: title } });
+}
+
 export default function securityGuard(pi: any): void {
   let autoApprove = false;
   let activeCtx: any = null;
@@ -139,8 +198,15 @@ export default function securityGuard(pi: any): void {
 
     const detail = paths.length > 0 ? paths.join("\n") : command;
     if (!ctx?.hasUI) return { block: true, reason: `Approval required for ${reason}` };
-    const approved = await ctx.ui.confirm("Approve protected action?", `${reason}\n\n${detail}`);
-    if (!approved) return { block: true, reason: `Blocked ${reason}` };
+    let approved = false;
+    try {
+      approved = ctx.mode === "tui"
+        ? await confirmProtectedAction(ctx.ui, reason, detail)
+        : await ctx.ui.confirm("Approve protected action?", `${reason}\n\n${detail}`);
+    } catch {
+      return { block: true, reason: `Could not display approval for ${reason}` };
+    }
+    if (approved !== true) return { block: true, reason: `Blocked ${reason}` };
   });
 
   pi.on("session_shutdown", () => { activeCtx = null; });

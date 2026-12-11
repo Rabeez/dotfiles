@@ -72,7 +72,9 @@ export async function manageLsp(
   const items = config.servers.map((server) => ({
     id: server.id,
     label: server.id,
-    description: (overrides[server.id] ?? server.enabled) === false ? "Disabled · select to enable" : "Enabled · select to disable",
+    description: (overrides[server.id] ?? server.enabled) === false
+      ? "Enable this language server and reload Pi to make its code lookup and diagnostics available for supported files."
+      : "Disable this language server and reload Pi. Code lookup and diagnostics from this server will no longer be available.",
     category: (overrides[server.id] ?? server.enabled) === false ? "OFF" : "ON",
   }));
   const selected = await selectPalette(ctx, items, "Language servers");

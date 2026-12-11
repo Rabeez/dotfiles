@@ -1,6 +1,5 @@
 export const SESSION_ENTRIES = {
-  planMode: "simple-plan-mode",
-  planModeContext: "simple-plan-mode-context",
+  readOnly: "local-read-only",
   autoApprove: "local-security-auto-approve",
   sidebarFiles: "local-sidebar-files",
   btw: "btw-side-question",

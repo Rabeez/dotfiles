@@ -1,13 +1,15 @@
+# Python environments
+
+Never install Python packages into system Python. Use the project's managed environment (Pixi or uv), and install dependencies through that project manager. If a task needs third-party Python packages and there is no managed project, stop and ask where to work rather than falling back to a global install.
+
+# Pi command palette
+
+- For any new user-triggered Pi feature, ask which entry points to expose before implementing: command palette only, slash command only, or both. Do not assume one or add a second entry point on your own. An explicit choice in the request already answers the question.
+- Add top-level actions to the [catalog](lib/command-palette/catalog.ts) and wire them in the [palette extension](extensions/command-palette.ts). Reuse the underlying action and its idle requirements.
+- Keep labels short and searchable. Write one or two short sentences for the word-wrapped preview: start with what selecting the action does, then explain a relevant consequence or limit. Call out effects on history, defaults, reloading, or confirmation when they matter. Don't repeat the label, add filler, or hard-wrap. When the toggle state is known, describe what the next selection will do.
+- Categorize by what the user is doing: `CHAT` for writing and asking; `MODE` for permissions and operating modes; `VIEW` for display and read-only reference; `AGENTS` for delegation; `MODEL` for model choice and reasoning effort; `SESSION` for conversation history and lifecycle; `TOOLS` for integrations; `SYSTEM` for Pi-wide operations. Reuse these categories. Reserve status tags such as `CURRENT` and `OFF` for secondary pickers. If a new top-level category is needed, give it a distinct theme color in the renderer and check it in both themes.
+- Keep the picker to the label and bracket-free color-coded category. Put the explanation in the preview. When changing layout, check a wide and narrow render. Run `node --test tests/command-palette.test.ts` from the Pi agent directory.
+
 # Subagent delegation
 
-Use the installed `pi-subagents` roles proactively when a bounded child can improve speed, specialization, independent verification, or context isolation.
-
-- Parallelize independent codebase exploration, external research, and review work when the tasks do not write the same files or depend on one another's results.
-- Use the smallest useful number of children. Do not delegate trivial work, tightly coupled edits, or tasks that are faster and clearer to complete directly.
-- Prefer `scout` for codebase reconnaissance, `researcher` for sourced web research, `worker` for an approved implementation slice, `reviewer` for independent review, `oracle` for a risky decision or second opinion, and `delegate` for a general bounded task.
-- Keep one writer per file set. Do not run parallel writers over overlapping files.
-- Give every child a narrow task, expected output, relevant paths or context, and verification criteria.
-- Continue useful parent work while independent children run, then reconcile their findings before acting.
-- Treat child output as evidence to evaluate, not as authority. Verify consequential findings and implementation results before summarizing.
-- Use the currently selected preferred role when it fits; choose a different role when the task clearly calls for another specialist.
-- For general scheduled or cron-style checks, use the `delegate` role so the child inherits the active parent session model. Use a model-pinned specialist in a schedule only when the operator explicitly requests that specialist or model.
+Use the smallest useful number of children for bounded work that benefits from parallelism or independent review. Give each child a narrow task and verification criteria; keep one writer per file set. Continue independent work while children run and verify consequential findings yourself. Use `delegate` for generic scheduled checks so they inherit the active model. See the [role guide](lib/subagents/README.md) for role selection and model routing.

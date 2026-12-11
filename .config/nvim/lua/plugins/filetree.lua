@@ -16,6 +16,7 @@ return {
       "nvim-lua/plenary.nvim",
       "echasnovski/mini.icons",
       "MunifTanjim/nui.nvim",
+      "antosha417/nvim-lsp-file-operations",
       -- "3rd/image.nvim", -- Optional image support in preview window: See `# Preview Mode` for more information
     },
     config = function()
@@ -23,6 +24,8 @@ return {
       -- https://github.com/nvim-neo-tree/neo-tree.nvim/discussions/353
       require("neo-tree").setup({
         filesystem = {
+          -- Yazi owns directory buffers.
+          hijack_netrw_behavior = "disabled",
           filtered_items = {
             visible = true,
           },
@@ -47,11 +50,21 @@ return {
           -- toggle = true,
           position = "right",
         },
-        hijack_netrw_behavior = "disabled",
+        -- The disabled Git status source otherwise leaves a field its health check expects unset.
+        git_status = { renderers = {} },
         sources = {
           "filesystem",
           "buffers",
           "document_symbols",
+        },
+      })
+      -- Only Neo-tree needs this adapter. It checks whether Neo-tree is loaded at setup time.
+      require("lsp-file-operations").setup({
+        operations = {
+          willCreateFiles = false,
+          didCreateFiles = false,
+          willDeleteFiles = false,
+          didDeleteFiles = false,
         },
       })
       -- TODO: <C-b> has a conflict within neotree so it doesn't close an opened panel

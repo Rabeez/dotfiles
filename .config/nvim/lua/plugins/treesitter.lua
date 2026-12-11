@@ -30,9 +30,12 @@ return {
     branch = "main",
     event = { "BufReadPre", "BufNewFile" },
     build = ":TSUpdate",
-    config = function()
-      -- Install parsers (async, skips already-installed)
-      require("nvim-treesitter").install(languages)
+    opts = { install_parsers = true },
+    config = function(_, opts)
+      if opts.install_parsers then
+        -- Install parsers (async, skips already-installed).
+        require("nvim-treesitter").install(languages)
+      end
 
       -- Enable highlight, indent, fold per-buffer via FileType autocmd
       vim.api.nvim_create_autocmd("FileType", {
@@ -214,10 +217,9 @@ return {
   {
     "nvim-treesitter/nvim-treesitter-context",
     dependencies = { "nvim-treesitter/nvim-treesitter" },
-    config = function()
-      require("treesitter-context").setup({
-        mode = "cursor",
-      })
+    opts = { mode = "cursor" },
+    config = function(_, opts)
+      require("treesitter-context").setup(opts)
 
       vim.keymap.set("n", "<leader>us", "<cmd>TSContext toggle<CR>", { desc = "Toggle TS Context [S]ticky headers" })
     end,

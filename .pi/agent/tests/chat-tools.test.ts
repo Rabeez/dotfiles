@@ -1,0 +1,300 @@
+import assert from "node:assert/strict";
+import test, { before } from "node:test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { getPackageDir, SkillInvocationMessageComponent } from "@earendil-works/pi-coding-agent";
+import { Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { decorateCodemodeRenderer, decorateToolResultRenderer, createCompactToolRenderers, summarizeToolResult } from "../lib/visual-polish/tools.ts";
+import { createDiagnosticNoticeRenderer, diagnosticHeading, diagnosticSummary, diagnosticText } from "../lib/visual-polish/diagnostics.ts";
+
+import { installSkillCards } from "../lib/visual-polish/transcript.ts";
+
+const { initTheme, loadThemeFromPath, setThemeInstance } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/theme/theme.js")).href);
+const { ToolExecutionComponent } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/components/tool-execution.js")).href);
+const { CustomMessageComponent } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/components/custom-message.js")).href);
+const theme = loadThemeFromPath(new URL("../themes/catppuccin-neutral-mocha.json", import.meta.url).pathname, "truecolor");
+before(() => { initTheme(undefined, false); setThemeInstance(theme); });
+const result = (text: string) => ({ content: [{ type: "text", text }] });
+const plain = (component: any, width = 100) => component.render(width).map(stripTerminalSequences);
+const context = (args: any = {}) => ({ args, isPartial: false, isError: false, state: {}, outputPad: 1 });
+const mouse = (y: number, extra: any = {}) => ({ type: "click", button: "left", x: 5, y, screenX: 5, screenY: y, width: 100, height: 40, ...extra });
+
+test("completed tools show one summary, not an excerpt or a second call heading", () => {
+  const renderer = createCompactToolRenderers("read");
+  const ctx = context({ path: "src/config.ts", offset: 10 });
+  assert.deepEqual(renderer.renderCall(ctx.args, theme, ctx).render(100), []);
+  const rows = plain(renderer.renderResult(result("a\nb\nc"), { expanded: false }, theme, ctx));
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /▸.*Read.*src\/config.ts:10.*3 lines/);
+  assert.doesNotMatch(rows[0], /Click|hidden|✓/);
+});
+
+test("the compact row never invokes a downstream detail renderer", () => {
+  let calls = 0;
+  const renderer = decorateToolResultRenderer({ renderResult() { calls++; return new Text("ALL DETAILS", 0, 0); } }, "collapse", "plugin");
+  const ctx = context();
+  const compact = renderer.renderResult(result("brief"), { expanded: false }, theme, ctx);
+  assert.equal(plain(compact).length, 1);
+  assert.equal(calls, 0);
+  const expanded = renderer.renderResult(result("brief"), { expanded: true }, theme, { ...ctx, lastComponent: compact });
+  assert.equal(expanded, compact);
+  assert.equal(calls, 1);
+  assert.match(plain(expanded).join("\n"), /ALL DETAILS/);
+  assert.match(plain(expanded)[0], /╭.*▾/);
+  assert.match(plain(expanded).at(-1)!, /╰─+╯/);
+});
+
+test("expanded output retains every available line instead of another preview", () => {
+  const renderer = createCompactToolRenderers("read");
+  const output = result(Array.from({ length: 120 }, (_, i) => `source ${i}`).join("\n"));
+  const rows = plain(renderer.renderResult(output, { expanded: true }, theme, context({ path: "a", offset: 200 })));
+  assert.match(rows.join("\n"), /200 │ source 0/);
+  assert.match(rows.join("\n"), /319 │ source 119/);
+  assert.doesNotMatch(rows.join("\n"), /hidden|more lines,.*expand/);
+});
+
+test("pending command has one row; partial results don't add a second one", () => {
+  const renderer = createCompactToolRenderers("bash");
+  const ctx = { ...context({ command: "npm test\necho more" }), isPartial: true };
+  assert.equal(plain(renderer.renderCall(ctx.args, theme, ctx)).length, 1);
+  assert.deepEqual(renderer.renderResult(result("streaming"), { isPartial: true }, theme, ctx).render(80), []);
+});
+
+test("todo summaries never reprint counts or checklist items", () => {
+  const renderer = createCompactToolRenderers("todo");
+  const row = plain(renderer.renderResult(result("Todos updated: 2/5 completed"), {}, theme, context({ todos: [{ content: "secret checklist text" }] })))[0];
+  assert.match(row, /Todo list updated$/);
+  assert.doesNotMatch(row, /2\/5|secret checklist/);
+});
+
+test("a todo failure is not labeled as an update", () => {
+  const row = plain(createCompactToolRenderers("todo").renderResult(result("invalid input"), {}, theme, { ...context(), isError: true }))[0];
+  assert.match(row, /Todo update failed.*invalid input/);
+  assert.doesNotMatch(row, /Todo list updated/);
+});
+
+test("test-command outcomes are extracted only from recognized summaries", () => {
+  assert.equal(summarizeToolResult("bash", result("# tests 136\n# pass 136\n# fail 0"), false), "136 passed");
+  assert.equal(summarizeToolResult("bash", result("# pass 10\n# fail 2"), false), "10 passed · 2 failed");
+  assert.equal(summarizeToolResult("bash", result("136 passed, 2 skipped in 2.1s"), false), "136 passed · 2 skipped");
+  assert.equal(summarizeToolResult("bash", result("fixture contains 999 passed assertions"), false), "1 output line");
+  assert.equal(summarizeToolResult("bash", result(""), false), "Completed · no output");
+});
+
+test("failure diagnostics win over pass counts and remain visible when collapsed", () => {
+  const output = result("# pass 136\nError: permission denied\nstack trace");
+  const rows = plain(createCompactToolRenderers("bash").renderResult(output, {}, theme, { ...context({ command: "npm test" }), isError: true }));
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /✕.*permission denied/);
+  assert.doesNotMatch(rows[0], /136 passed/);
+});
+
+test("native tool mouse routing toggles header only and keeps Ctrl+E expansion state", () => {
+  const renderer = createCompactToolRenderers("read");
+  const tool = new ToolExecutionComponent("read", "tool-1", { path: "a.ts" }, { showImages: false }, renderer, { requestRender() {} }, "/tmp");
+  tool.updateResult(result("one\ntwo\nthree"), false);
+  assert.equal(plain(tool).filter((line: string) => line.trim()).length, 1);
+  tool.handleMouse(mouse(1));
+  let rows = plain(tool);
+  assert.match(rows[1], /╭.*▾/);
+  tool.handleMouse(mouse(2));
+  assert.match(plain(tool)[1], /╭.*▾/, "body clicks must not collapse");
+  assert.equal(tool.handleMouse(mouse(2, { type: "scroll", direction: "down" })), undefined);
+  tool.setExpanded(false);
+  assert.equal(plain(tool).filter((line: string) => line.trim()).length, 1);
+  tool.setExpanded(true);
+  assert.match(plain(tool).join("\n"), /three/);
+  tool.handleMouse(mouse(1));
+  assert.equal(plain(tool).filter((line: string) => line.trim()).length, 1);
+});
+
+test("detail rendering reuses downstream state/components without namespace collisions", () => {
+  const seen: any[] = [];
+  const child = new Text("details", 0, 0);
+  const renderer = decorateToolResultRenderer({ renderResult(_r: any, options: any, _theme: any, ctx: any) { seen.push([options.expanded, ctx.lastComponent, ctx.state]); return child; } }, "collapse", "plugin");
+  const ctx = { ...context(), state: { owner: "outer" } };
+  const a = renderer.renderResult(result("ok"), { expanded: true }, theme, ctx);
+  const b = renderer.renderResult(result("ok"), { expanded: true }, theme, { ...ctx, lastComponent: a });
+  assert.equal(a, b);
+  assert.equal(seen[1][1], child);
+  assert.equal(seen[0][2], seen[1][2]);
+  assert.notEqual(seen[0][2], ctx.state);
+  assert.equal(ctx.state.owner, "outer");
+});
+
+test("frames and summaries fit very narrow widths, CJK and ANSI content", () => {
+  const renderer = createCompactToolRenderers("read");
+  for (const width of [1, 2, 4, 6, 10, 24, 80]) for (const expanded of [true, false]) {
+    const rows = renderer.renderResult(result("你好世界\n\x1b[31mred\x1b[0m\n" + "z".repeat(150)), { expanded }, theme, context({ path: "very/long/你好.ts" })).render(width);
+    assert.ok(rows.every((line: string) => visibleWidth(line) <= width), `${width}/${expanded}`);
+  }
+});
+
+test("rendering doesn't mutate original tool payloads or image attachments", () => {
+  const payload = { content: [{ type: "text", text: "hello" }, { type: "image", data: "abc", mimeType: "image/png" }], details: { nested: [1, 2] } };
+  const before = JSON.stringify(payload);
+  const renderer = createCompactToolRenderers("read");
+  plain(renderer.renderResult(payload, {}, theme, context()));
+  plain(renderer.renderResult(payload, { expanded: true }, theme, context()));
+  assert.equal(JSON.stringify(payload), before);
+});
+
+const diagnostics = "⚠️ typescript-language-server:\nsrc/a.ts:1:2 - error: typescript: Broken\nsrc/a.ts:2:1 - warning: typescript: Unused\nsrc/a.ts:3:1 - warning: typescript: Another\ntypescript-language-server: Unversioned server snapshot (best effort, not version-certified).";
+
+test("LSP summary names the server and counts errors/warnings without emoji", () => {
+  const summary = diagnosticSummary(diagnostics);
+  assert.deepEqual(summary.servers, ["typescript-language-server"]);
+  assert.equal(summary.errors, 1); assert.equal(summary.warnings, 2);
+  const row = stripTerminalSequences(diagnosticHeading(diagnostics, theme, false));
+  assert.match(row, /.*typescript-language-server.*1 error.*2 warnings.*unversioned snapshot/);
+  assert.doesNotMatch(row, /\p{Extended_Pictographic}/u);
+  assert.doesNotMatch(diagnosticText(diagnostics), /⚠|✅|ℹ/);
+});
+
+test("unknown diagnostics are unavailable, never reported as zero or clean", () => {
+  const row = stripTerminalSequences(diagnosticHeading("LSP diagnostics unavailable: no matching enabled/trusted server", theme, false));
+  assert.match(row, /LSP.*unavailable/);
+  assert.doesNotMatch(row, /— errors|— warnings|0 errors|0 warnings/);
+  assert.doesNotMatch(row, /0 errors|clean/);
+  const cached = stripTerminalSequences(diagnosticHeading("✅ lua_ls: no diagnostics reported in the current snapshot\nlua_ls: Cached snapshot for unchanged file contents", theme, false));
+  assert.match(cached, /lua_ls.*cached snapshot/);
+  assert.doesNotMatch(cached, /0 errors|0 warnings/);
+});
+
+test("truncated diagnostic lists expose lower bounds rather than invented totals", () => {
+  const row = stripTerminalSequences(diagnosticHeading(diagnostics + "\n… 35 more diagnostics", theme, false));
+  assert.match(row, /≥1 error.*≥2 warnings.*partial list/);
+});
+
+test("diagnostic tool results share the same compact summary and complete list", () => {
+  const renderer = createCompactToolRenderers("lsp_diagnostics");
+  const rows = plain(renderer.renderResult(result(diagnostics), {}, theme, context({ path: "src/a.ts" })));
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /1 error.*2 warnings/);
+  const expanded = plain(renderer.renderResult(result(diagnostics), { expanded: true }, theme, context({ path: "src/a.ts" }))).join("\n");
+  assert.match(expanded, /src\/a.ts:3:1/);
+  assert.doesNotMatch(expanded, /⚠|✅/);
+});
+
+test("automatic diagnostic messages click-toggle without a native tool MouseRegion", () => {
+  const renderNotice = createDiagnosticNoticeRenderer();
+  const message = { role: "custom", customType: "pi-lsp-diagnostics", content: "", details: { path: "a.ts", summary: diagnostics } };
+  const component = new CustomMessageComponent(message, renderNotice);
+  assert.equal(plain(component).filter((line: string) => line.trim()).length, 1);
+  component.handleMouse(mouse(1));
+  assert.match(plain(component)[1], /╭.*▾/);
+  component.handleMouse(mouse(2));
+  assert.match(plain(component)[1], /╭.*▾/);
+  component.invalidate();
+  assert.match(plain(component)[1], /╭.*▾/, "manual state survives custom-message rebuild");
+  component.handleMouse(mouse(1));
+  assert.equal(plain(component).filter((line: string) => line.trim()).length, 1);
+  component.setExpanded(true);
+  assert.match(plain(component)[1], /╭.*▾/);
+  component.setExpanded(false);
+  assert.equal(plain(component).filter((line: string) => line.trim()).length, 1);
+});
+
+
+test("structured metadata produces outcomes rather than provider banners", () => {
+  assert.equal(summarizeToolResult("web_search", { ...result("**Providers used:** openai"), details: { totalResults: 10, successfulQueries: 2 } }, false), "10 results · 2 queries");
+  assert.equal(summarizeToolResult("fetch_content", { ...result("> canonical source"), details: { title: "Changelog", successful: 1, urlCount: 1 } }, false), "Changelog · 1/1 pages fetched");
+  assert.equal(summarizeToolResult("tool_search", { ...result("Loaded tools"), details: { loaded: ["a", "b"] } }, false), "2 tools loaded");
+  assert.equal(summarizeToolResult("session_search", { ...result("Found sessions"), details: { resultCount: 3 } }, false), "3 sessions");
+  assert.equal(summarizeToolResult("edit", { details: { linesAdded: 4, linesRemoved: 2 } }, false), "+4 −2");
+});
+
+test("inline summaries omit zero counts inferred from native and patch diffs", () => {
+  assert.equal(summarizeToolResult("edit", { details: { diff: "+1 new line" } }, false), "+1");
+  assert.equal(summarizeToolResult("apply_patch", { details: { result: { applied: [{ diff: "--- a.ts\n+++ a.ts\n-old line" }] } } }, false), "−1");
+  assert.equal(summarizeToolResult("edit", { details: { diff: " 1 unchanged" } }, false), "Updated");
+});
+
+test("unknown arguments are omitted from summaries but retained in expanded details", () => {
+  const renderer = createCompactToolRenderers("future_tool");
+  const ctx = context({ token: "do-not-show-by-default", document: "whole document" });
+  const collapsed = plain(renderer.renderResult(result("Done"), {}, theme, ctx)).join("\n");
+  assert.doesNotMatch(collapsed, /do-not-show|whole document/);
+  const expanded = plain(renderer.renderResult(result("Done"), { expanded: true }, theme, ctx)).join("\n");
+  assert.match(expanded, /do-not-show-by-default/);
+  assert.match(expanded, /whole document/);
+});
+
+test("narrow summaries retain the outcome ahead of a very long path", () => {
+  const ctx = context({ path: "/some/very/long/path/".repeat(10) + "file.ts" });
+  const row = plain(createCompactToolRenderers("read").renderResult(result("a\nb\nc"), {}, theme, ctx), 45)[0];
+  assert.match(row, /3 lines/);
+  assert.ok(visibleWidth(row) <= 45);
+});
+
+test("mixed patches retain all downstream details instead of just new files", () => {
+  const renderer = decorateToolResultRenderer({ renderResult() { return new Text("ADDED a.ts\nUPDATED b.ts\nFULL PATCH", 0, 0); } }, "collapse", "apply_patch");
+  const payload = { details: { _type: "applyPatchInfo", result: { applied: [{ action: "add", path: "a.ts", newContent: "new" }, { action: "update", path: "b.ts" }] } } };
+  const rows = plain(renderer.renderResult(payload, { expanded: true }, theme, context())).join("\n");
+  assert.match(rows, /ADDED a.ts/); assert.match(rows, /UPDATED b.ts/); assert.match(rows, /FULL PATCH/);
+});
+
+test("new-file expansion retains appended diagnostics/provenance", () => {
+  const payload = { ...result("File written\nCached snapshot; dependencies may have changed"), details: { _type: "new", content: "const x = 1", filePath: "x.ts" } };
+  const rows = plain(createCompactToolRenderers("write").renderResult(payload, { expanded: true }, theme, context())).join("\n");
+  assert.match(rows, /const x = 1/); assert.match(rows, /Cached snapshot/);
+});
+
+test("a broken detail renderer degrades to full raw output, not an empty card", () => {
+  const renderer = decorateToolResultRenderer({ renderCall() { throw new Error("call renderer"); }, renderResult() { throw new Error("result renderer"); } }, "collapse", "plugin");
+  const rows = plain(renderer.renderResult(result("first\nlast"), { expanded: true }, theme, context({ query: "retain me" }))).join("\n");
+  assert.match(rows, /retain me/); assert.match(rows, /raw output follows/); assert.match(rows, /first/); assert.match(rows, /last/);
+});
+
+test("an LSP execution failure is explicitly failed/unavailable", () => {
+  const rows = plain(createCompactToolRenderers("lsp_diagnostics").renderResult(result("Error: server disconnected"), {}, theme, { ...context(), isError: true })).join("\n");
+  assert.match(rows, /failed.*unavailable/);
+  assert.doesNotMatch(rows, /0 errors/);
+});
+
+test("skill reads and slash invocations use blue clickable tool summaries", () => {
+  const skillPath = "/project/.agents/skills/example/SKILL.md";
+  const renderer = createCompactToolRenderers("read");
+  const row = renderer.renderResult(result("first\nsecond"), {}, theme, context({ path: skillPath })).render(100)[0];
+  assert.ok(row.includes(theme.fg("mdLink", theme.bold("Skill / example"))));
+  assert.match(stripTerminalSequences(row), / Skill \/ example.*2 lines/);
+  const restore = installSkillCards(SkillInvocationMessageComponent, () => theme);
+  try {
+    const skill = new SkillInvocationMessageComponent({ name: "example", location: skillPath, content: "Full skill instructions", userMessage: "" });
+    let rows = plain(skill);
+    const heading = rows.findIndex((line: string) => line.includes(" Skill / example"));
+    assert.ok(heading >= 0);
+    assert.doesNotMatch(rows.join("\n"), /Full skill instructions/);
+    skill.handleMouse(mouse(heading));
+    rows = plain(skill);
+    const body = rows.findIndex((line: string) => line.includes("Full skill instructions"));
+    assert.ok(body > heading);
+    skill.handleMouse(mouse(body));
+    assert.match(plain(skill).join("\n"), /Full skill instructions/);
+    skill.setExpanded(false);
+    assert.doesNotMatch(plain(skill).join("\n"), /Full skill instructions/);
+  } finally {
+    restore();
+  }
+});
+
+test("codemode MCP methods show live status and have independent tool-style cards", () => {
+  const renderer = decorateCodemodeRenderer(undefined);
+  const tool = new ToolExecutionComponent("codemode", "parent", { code: "return 42;" }, {}, renderer, { requestRender() {} } as any, "/project");
+  const calls = [{ name: "mcp__docs__lookup", args: '{"query":"Pi","secretDetail":"detail text"}', status: "running" }];
+  tool.updateResult({ ...result("Script output"), details: { calls } }, true);
+  assert.match(plain(tool).join("\n"), /  docs \/ lookup.*Pi/);
+  tool.updateResult({ ...result("Script output"), details: { calls: calls.map((call) => ({ ...call, status: "ok" })) } });
+  let rows = plain(tool);
+  const heading = rows.findIndex((line: string) => line.includes("docs / lookup"));
+  assert.match(rows[heading], /▸.*docs \/ lookup.*Completed/);
+  assert.doesNotMatch(rows.join("\n"), /detail text/);
+  tool.handleMouse(mouse(heading));
+  rows = plain(tool);
+  const body = rows.findIndex((line: string) => line.includes("detail text"));
+  assert.ok(body > heading);
+  tool.handleMouse(mouse(body));
+  assert.match(plain(tool).join("\n"), /detail text/);
+  tool.handleMouse(mouse(heading));
+  assert.doesNotMatch(plain(tool).join("\n"), /detail text/);
+});

@@ -16,7 +16,7 @@ HASHES = {
     "extensions/_shared/trust.ts": "a8530ed3ce2b93516439372a611268f2d96db21da728a45a389da96faefc891b",
 }
 
-AGENT_DIR = 'process.env.PI_CODING_AGENT_DIR ?? process.env.PI_AGENT_DIR ??'
+AGENT_DIR = "process.env.PI_CODING_AGENT_DIR ?? process.env.PI_AGENT_DIR ??"
 
 FRESH_DIAGNOSTICS = """
   async freshDiagnostics(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<Diagnostic[]> {
@@ -170,6 +170,307 @@ PATCHES = {
 }
 
 
+# Keep the original edit sequence as a checksum-verified migration path for
+# machines that already installed the first compatibility patch.
+LEGACY_PATCHES = PATCHES
+
+SNAPSHOT_DIAGNOSTICS = r"""
+  private readonly diagnosticJobs = new Map<string, Promise<{ diagnostics: Diagnostic[]; note: string; received?: boolean }>>();
+  private versionedPush = false;
+  private silentCleanPush = false;
+
+  async freshDiagnostics(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<{ diagnostics: Diagnostic[]; note: string; received?: boolean }> {
+    // Serialize explicit checks of one document. Other tools may still change
+    // it; readDiagnostics detects that instead of returning a stale success.
+    const previous = this.diagnosticJobs.get(file) ?? Promise.resolve();
+    const task = previous.catch(() => undefined).then(() => this.readDiagnostics(file, languageId, text, signal));
+    this.diagnosticJobs.set(file, task);
+    try { return await task; }
+    finally { if (this.diagnosticJobs.get(file) === task) this.diagnosticJobs.delete(file); }
+  }
+
+  private async readDiagnostics(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<{ diagnostics: Diagnostic[]; note: string; received?: boolean }> {
+    await this.ensureStarted(signal);
+    if (signal?.aborted) throw new Error("aborted");
+    const existing = this.documents.get(file);
+    const unchanged = existing?.text === text;
+    let doc = await this.openOrChange(file, languageId, text, signal);
+    await this.didSave(file);
+    const waitMs = Math.max(100, Math.min(30_000, this.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS));
+    const validate = () => {
+      if (signal?.aborted) throw new Error("aborted");
+      if (this.isUnavailable) throw new Error(this.reason);
+      if (this.documents.get(file)?.version !== doc.version) throw new Error("document changed during diagnostics; retry");
+    };
+    if (this.capabilities?.diagnosticProvider) {
+      const provider = this.capabilities.diagnosticProvider;
+      const report = await withTimeout(
+        this.connection!.sendRequest("textDocument/diagnostic", {
+          textDocument: { uri: doc.uri },
+          ...(typeof provider === "object" && provider.identifier ? { identifier: provider.identifier } : {}),
+        }),
+        waitMs,
+        `${this.server.id}: pull diagnostics (no response)`,
+      ) as { kind?: string; items?: Diagnostic[] };
+      validate();
+      if (report?.kind !== "full" || !Array.isArray(report.items)) {
+        throw new Error("diagnostics unavailable: expected a full pull report");
+      }
+      this.diagnostics.set(this.server.id, this.root, doc.uri, report.items, doc.version);
+      return { diagnostics: report.items, note: "Pull snapshot; background analysis may still update it." };
+    }
+    const describe = (entry: StoredDiagnostics, cached: boolean) => ({
+      diagnostics: entry.diagnostics,
+      note: cached
+        ? "Cached snapshot for unchanged file contents; workspace dependencies may have changed."
+        : entry.version === undefined
+          ? "Unversioned server snapshot (best effort, not version-certified)."
+          : `Server snapshot for document version ${doc.version}.`,
+    });
+    const cached = this.diagnostics.get(this.server.id, this.root, file);
+    if (unchanged && cached && (cached.version === undefined || cached.version === doc.version)) {
+      validate();
+      return describe(cached, true);
+    }
+    // Some push servers suppress identical diagnostic sets even when text
+    // changed (e.g. whitespace). One bounded close/open refresh makes a
+    // versioned server republish instead of fabricating a new certificate.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const deadline = Date.now() + waitMs;
+      let observed: StoredDiagnostics | undefined;
+      let quietSince = Date.now();
+      do {
+        validate();
+        const entry = this.diagnostics.get(this.server.id, this.root, file);
+        if (entry && (entry.version === undefined || entry.version === doc.version)) {
+          if (observed !== entry) { observed = entry; quietSince = Date.now(); }
+          // An unversioned clear immediately after didClose can be teardown,
+          // not the reopened file's result. Give a versioned replacement the
+          // entire retry window; never present that clear as certified clean.
+          if (!(attempt === 1 && entry.version === undefined) &&
+              Date.now() - quietSince >= Math.min(250, waitMs / 2)) return describe(entry, false);
+        }
+        await delay(Math.min(25, Math.max(1, deadline - Date.now())), signal);
+      } while (Date.now() < deadline);
+      if (observed) {
+        validate();
+        const result = describe(observed, false);
+        if (attempt === 1 && observed.version === undefined) {
+          result.note = "Unversioned snapshot after close/open; may be a transient teardown clear. Background analysis may still update it.";
+        }
+        return result;
+      }
+      if (attempt !== 0 || !this.versionedPush) break;
+      await this.connection!.sendNotification("textDocument/didClose", { textDocument: { uri: doc.uri } });
+      this.diagnostics.clear(this.server.id, this.root, file);
+      doc = this.documents.change(file, text);
+      await this.connection!.sendNotification(DidOpenTextDocumentNotification.method, {
+        textDocument: { uri: doc.uri, languageId: doc.languageId, version: doc.version, text: doc.text },
+      });
+      await this.didSave(file);
+    }
+    if (this.silentCleanPush) {
+      // LuaLS intentionally emits no first report when its diagnostic set is
+      // empty. Silence is not an RPC failure, nor proof of completed analysis.
+      return { diagnostics: [], received: false, note: "LuaLS did not publish a report; clean files may be silent. This does not certify completed analysis." };
+    }
+    throw new Error(`diagnostics unavailable: no server snapshot for document version ${doc.version} within the bounded refresh window`);
+  }
+"""
+
+PROTOCOL_FIXES = [
+    (FRESH_DIAGNOSTICS, SNAPSHOT_DIAGNOSTICS),
+    (
+        "    this.capabilities = initializeResult.capabilities;",
+        """    this.capabilities = initializeResult.capabilities;
+    this.silentCleanPush = initializeResult.serverInfo?.name === "sumneko.lua";""",
+    ),
+    (
+        "    if (this.connection && !this.unavailableReason) return;\n",
+        "    // A connection exists before initialize completes; every caller must await it.\n",
+    ),
+    (
+        "      env: this.command.env ? { ...process.env, ...this.command.env } : process.env,",
+        """      // Mason servers need companion binaries (e.g. ShellCheck) on PATH.
+      // An explicitly configured PATH still wins.
+      env: { ...process.env, PATH: `${path.dirname(this.command.bin)}${path.delimiter}${process.env.PATH ?? ""}`, ...this.command.env },""",
+    ),
+    (
+        """        // Ignore old-version clears as well as old-version errors. A push with
+        // no version cannot certify the contents of the current disk snapshot.
+        if (!doc || params.version !== doc.version) return;""",
+        """        if (!doc) return;
+        // version is optional in LSP. Reject explicit stale/future versions,
+        // but retain useful unversioned reports with best-effort provenance.
+        if (params.version !== undefined) {
+          this.versionedPush = true;
+          if (params.version !== doc.version) return;
+        }
+        // LuaLS also sends ordinary clean reports without a version even
+        // after versioned errors. Preserve them, with explicit provenance.""",
+    ),
+    (
+        """      return items.map(() => this.server.settings ?? {});""",
+        """      return items.map((item) => {
+        const section = (item as { section?: string } | null)?.section;
+        let value: unknown = this.server.settings ?? null;
+        for (const key of section?.split(".").filter(Boolean) ?? []) {
+          value = value && typeof value === "object" ? (value as Record<string, unknown>)[key] ?? null : null;
+        }
+        return value;
+      });""",
+    ),
+    (
+        """    if (!existing) {
+      const doc = this.documents.open(file, languageId, text);""",
+        """    if (!existing) {
+      this.diagnostics.clear(this.server.id, this.root, file);
+      const doc = this.documents.open(file, languageId, text);""",
+    ),
+    (
+        """    const doc = this.documents.change(file, text);
+    await this.connection.sendNotification(DidChangeTextDocumentNotification.method,""",
+        """    if (existing.text === text) return existing;
+    this.diagnostics.clear(this.server.id, this.root, file);
+    const doc = this.documents.change(file, text);
+    await this.connection.sendNotification(DidChangeTextDocumentNotification.method,""",
+    ),
+    (
+        """        const diagnostics = await client.freshDiagnostics(file, languageId, text, ctx.signal);
+        lines.push(formatLspDiagnostics(match.server.id, file, diagnostics, match.root));""",
+        """        const snapshot = await client.freshDiagnostics(file, languageId, text, ctx.signal);
+        const formatted = formatLspDiagnostics(match.server.id, file, snapshot.diagnostics, match.root);
+        // A snapshot is not proof that workspace indexing/typechecking settled.
+        lines.push(snapshot.received === false
+          ? `ℹ️ ${match.server.id}: no diagnostic report received`
+          : snapshot.diagnostics.length === 0
+            ? `ℹ️ ${match.server.id}: no diagnostics reported in the current snapshot`
+            : formatted);
+        lines.push(`${match.server.id}: ${snapshot.note}`);""",
+    ),
+    (
+        'description: "Read the file from disk and request fresh LSP diagnostics; report unavailable when freshness cannot be confirmed."',
+        'description: "Read disk and obtain an LSP diagnostic snapshot. Label cached/unversioned results; do not equate an empty snapshot with completed workspace analysis."',
+    ),
+    (
+        """    connection?.dispose();
+
+    if (child && !child.killed) {""",
+        """    connection?.dispose();
+    // Server helpers/grandchildren can inherit these pipes. Closing the
+    // transport prevents their open descriptors from keeping Pi alive.
+    child?.stdin.destroy();
+    child?.stdout.destroy();
+    child?.stderr.destroy();
+
+    if (child && !child.killed) {""",
+    ),
+    (
+        '        if (!child.killed) child.kill("SIGKILL");',
+        '        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");',
+    ),
+]
+
+PATCHES = {
+    name: edits + (PROTOCOL_FIXES if name == "extensions/pi-lsp/index.ts" else [])
+    for name, edits in LEGACY_PATCHES.items()
+}
+
+
+# Migrate the exact v2 snapshot patch as well as the original strict v1 patch.
+PRE_REFRESH_PATCHES = PATCHES
+PUSH_REFRESH_FIXES = [
+    (
+        "    for (let attempt = 0; attempt < 2; attempt++) {\n      const deadline = Date.now() + waitMs;",
+        "    let orderedRefresh = false;\n    for (let attempt = 0; attempt < 2; attempt++) {\n      const deadline = Date.now() + waitMs;",
+    ),
+    (
+        "if (!(attempt === 1 && entry.version === undefined) &&",
+        "if (!(attempt === 1 && entry.version === undefined && !orderedRefresh) &&",
+    ),
+    (
+        "if (attempt === 1 && observed.version === undefined) {",
+        "if (attempt === 1 && observed.version === undefined && !orderedRefresh) {",
+    ),
+    (
+        '      if (attempt !== 0 || !this.versionedPush) break;\n      await this.connection!.sendNotification("textDocument/didClose", { textDocument: { uri: doc.uri } });\n      this.diagnostics.clear(this.server.id, this.root, file);',
+        """      if (attempt !== 0 || (this.silentCleanPush && !this.versionedPush)) break;
+      // TypeScript suppresses empty->empty reports and publishes without a
+      // version. Refresh unversioned servers too; never mistake didClose's
+      // empty teardown notification for the reopened document's diagnostics.
+      await this.connection!.sendNotification("textDocument/didClose", { textDocument: { uri: doc.uri } });
+      if (this.capabilities?.documentSymbolProvider) {
+        try {
+          await withTimeout(this.connection!.sendRequest(DocumentSymbolRequest.method, {
+            textDocument: { uri: doc.uri },
+          }), waitMs, `${this.server.id}: close-ordering barrier`);
+          orderedRefresh = true;
+        } catch (error) {
+          // A JSON-RPC response error still passed the ordered close. A local
+          // timeout/transport failure did not; retain the teardown caveat.
+          orderedRefresh = typeof (error as { code?: unknown })?.code === "number";
+        }
+      }
+      validate();
+      this.diagnostics.clear(this.server.id, this.root, file);""",
+    ),
+]
+PATCHES = {
+    name: edits + (PUSH_REFRESH_FIXES if name == "extensions/pi-lsp/index.ts" else [])
+    for name, edits in PRE_REFRESH_PATCHES.items()
+}
+
+
+# Observable lifecycle, not process-name/tool-result heuristics. Preserve the
+# exact pre-lifecycle patch as a verified migration path.
+PRE_LIFECYCLE_PATCHES = PATCHES
+LIFECYCLE_FIXES = [
+    ('  private stderrTail = "";', '  private stderrTail = "";\n  private lifecycleState = "starting";\n  private stopping = false;'),
+    ("    private readonly diagnostics: DiagnosticsStore,\n  ) {}", "    private readonly diagnostics: DiagnosticsStore,\n    private readonly onStatus: (event: any) => void = () => {},\n  ) {}\n\n  private publish(state: string, reason: string): void {\n    if (this.lifecycleState === state) return;\n    if (this.lifecycleState === 'detached' && state === 'failed') return;\n    this.lifecycleState = state;\n    try { this.onStatus({ serverId: this.server.id, root: this.root, state, reason }); } catch {}\n  }"),
+    ('    this.startPromise ??= this.start(signal);', '    this.startPromise ??= this.start(signal).catch((error) => {\n      this.unavailableReason ??= String(error);\n      if (!this.stopping) this.publish(this.lifecycleState === "attached" ? "detached" : "failed", "initialize-error");\n      throw error;\n    });'),
+    ('    child.on("exit", (code, sig) => {', '    child.on("exit", (code, sig) => {\n      if (!this.stopping) this.publish(this.lifecycleState === "attached" ? "detached" : "failed", "exit");'),
+    ('    this.registerHandlers(connection);\n    connection.listen();', '    this.registerHandlers(connection);\n    connection.onClose(() => {\n      this.unavailableReason ??= `${this.server.id}: transport closed`;\n      if (!this.stopping) this.publish(this.lifecycleState === "attached" ? "detached" : "failed", "transport");\n    });\n    connection.listen();'),
+    ('    if (signal?.aborted) throw new Error("aborted");\n  }\n\n  private initializeParams()', '    if (signal?.aborted) throw new Error("aborted");\n    if (this.stopping || this.connection !== connection || child.exitCode !== null || this.unavailableReason) throw new Error("LSP closed during initialize");\n    this.publish("attached", "ready");\n  }\n\n  private initializeParams()'),
+    ('  async shutdown(): Promise<void> {\n    const connection', '  async shutdown(): Promise<void> {\n    this.stopping = true;\n    this.publish("detached", "shutdown");\n    const connection'),
+    ('class LspManager {', 'class LspManager {\n  constructor(private readonly onStatus: (event: any) => void = () => {}) {}'),
+    ('      client = new LspClient(server, root, command, this.diagnostics);', '      client = new LspClient(server, root, command, this.diagnostics, (event) => {\n        if (this.clients.get(key) === client) this.onStatus(event);\n      });'),
+    ('  const manager = new LspManager();', """  let statusActive = false;
+  let statusOff: (() => void) | undefined;
+  const serverStates = new Map<string, any>();
+  const publishStatus = (change?: any) => {
+    if (!statusActive) return;
+    try { pi.events.emit("local-lsp/status/v1", { version: 1, servers: [...serverStates.values()], change }); } catch {}
+  };
+  const manager = new LspManager((event) => {
+    if (!statusActive) return;
+    serverStates.set(`${event.serverId}\\0${event.root}`, event);
+    publishStatus(event);
+  });
+  pi.on("session_start", () => {
+    statusActive = true;
+    statusOff?.();
+    statusOff = pi.events.on("local-lsp/status-request/v1", () => publishStatus());
+    publishStatus();
+  });"""),
+    ('  pi.on("session_shutdown", async () => {\n    await manager.shutdownAll();', '  pi.on("session_shutdown", async () => {\n    statusActive = false;\n    statusOff?.();\n    statusOff = undefined;\n    await manager.shutdownAll();'),
+]
+PATCHES = {name: edits + (LIFECYCLE_FIXES if name == "extensions/pi-lsp/index.ts" else []) for name, edits in PRE_LIFECYCLE_PATCHES.items()}
+
+
+def upstream_source(name, text):
+    if digest(text) == HASHES[name]:
+        return text
+    for edits in (PATCHES[name], PRE_LIFECYCLE_PATCHES[name], PRE_REFRESH_PATCHES[name], LEGACY_PATCHES[name]):
+        try:
+            original = transform(text, edits, reverse=True)
+        except ValueError:
+            continue
+        if digest(original) == HASHES[name]:
+            return original
+    raise ValueError(f"Unexpected pi-lsp source: {name}")
+
+
+
 def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -191,13 +492,11 @@ def patch_package(package):
     pending = {}
     for name, edits in PATCHES.items():
         text = (package / name).read_text()
-        if digest(text) == HASHES[name]:
-            pending[name] = transform(text, edits)
-        else:
-            # Reconstruct and checksum upstream, so a marker alone cannot mask drift.
-            original = transform(text, edits, reverse=True)
-            if digest(original) != HASHES[name]:
-                raise ValueError(f"Unexpected pi-lsp source: {name}")
+        # Accept exact upstream, v1/v2/v3 only; verify all inputs before writes.
+        original = upstream_source(name, text)
+        patched = transform(original, edits)
+        if patched != text:
+            pending[name] = patched
     for name, text in pending.items():
         (package / name).write_text(text)
     return len(pending)

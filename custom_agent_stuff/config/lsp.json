@@ -1,0 +1,13 @@
+{
+  "pyrefly": ["~/.local/share/nvim/mason/bin/pyrefly", "lsp"],
+  "ruff": ["~/.local/share/nvim/mason/bin/ruff", "server"],
+  "typescript-language-server": ["~/.local/share/nvim/mason/bin/typescript-language-server", "--stdio"],
+  "gopls": ["~/.local/share/nvim/mason/bin/gopls"],
+  "rust-analyzer": ["~/.local/share/nvim/mason/bin/rust-analyzer"],
+  "lua-language-server": ["~/.local/share/nvim/mason/bin/lua-language-server"],
+  "bash-language-server": ["~/.local/share/nvim/mason/bin/bash-language-server", "start"],
+  "json-language-server": ["~/.local/share/nvim/mason/bin/vscode-json-language-server", "--stdio"],
+  "yaml-language-server": ["~/.local/share/nvim/mason/bin/yaml-language-server", "--stdio"],
+  "taplo": ["~/.local/share/nvim/mason/bin/taplo", "lsp", "stdio"],
+  "clangd": ["~/.local/share/nvim/mason/bin/clangd", "--background-index"]
+}

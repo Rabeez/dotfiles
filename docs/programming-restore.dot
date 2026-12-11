@@ -1,0 +1,23 @@
+// Regenerate: dot -Tpng docs/programming-restore.dot -o docs/programming-restore.png
+digraph restore {
+  graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.32, ranksep=.36, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=12,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".15,.12", penwidth=1.2];
+  edge [color="#7c7f93", fontcolor="#4c4f69", fontname="Menlo", fontsize=12, arrowsize=.65, penwidth=1.2];
+  preview [label="Check B2 files\n& free space", fillcolor="#dce7ff", color="#1e66f5", group="main"];
+  confirm [label="Apply &\nconfirm?", shape=diamond, style=filled, group="main"];
+  stop [label="No local copy"];
+  copy [label="Download to\nnew directory", group="main"];
+  verify [label="Copy\nverified?", shape=diamond, style=filled, group="main"];
+  inspect [label="Inspect copy", group="main"];
+  incomplete [label="Keep\nINCOMPLETE"];
+  preview -> confirm [weight=4];
+  preview -> stop [label="Check fails"];
+  confirm -> copy [label="Yes", weight=4];
+  confirm -> stop [label="No"];
+  copy -> verify;
+  verify -> inspect [label="Yes", weight=4];
+  verify -> incomplete [label="No"];
+  { rank=same; confirm; stop; }
+  { rank=same; verify; incomplete; }
+}

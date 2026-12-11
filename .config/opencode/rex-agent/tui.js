@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui";
 import { setupResume } from "./resume.js";
+import { notificationTestSequence } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
 
 const tokenKey = Symbol.for("dotfiles.opencode.osc7577-token");
 export default Plugin.define({
@@ -16,8 +17,7 @@ export default Plugin.define({
         slash: { name: "rex", arguments: true },
         run(input) {
           if (String(input ?? "").trim() === "test") {
-            const title = Buffer.from("OpenCode notification test").toString("base64");
-            process.stdout.write(`\x1b]7501;id=opencode-notification-test:state=done:app=opencode:title=${title}\x1b\\`);
+            process.stdout.write(notificationTestSequence("opencode", "OpenCode notification test"));
             api.ui.toast.show({ message: "Native Rex notification test sent; background Rex to test macOS delivery", variant: "info" });
           } else {
             api.ui.toast.show({ message: "Notifications are managed by Rex for both agents: Settings > Notifications > Program Activity", variant: "info" });

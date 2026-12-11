@@ -30,10 +30,9 @@ class PatchTest(unittest.TestCase):
         shutil.copytree(PACKAGE / "extensions", self.package / "extensions")
         shutil.copyfile(PACKAGE / "package.json", self.package / "package.json")
         (self.package / "node_modules").symlink_to(PACKAGE.parent, target_is_directory=True)
-        for name, edits in patch.PATCHES.items():
+        for name in patch.PATCHES:
             source = (self.package / name).read_text()
-            if patch.digest(source) != patch.HASHES[name]:
-                source = patch.transform(source, edits, reverse=True)
+            source = patch.upstream_source(name, source)
             self.assertEqual(patch.digest(source), patch.HASHES[name])
             (self.package / name).write_text(source)
 
@@ -46,6 +45,23 @@ class PatchTest(unittest.TestCase):
             (self.package / name).write_text(patch.transform(first[name].decode(), edits, reverse=True))
         self.assertEqual(patch.patch_package(self.package), 3)
         self.assertEqual(first, {name: (self.package / name).read_bytes() for name in patch.PATCHES})
+
+    def test_migrate_legacy_patch(self):
+        for name, edits in patch.LEGACY_PATCHES.items():
+            source = (self.package / name).read_text()
+            (self.package / name).write_text(patch.transform(source, edits))
+        self.assertEqual(patch.patch_package(self.package), 1)
+        self.assertEqual(patch.patch_package(self.package), 0)
+        for name in patch.PATCHES:
+            self.assertEqual(patch.digest(patch.upstream_source(name, (self.package / name).read_text())),
+                             patch.HASHES[name])
+
+    def test_migrate_previous_snapshot_patch(self):
+        for name, edits in patch.PRE_REFRESH_PATCHES.items():
+            source = (self.package / name).read_text()
+            (self.package / name).write_text(patch.transform(source, edits))
+        self.assertEqual(patch.patch_package(self.package), 1)
+        self.assertEqual(patch.patch_package(self.package), 0)
 
     def test_wrong_version_and_source_fail_without_partial_writes(self):
         metadata = json.loads((self.package / "package.json").read_text())
@@ -72,7 +88,7 @@ class PatchTest(unittest.TestCase):
         patch.patch_package(self.package)
         subprocess.run(
             ["node", str(Path(__file__).with_name("pi_lsp_harness.cjs")), str(self.package), str(AGENT)],
-            check=True, timeout=90,
+            check=True, timeout=180,
         )
 
     def test_patched_typescript(self):

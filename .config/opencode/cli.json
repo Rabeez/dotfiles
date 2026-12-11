@@ -17,7 +17,7 @@
   },
   "plugins": [
     "-opencode.sidebar.todo",
-    "./herdr-opencode",
+    "./prepare-handoff",
     {
       "package": "./lsp-support",
       "options": {

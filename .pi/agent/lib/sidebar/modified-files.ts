@@ -7,20 +7,25 @@ export interface ModifiedFile {
   path: string;
   added: number | null;
   removed: number | null;
+  previousPath?: string;
 }
 
-export function parseGitStatus(output: string): string[] {
+function statusPaths(output: string): Array<Pick<ModifiedFile, "path" | "previousPath">> {
   const records = output.split("\0");
-  const paths: string[] = [];
+  const paths: Array<Pick<ModifiedFile, "path" | "previousPath">> = [];
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
     if (record.length < 4) continue;
     const status = record.slice(0, 2);
     const path = record.slice(3);
-    if (path) paths.push(path);
-    if (status.includes("R") || status.includes("C")) index += 1;
+    const source = /[RC]/.test(status) ? records[++index] : undefined;
+    if (path) paths.push(status.includes("R") && source ? { path, previousPath: source } : { path });
   }
   return paths;
+}
+
+export function parseGitStatus(output: string): string[] {
+  return statusPaths(output).map(({ path }) => path);
 }
 
 export function parseGitNumstat(output: string): Map<string, { added: number; removed: number }> {
@@ -93,26 +98,26 @@ export function refreshModifiedFiles(
         callback([]);
         return;
       }
-      const paths = parseGitStatus(statusOutput)
-        .filter((path) => includedPaths === null || includedPaths.has(path) || includedPaths.has(join(root, path)))
-        .sort();
+      const paths = statusPaths(statusOutput)
+        .filter(({ path }) => includedPaths === null || includedPaths.has(path) || includedPaths.has(join(root, path)))
+        .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
       if (paths.length === 0) {
         callback([]);
         return;
       }
       execFile("git", ["diff", "--numstat", "-z", "HEAD", "--"], { cwd: root, timeout: 2000 }, (diffError, diffOutput) => {
         const stats = diffError ? new Map<string, { added: number; removed: number }>() : parseGitNumstat(diffOutput);
-        callback(paths.map((path) => {
-          const stat = stats.get(path);
-          if (stat) return { path, ...stat };
-          const absolute = join(root, path);
-          if (!existsSync(absolute)) return { path, added: 0, removed: 0 };
+        callback(paths.map((file) => {
+          const stat = stats.get(file.path);
+          if (stat) return { ...file, ...stat };
+          const absolute = join(root, file.path);
+          if (!existsSync(absolute)) return { ...file, added: 0, removed: 0 };
           try {
             const contents = readFileSync(absolute, "utf8");
             const lines = contents === "" ? 0 : contents.split("\n").length - (contents.endsWith("\n") ? 1 : 0);
-            return { path, added: lines, removed: 0 };
+            return { ...file, added: lines, removed: 0 };
           } catch {
-            return { path, added: null, removed: null };
+            return { ...file, added: null, removed: null };
           }
         }));
       });

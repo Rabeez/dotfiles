@@ -8,7 +8,7 @@ import test from "node:test";
 import { readScoutSessionContext } from "../extensions/tmux-scout-pi.ts";
 
 const repo = join(import.meta.dirname, "../../..");
-const hook = join(repo, "scripts/tmux-scout-pi-hook.js");
+const hook = join(repo, "scripts/integrations/tmux/tmux-scout-pi-hook.js");
 const scoutDir = join(repo, ".config/tmux/plugins/tmux-scout");
 
 function runHook(home: string, payload: Record<string, unknown>): void {

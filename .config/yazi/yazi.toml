@@ -9,7 +9,7 @@ max_height = 2000
 [plugin]
 prepend_previewers = [
   { url = "*/", run = "eza-preview" },
-  { url = "*.md", run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=$t "$1"' },
+  { url = "*.md", run = 'piper -- flavor=mocha; [ "$t" != light ] || flavor=latte; CLICOLOR_FORCE=1 glow -w="$w" -s "${XDG_CONFIG_HOME:-$HOME/.config}/glow/catppuccin-$flavor.json" - < "$1"' },
   { url = "*.ipynb", run = "rich-preview" },
   { mime = "image/*", run = "zoom" },
   { mime = "application/pdf", run = "pdf-preview" },

@@ -1,4 +1,3 @@
-import { runHandoff } from "../../extensions/handoff.ts";
 import type { PaletteItem, SplitSessionAction } from "../command-palette/catalog.ts";
 import { preserveOriginalSession } from "./preservation.ts";
 
@@ -96,7 +95,6 @@ export async function switchSessionOperation(
 }
 
 export async function executeSessionSplitOperation(
-  pi: any,
   ctx: any,
   action: SplitSessionAction,
   selectPalette: PaletteSelector,
@@ -107,10 +105,6 @@ export async function executeSessionSplitOperation(
       if (newSession) await newSession();
     } else if (action.id === "fork") await forkSession(ctx, selectPalette);
     else if (action.id === "clone") await cloneSession(ctx);
-    else if (action.id === "handoff") {
-      if (typeof ctx.newSession === "function") await runHandoff(pi, "", ctx);
-      else ctx.ui.notify("newSession is unavailable from this Pi UI context", "error");
-    }
   });
 }
 

@@ -62,7 +62,8 @@ test("does not cross an existing compaction boundary", () => {
 test("extension returns pruned context without changing session messages", async () => {
   const events = new Map<string, any>();
   const statuses: string[] = [];
-  const pi = { on(name: string, handler: any) { events.set(name, handler); } };
+  let performance: any;
+  const pi = { on(name: string, handler: any) { events.set(name, handler); }, events: { emit(_name: string, data: any) { performance = data; } } };
   contextPruning(pi);
 
   await events.get("session_start")({}, { settings: {}, ui: { setStatus() {} } });
@@ -78,5 +79,7 @@ test("extension returns pruned context without changing session messages", async
 
   assert.notEqual(result.messages, messages);
   assert.equal(messages[1].content[0].text.length, 40_000);
-  assert.deepEqual(statuses, ["pruned ~10K"]);
+  assert.deepEqual(statuses, []);
+  assert.deepEqual(performance.statuses, ["pruned ~10K"]);
+  assert.equal(performance.messagesPruned, 1);
 });

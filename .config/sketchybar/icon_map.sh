@@ -212,9 +212,6 @@ function icon_map() {
         "Keynote" | "Keynote 讲演")
             icon_result=":keynote:"
             ;;
-        "kitty")
-            icon_result=":kitty:"
-            ;;
         "League of Legends")
             icon_result=":league_of_legends:"
             ;;
@@ -475,9 +472,6 @@ function icon_map() {
             ;;
         "微信" | "WeChat")
             icon_result=":wechat:"
-            ;;
-        "WezTerm")
-            icon_result=":wezterm:"
             ;;
         "WhatsApp" | "‎WhatsApp")
             icon_result=":whats_app:"

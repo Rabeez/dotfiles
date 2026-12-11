@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { resumeReport } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
+export { resumeSequence } from "../../../custom_agent_stuff/lib/rex-protocol.mjs";
 
 interface ResumeRuntime {
   token?: string;
@@ -7,12 +8,6 @@ interface ResumeRuntime {
   now(): number;
   exists(path: string): boolean;
   write(sequence: string): void;
-}
-
-/** OSC 7577 authenticates the body followed by ":" and the terminal's token. */
-export function resumeSequence(body: string, token: string): string {
-  const mac = createHash("sha256").update(`${body}:${token}`).digest("hex");
-  return `\x1b]7577;${body}:mac=${mac}\x1b\\`;
 }
 
 // Keep the token in process memory across /reload, never in subprocess envs.
@@ -28,8 +23,7 @@ function takeToken(): string | undefined {
 export function registerRexResume(pi: any, runtime: ResumeRuntime): void {
   if (!runtime.token) return;
   const token = runtime.token;
-  const base = () => `pid=${runtime.pid}:time=${Math.floor(runtime.now() / 1000)}`;
-  const clear = () => runtime.write(resumeSequence(`${base()}:clear=1`, token));
+  const clear = () => runtime.write(resumeReport(token, runtime.pid, runtime.now()));
   const report = (_event: unknown, ctx: any) => {
     if (ctx?.mode !== "tui") return;
     const id = ctx.sessionManager?.getSessionId?.();
@@ -40,9 +34,9 @@ export function registerRexResume(pi: any, runtime: ResumeRuntime): void {
       clear();
       return;
     }
-    const argv = ["pi", "--session", id].map((arg) => Buffer.from(arg).toString("base64")).join(",");
-    const cwd = Buffer.from(ctx.cwd).toString("base64");
-    runtime.write(resumeSequence(`${base()}:argv=${argv}:cwd=${cwd}`, token));
+    runtime.write(resumeReport(token, runtime.pid, runtime.now(), {
+      argv: ["pi", "--session", id], cwd: ctx.cwd,
+    }));
   };
   pi.on("session_start", report);
   pi.on("session_info_changed", report);

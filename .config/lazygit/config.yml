@@ -12,10 +12,16 @@ gui:
       - "#89b4fa"
     selectedLineBgColor:
       - "#313244"
+    inactiveViewSelectedLineBgColor:
+      - "#6c7086"
     cherryPickedCommitBgColor:
       - "#45475a"
     cherryPickedCommitFgColor:
       - "#cba6f7"
+    markedBaseCommitFgColor:
+      - "#89b4fa"
+    markedBaseCommitBgColor:
+      - "#f9e2af"
     unstagedChangesColor:
       - "#f38ba8"
     defaultFgColor:
@@ -29,4 +35,4 @@ git:
     showGraph: always
   diffRenderers:
     - colorArg: always
-      command: delta --dark --paging=never
+      command: delta --paging=never

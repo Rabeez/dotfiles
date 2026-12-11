@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "instructions": ["{env:HOME}/dotfiles/custom_agent_stuff/instructions/artifact-delivery.md"],
   "autoupdate": false,
   "layout": "auto",
   "plugins": [

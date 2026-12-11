@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const hookPath = join(
   homedir(),
-  "dotfiles/scripts/tmux-scout-pi-hook.js",
+  "dotfiles/scripts/integrations/tmux/tmux-scout-pi-hook.js",
 );
 
 function runHook(payload: Record<string, unknown>): void {

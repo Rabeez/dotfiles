@@ -12,8 +12,16 @@ tmux*.log
 rust_tools.txt
 go_tools.txt
 custom_agent_stuff
+raycast_scripts
+docs
 
-# Pi is deployed file-by-file by scripts/setup_pi.sh, not Stow.
+# Pi is deployed file-by-file by scripts/system_setup/setup_pi.sh, not Stow.
 # Exclude runtime state and the source-side node_modules symlink as well.
 ^/\.pi(/|$)
 ^/\.config/pi(/|$)
+
+# Retained legacy Zsh plugin directories are not deployable configs.
+^/\.config/(fsh|fzf-tab)(/|$)
+
+# Repo-only documentation and its assets.
+^/docs

@@ -29,8 +29,8 @@
   },
   "colors": {
     "accent": "mauve",
-    "border": "blue",
-    "borderAccent": "lavender",
+    "border": "mauve",
+    "borderAccent": "mauve",
     "borderMuted": "surface2",
     "success": "green",
     "error": "red",

@@ -1,3 +1,4 @@
+import { UI_COLORS, UI_BACKGROUNDS } from "../lib/visual-polish/colors.ts";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -59,19 +60,19 @@ export function renderBtwEntry(entry: any, options: any, theme: any): any {
   const data = entry.data as BtwEntryData | undefined;
   if (!data?.question || !data.answer) return undefined;
 
-  const header = theme.bold(theme.fg("warning", "BTW / SIDE QUESTION"));
+  const header = theme.bold(theme.fg(UI_COLORS.warning, "BTW / SIDE QUESTION"));
   const details = options.expanded
-    ? theme.fg("dim", `${data.model} / ${new Date(data.timestamp).toLocaleString()}`)
+    ? theme.fg(UI_COLORS.subtle, `${data.model} / ${new Date(data.timestamp).toLocaleString()}`)
     : undefined;
-  const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+  const box = new Box(1, 1, (text) => theme.bg(UI_BACKGROUNDS.panel, text));
   const markdownTheme = getMarkdownTheme();
   box.addChild(new Text(header, 0, 0));
   box.addChild(new Spacer(1));
-  box.addChild(new Text(theme.bold(theme.fg("accent", "QUESTION")), 0, 0));
-  box.addChild(new Markdown(data.question, 0, 0, markdownTheme, { color: (text) => theme.fg("text", text) }));
+  box.addChild(new Text(theme.bold(theme.fg(UI_COLORS.primary, "QUESTION")), 0, 0));
+  box.addChild(new Markdown(data.question, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
   box.addChild(new Spacer(1));
-  box.addChild(new Text(theme.bold(theme.fg("success", "ANSWER")), 0, 0));
-  box.addChild(new Markdown(data.answer, 0, 0, markdownTheme, { color: (text) => theme.fg("text", text) }));
+  box.addChild(new Text(theme.bold(theme.fg(UI_COLORS.success, "ANSWER")), 0, 0));
+  box.addChild(new Markdown(data.answer, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
   if (details) {
     box.addChild(new Spacer(1));
     box.addChild(new Text(details, 0, 0));
