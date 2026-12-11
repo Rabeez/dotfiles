@@ -55,6 +55,12 @@ scripts/global_theme_switcher/local.sh
 /.config/fsh/
 /.config/fzf-tab/
 
+# TPM checkout; the OpenCode compatibility patch is tracked separately.
+/.config/tmux/plugins/tmux-scout/
+
+# Opaque Finder bookmarks are machine-specific; keep portable plists tracked.
+/scripts/backup_system/mac_system/backups/finder-favorites.plist
+
 # Homebrew runtime
 /.config/homebrew/
 
@@ -90,5 +96,7 @@ scripts/global_theme_switcher/local.sh
 /.config/ccusage
 /.pi/agent/lsp.runtime.json
 /.pi/agent/lsp.runtime.json.*.tmp
-/scripts/lib/__pycache__/
-/scripts/tests/__pycache__/
+
+# Python bytecode and cache directories at any depth.
+__pycache__/
+*.py[cod]

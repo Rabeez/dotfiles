@@ -26,4 +26,6 @@ configure
 `-- Pi: deploy files, install packages, patch, and check
 ```
 
-[Plugin setup](install_plugins.sh) checks out Zsh pins from their [manifest](../../.config/zsh/plugins.tsv), not from Homebrew. The tmux plugin gitlinks have no `.gitmodules`; use TPM rather than `git submodule update --init`. See the [Zsh guide](../../.config/zsh/README.md#repair-plugins) if its installed checkouts don't match the recipe.
+[Plugin setup](install_plugins.sh) checks out Zsh pins from their [manifest](../../.config/zsh/plugins.tsv), not from Homebrew. See the [Zsh guide](../../.config/zsh/README.md#repair-plugins) if the installed checkouts don't match the recipe.
+
+Use TPM for tmux plugins, not `git submodule update --init`. The `tmux-scout` checkout is local; run `install_plugins.sh` after installing it with TPM to apply the [OpenCode v2 patch](../integrations/tmux/tmux-scout-opencode-v2.patch). If the patch stops applying after an upstream update, setup leaves the checkout untouched and reports the conflict.

@@ -13,6 +13,6 @@ Stage and validate inputs + save rollback settings
 
 ## What needs manual attention
 
-- **Finder favorites:** restored only with the same home path and macOS major version. Bookmarks may still need re-pinning if drives or targets changed.
+- **Finder favorites:** `finder-favorites.plist` is a local archive, not a tracked preference snapshot. Transfer it privately if restoring to the same home path and macOS major version. If drives or targets changed, re-pin the affected favorites.
 - **Accounts and Guest User policy:** configure manually.
 - **Partial failure:** restore is not transactional. Use the rollback directory printed by the script under `~/.local/state/dotfiles/mac-restore/`. It records absent settings and preserves the previous Finder favorites archive when present. On the same Mac, use `defaults import DOMAIN /path/to/rollback/DOMAIN.plist` for a specific domain after replacing the placeholders. Do not import whole rollback domains on a different Mac.

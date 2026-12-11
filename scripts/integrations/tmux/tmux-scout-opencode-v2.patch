@@ -1,0 +1,235 @@
+diff --git a/scripts/setup/opencode.js b/scripts/setup/opencode.js
+index 24be0a90b15d923dacab428741227120dc68b6bd..e59858fb57b38564a7ca119e871a9bf828ac2109 100644
+--- a/scripts/setup/opencode.js
++++ b/scripts/setup/opencode.js
+@@ -26,10 +26,6 @@ function configCandidates() {
+   return [path.join(configDir(), 'opencode.json'), path.join(configDir(), 'config.json')]
+ }
+
+-function pluginRef() {
+-  return `file://${pluginPath()}`
+-}
+-
+ function expectedHookPathLine() {
+   return `const HOOK_PATH = ${JSON.stringify(HOOK_PATH)};`
+ }
+@@ -173,14 +169,36 @@ function isScoutPluginRef(value) {
+   return String(value || '').includes(PLUGIN_FILENAME)
+ }
+
+-function isManagedPluginRef(value) {
+-  return String(value || '') === pluginRef()
++// Drop any tmux-scout entry from a config's plugin lists. Handles both the v1
++// `plugin` key and the v2 `plugins` key so upgrades in either direction clean up.
++function pruneScoutRefs(configPath, config) {
++  if (!config) return false
++  let changed = false
++  for (const key of ['plugin', 'plugins']) {
++    const refs = config[key]
++    if (!Array.isArray(refs)) continue
++    const filtered = refs.filter(ref => !isScoutPluginRef(ref))
++    if (filtered.length === refs.length) continue
++    changed = true
++    if (filtered.length === 0) delete config[key]
++    else config[key] = filtered
++  }
++  if (changed) writeJson(configPath, config)
++  return changed
+ }
+
+ function buildPluginContent() {
+   return `${PLUGIN_MARKER}
+ // OpenCode event bridge for tmux-scout. It spawns the generic tmux-scout hook
+ // so events still work when the optional watchdog bridge is disabled.
++//
++// OpenCode v2 plugin contract: the default export must be a definition carrying a
++// stable \`id\` and a \`setup(ctx)\` function. The v1 shape (a bare default-exported
++// plugin function returning a hooks object) is rejected at load time with
++// "Plugin must export a default definition with an id and an effect or setup
++// function." Hooks move onto the domains that own them:
++//   v1 "event"     -> ctx.event.subscribe()
++//   v1 "shell.env" -> ctx.shell.hook("create.before")
+ import { spawnSync } from "child_process";
+
+ const HOOK_PATH = ${JSON.stringify(HOOK_PATH)};
+@@ -211,41 +229,43 @@ function subagentFields(properties) {
+   return properties && properties.agent_id ? { agent_id: properties.agent_id } : {};
+ }
+
+-export default async () => {
+-  const msgRoles = new Map();
+-  const assistantTextBySession = new Map();
+-  const userTextBySession = new Map();
+-  const sessionCwd = new Map();
+-  const sessionTitle = new Map();
+-  const childSessions = new Set();
+-
+-  function clearSessionMessageState(sessionID) {
+-    for (const [messageID, meta] of msgRoles) {
+-      if (meta.sessionID !== sessionID) continue;
+-      msgRoles.delete(messageID);
+-      assistantTextBySession.delete(messageID);
+-      userTextBySession.delete(messageID);
++
++export default {
++  id: "tmux-scout.opencode",
++  async setup(ctx) {
++    const msgRoles = new Map();
++    const assistantTextBySession = new Map();
++    const userTextBySession = new Map();
++    const sessionCwd = new Map();
++    const sessionTitle = new Map();
++    const childSessions = new Set();
++
++    function clearSessionMessageState(sessionID) {
++      for (const [messageID, meta] of msgRoles) {
++        if (meta.sessionID !== sessionID) continue;
++        msgRoles.delete(messageID);
++        assistantTextBySession.delete(messageID);
++        userTextBySession.delete(messageID);
++      }
+     }
+-  }
+
+-  function textPart(store, messageID, partID, text) {
+-    let parts = store.get(messageID);
+-    if (!parts) {
+-      parts = new Map();
+-      store.set(messageID, parts);
++    function textPart(store, messageID, partID, text) {
++      let parts = store.get(messageID);
++      if (!parts) {
++        parts = new Map();
++        store.set(messageID, parts);
++      }
++      if (text) parts.set(partID, text);
++      else parts.delete(partID);
++      return Array.from(parts.values()).map(v => String(v || "").trim()).filter(Boolean).join("\\n");
+     }
+-    if (text) parts.set(partID, text);
+-    else parts.delete(partID);
+-    return Array.from(parts.values()).map(v => String(v || "").trim()).filter(Boolean).join("\\n");
+-  }
+
+-  function toolName(raw) {
+-    const value = String(raw || "Tool");
+-    return value.charAt(0).toUpperCase() + value.slice(1);
+-  }
++    function toolName(raw) {
++      const value = String(raw || "Tool");
++      return value.charAt(0).toUpperCase() + value.slice(1);
++    }
+
+-  return {
+-    "event": async ({ event }) => {
++    const handleEvent = async (event) => {
+       try {
+         const t = event.type;
+         const p = event.properties || {};
+@@ -404,14 +424,24 @@ export default async () => {
+           runHook(makePayload("PostToolUse", p.sessionID, sessionCwd.get(p.sessionID), extra));
+         }
+       } catch {}
+-    },
+-    "shell.env": async (_input, output) => {
+-      output.env.TMUX_SCOUT_ACTIVE = "1";
++    };
++
++    const controller = new AbortController();
++    void (async () => {
++      for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
++        handleEvent(event);
++      }
++    })();
++
++    await ctx.shell.hook("create.before", (event) => {
++      event.env.TMUX_SCOUT_ACTIVE = "1";
+       for (const key of ENV_KEYS) {
+-        if (process.env[key]) output.env["TMUX_SCOUT_" + key] = process.env[key];
++        if (process.env[key]) event.env["TMUX_SCOUT_" + key] = process.env[key];
+       }
+-    }
+-  };
++    });
++
++    return () => controller.abort();
++  }
+ };
+ `
+ }
+@@ -426,22 +456,13 @@ function install() {
+   }
+
+   writeAtomic(pluginPath(), buildPluginContent())
+-  const plugins = Array.isArray(config.plugin) ? config.plugin.filter(ref => !isScoutPluginRef(ref)) : []
+-  plugins.push(pluginRef())
+-  config.plugin = plugins
+-  writeJson(configPath, config)
+
+-  for (const candidate of configCandidates()) {
+-    if (candidate === configPath) continue
+-    const other = otherConfigs.get(candidate)
+-    if (!other || !Array.isArray(other.plugin)) continue
+-    const filtered = other.plugin.filter(ref => !isScoutPluginRef(ref))
+-    if (filtered.length !== other.plugin.length) {
+-      if (filtered.length === 0) delete other.plugin
+-      else other.plugin = filtered
+-      writeJson(candidate, other)
+-    }
+-  }
++  // OpenCode v2 auto-discovers plugin files under ~/.config/opencode/plugins, so
++  // the file needs no config entry. v2 also *rejects* absolute file paths in the
++  // config plugin array ("configured plugin path must be a directory"), so stop
++  // adding one and instead prune the stale ref older installs wrote.
++  pruneScoutRefs(configPath, config)
++  for (const [candidate, other] of otherConfigs) pruneScoutRefs(candidate, other)
+
+   return { results: [{ event: 'plugin', action: 'installed' }], path: pluginPath() }
+ }
+@@ -449,41 +470,25 @@ function install() {
+ function uninstall() {
+   let removed = false
+   for (const candidate of configCandidates()) {
+-    const config = readJson(candidate)
+-    if (!config || !Array.isArray(config.plugin)) continue
+-    const filtered = config.plugin.filter(ref => !isScoutPluginRef(ref))
+-    if (filtered.length !== config.plugin.length) {
+-      removed = true
+-      if (filtered.length === 0) delete config.plugin
+-      else config.plugin = filtered
+-      writeJson(candidate, config)
+-    }
++    if (pruneScoutRefs(candidate, readJson(candidate))) removed = true
+   }
+   try { fs.unlinkSync(pluginPath()); removed = true } catch (_) {}
+   return { results: [{ event: 'plugin', action: removed ? 'removed' : 'not_found' }] }
+ }
+
+ function status() {
+-  let referenced = false
+-  for (const candidate of configCandidates()) {
+-    const config = readJson(candidate)
+-    if (config && Array.isArray(config.plugin) && config.plugin.some(isManagedPluginRef)) {
+-      referenced = true
+-      break
+-    }
+-  }
+   const pluginFile = pluginPath()
+   const pluginExists = fs.existsSync(pluginFile)
+   const pluginContent = pluginExists ? fs.readFileSync(pluginFile, 'utf-8') : ''
+   const hasMarker = pluginExists && pluginContent.includes(PLUGIN_MARKER)
+   const hasExpectedHookPath = pluginExists && pluginContent.includes(expectedHookPathLine())
+-  const hasPlugin = hasMarker && hasExpectedHookPath
+-  const installed = referenced && hasPlugin
++  // No config reference is required: OpenCode v2 auto-discovers plugin files in
++  // the plugins dir, and rejects absolute file paths in the config plugin array.
++  const installed = hasMarker && hasExpectedHookPath
+   const missing = []
+   if (!pluginExists || !hasMarker) missing.push('plugin file')
+   if (hasMarker && !hasExpectedHookPath) missing.push('plugin hook path')
+-  if (!referenced) missing.push('managed config plugin ref')
+-  return { installed: installed ? 1 : 0, total: 1, missing, path: pluginPath() }
++  return { installed: installed ? 1 : 0, total: 1, missing, path: pluginFile }
+ }
+
+ module.exports = { install, uninstall, status, stripJsonComments }
