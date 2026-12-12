@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 806" role="img" aria-labelledby="title desc">
+  <title id="title">Six editable conceptual layouts</title>
+  <desc id="desc">Small examples of a concept map, a service journey, an aligned comparison, a stack, a feedback loop, and a system boundary. Each is a named group with its own artwork and labels.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0l8 4-8 4z" fill="#3d6d68"/></marker>
+  </defs>
+  <style>
+    text{font:15px system-ui,sans-serif;fill:#203c38}
+    .title{font-size:22px;font-weight:700}.note{font-size:14px;fill:#46635e}.middle{text-anchor:middle}.bold{font-weight:650}
+    .card{fill:#fffdfa;stroke:#dddfd6;stroke-width:1.5}.block{fill:#e3efe8;stroke:#78a096;stroke-width:1.5}
+    .accent{fill:#c5e5d4;stroke:#3d6d68;stroke-width:1.5}.quiet{fill:#f0eee5;stroke:#c6c7b9;stroke-width:1.5}
+    .rule{fill:none;stroke:#78928a;stroke-width:1.5}.edge{fill:none;stroke:#3d6d68;stroke-width:2;marker-end:url(#arrow)}
+  </style>
+  <rect width="1040" height="806" fill="#f4f1e8"/>
+  <g id="concept-map" transform="translate(20 20)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">Concept map</text><text class="note" x="20" y="55">One concept, with a named link between branches</text>
+    <path class="rule" d="M245 112v18m-146 0h292M99 130v34m146-34v34m146-34v34"/>
+    <rect class="accent" x="173" y="76" width="144" height="36" rx="8"/><text class="middle bold" x="245" y="99">Service access</text>
+    <rect class="block" x="38" y="164" width="122" height="34" rx="7"/><text class="middle" x="99" y="186">Find a slot</text>
+    <rect class="block" x="184" y="164" width="122" height="34" rx="7"/><text class="middle" x="245" y="186">Get there</text>
+    <rect class="block" x="330" y="164" width="122" height="34" rx="7"/><text class="middle" x="391" y="186">Check in</text>
+    <path class="edge" d="M99 199v17h292v-16"/><rect x="168" y="203" width="154" height="27" fill="#fffdfa"/><text class="note middle" x="245" y="221">booking ID required</text>
+  </g>
+  <g id="journey-lanes" transform="translate(530 20)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">Journey lanes</text><text class="note" x="20" y="55">Stages align with what the visitor and team do</text>
+    <rect class="accent" x="124" y="78" width="344" height="39" rx="7"/>
+    <path class="rule" d="M239 79v147m115-147v147M20 169h448"/>
+    <g class="middle"><text x="181" y="103">1 · Arrive</text><text x="296" y="103">2 · Check in</text><text x="411" y="103">3 · Collect</text>
+      <text x="181" y="150">Find desk</text><text x="296" y="150">Show ID</text><text x="411" y="150">Receive kit</text>
+      <text x="181" y="202">Post signs</text><text x="296" y="202">Verify ID</text><text x="411" y="202">Log pickup</text></g>
+    <text class="bold" x="20" y="150">Visitor</text><text class="bold" x="20" y="202">Team</text>
+  </g>
+  <g id="paired-comparison" transform="translate(20 282)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">Aligned comparison</text><text class="note" x="20" y="55">Keep the comparison rows fixed across options</text>
+    <rect class="quiet" x="171" y="76" width="139" height="145" rx="9"/><rect class="block" x="319" y="76" width="139" height="145" rx="9"/>
+    <path class="rule" d="M20 117h438m-438 52h438"/>
+    <g class="bold"><text x="20" y="151">Where it goes</text><text x="20" y="203">Who receives it</text></g>
+    <g class="middle"><text class="bold" x="241" y="103">Today</text><text class="bold" x="389" y="103">Proposed</text>
+      <text x="241" y="151">Shared inbox</text><text x="389" y="151">Intake form</text><text x="241" y="203">Any agent</text><text x="389" y="203">Duty agent</text></g>
+  </g>
+  <g id="layer-stack" transform="translate(530 282)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">Layer stack</text><text class="note" x="20" y="55">The underlying layers support the visible one</text>
+    <path class="quiet" d="M51 186l102-27 109 27-109 28z"/><path class="block" d="M51 148l102-27 109 27-109 28z"/><path class="accent" d="M51 110l102-27 109 27-109 28z"/>
+    <path class="rule" d="M262 110h28m-28 38h28m-28 38h28"/>
+    <text x="300" y="115">Public portal</text><text x="300" y="153">Routing rules</text><text x="300" y="191">Service directory</text>
+  </g>
+  <g id="feedback-loop" transform="translate(20 544)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">Feedback loop</text><text class="note" x="20" y="55">Name what returns, not just that work repeats</text>
+    <path class="edge" d="M151 113h37"/><path class="edge" d="M305 113h37"/><path class="edge" d="M399 136v44H94v-42"/>
+    <rect class="accent" x="38" y="90" width="112" height="46" rx="8"/><rect class="block" x="190" y="90" width="114" height="46" rx="8"/><rect class="block" x="344" y="90" width="112" height="46" rx="8"/>
+    <g class="middle"><text x="94" y="119">Plan</text><text x="247" y="119">Pilot</text><text x="400" y="119">Review</text><text class="note" x="245" y="206">Findings inform the next plan</text></g>
+  </g>
+  <g id="system-boundary" transform="translate(530 544)">
+    <rect class="card" width="490" height="242" rx="16"/>
+    <text class="title" x="20" y="32">System boundary</text><text class="note" x="20" y="55">Show who owns each step and where a request goes</text>
+    <rect class="quiet" x="167" y="80" width="303" height="140" rx="10"/><text class="note" x="183" y="104">Service team</text>
+    <rect class="block" x="20" y="140" width="103" height="46" rx="8"/><rect class="accent" x="184" y="140" width="106" height="46" rx="8"/><rect class="block" x="344" y="140" width="105" height="46" rx="8"/>
+    <path class="edge" d="M124 163h58"/><path class="edge" d="M291 163h51"/>
+    <g class="middle"><text x="72" y="169">Resident</text><text x="237" y="169">Intake</text><text x="396" y="169">Queue</text><text class="note" x="150" y="134">submits</text><text class="note" x="317" y="134">routes</text></g>
+  </g>
+</svg>

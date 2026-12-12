@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 370" role="img" aria-labelledby="title desc">
+  <title id="title">Two editable studies for technical illustrations</title>
+  <desc id="desc">A close-up of a seal seated in a connector and a matched pair showing how a shelf blocks a filter’s removal. Both are schematic.</desc>
+  <style>
+    text{font:14px system-ui,sans-serif;fill:#213c39}.title{font-size:21px;font-weight:700}.note{fill:#45635d}.center{text-anchor:middle}
+    .card{fill:#fffdfa;stroke:#dfdfd6}.body{fill:#a7c6bd;stroke:#345d55;stroke-width:2}.cut{fill:#5c8277;stroke:#345d55;stroke-width:2}
+    .part{fill:#c7e4d8;stroke:#345d55;stroke-width:2}.focus{fill:#d58a5a;stroke:#804022;stroke-width:2}.lead{fill:none;stroke:#345d55;stroke-width:1.5}.ghost{fill:none;stroke:#804022;stroke-width:1.5;stroke-dasharray:5 4}
+  </style>
+  <rect width="880" height="370" fill="#f4f1e8"/>
+  <g id="detail-inset" transform="translate(18 18)">
+    <rect class="card" width="412" height="334" rx="15"/>
+    <text class="title" x="22" y="35">Show a detail in context</text>
+    <text class="note" x="22" y="58">The seal sits inside the connector.</text>
+    <path class="body" d="M35 167h48v-12h75v54H83v-12H35z"/><path class="cut" d="M126 155h32v54h-32z"/>
+    <path d="M137 168h21v28h-21z" fill="#fffdfa"/><rect class="focus" x="137" y="168" width="8" height="28" rx="2"/>
+    <rect class="ghost" x="128" y="158" width="36" height="48" rx="4"/><path class="ghost" d="M164 158l37-28m-37 76 37 27"/>
+    <rect x="201" y="109" width="187" height="142" rx="9" fill="#edf3ed" stroke="#829e93"/>
+    <path class="cut" d="M218 143h151v22h-37v18h-35v-18h-79zm0 83h151v-22h-37v-12h-35v12h-79z"/>
+    <path class="focus" d="M298 165h33v39h-33z"/><path class="lead" d="M319 189h53v74h-42"/>
+    <text x="232" y="269">Seal in groove</text><text class="note" x="32" y="244">Connector</text><text class="note" x="22" y="312">Enlarged section · schematic</text>
+  </g>
+  <g id="matched-states" transform="translate(450 18)">
+    <rect class="card" width="412" height="334" rx="15"/>
+    <text class="title" x="22" y="35">Show what blocks removal</text>
+    <text class="note" x="22" y="58">Same housing, shelf, and viewpoint in both views.</text>
+    <g id="seated" transform="translate(35 0)">
+      <rect class="body" x="0" y="121" width="146" height="15" rx="3"/>
+      <path class="body" d="M13 203h26v36h68v-36h26v61H13z"/>
+      <rect class="part" x="43" y="179" width="60" height="59" rx="5"/><path class="lead" d="M57 191h32m-32 10h32m-32 10h32"/>
+      <text class="center" x="73" y="292">Seated</text>
+    </g>
+    <g id="blocked" transform="translate(230 0)">
+      <rect class="body" x="0" y="121" width="146" height="15" rx="3"/>
+      <path class="ghost" d="M43 117V83h60v34"/>
+      <path class="body" d="M13 203h26v36h68v-36h26v61H13z"/>
+      <rect class="focus" x="43" y="136" width="60" height="59" rx="5"/><path class="lead" d="M57 150h32m-32 10h32m-32 10h32"/>
+      <circle cx="103" cy="136" r="4" fill="#804022"/><path class="lead" d="M106 138l17 17h18"/>
+      <text x="111" y="176">Contact</text><text class="center" x="73" y="292">Partway out</text>
+    </g>
+    <text class="note" x="22" y="312">Dashed outline: travel still needed · schematic</text>
+  </g>
+</svg>

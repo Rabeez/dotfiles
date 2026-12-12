@@ -2,7 +2,7 @@
 
 Draw and review polished SVG illustrations, from people in action to technical cutaways. See [SKILL.md](SKILL.md).
 
-**Dependencies:** Python 3 for SVG checks, a browser for visual review, and optionally Node.js for the bundled drawing helpers. Works offline without other skills or an image model.
+**Dependencies:** Python 3 for SVG checks, a browser for visual review, and optionally Node.js for the bundled drawing helpers. The [composition recipes and specimens](references/svgdiagram.md) are bundled locally. The drawing and review workflow needs no gallery, hosted service, or image model.
 
 **QA:** Check the SVG, inspect it at delivery size and magnify joints and contact seams. Revise and render again until both checks pass.
 

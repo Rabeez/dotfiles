@@ -1,7 +1,7 @@
 ---
 name: html-presentation
 description: Create, redesign, or review audience-ready HTML slide decks and storyboards. Use for answer-first storytelling, per-slide exhibit selection, cohesive art direction, fullscreen presentation, and Playwright screenshot QA. Not for standalone charts, diagrams, illustrations, or websites.
-compatibility: Requires data-viz, diagramming, illustrations, and Playwright MCP; system Python 3 serves local QA. Graphviz is needed for diagram production.
+compatibility: Requires data-viz, diagramming, illustrations, and Playwright MCP; system Python 3 serves local QA. Graphviz is needed only for DOT diagrams.
 ---
 
 # HTML presentation

@@ -1,35 +1,23 @@
 ---
 name: diagramming
-description: "Create, revise, or review Graphviz diagrams for documentation: process and data flows, architecture, dependencies, sequences, states, and simple entity relationships. Use for layout, visual conventions, concise labels, and rendered review; not statistical charts."
+description: Create, revise, or review conceptual and technical diagrams: concept maps, frameworks, journeys, comparisons, timelines, layers, architecture, flows, states, and dependencies. Choose layouts by relationship and render with a suitable SVG template, local SVG, or Graphviz. Not for statistical charts or scene illustration.
 license: MIT
-compatibility: Requires Graphviz (dot on PATH).
+compatibility: Self-contained offline references and SVG templates. Browser for rendered review; Graphviz and Python 3 only for the DOT workflow and its QA.
 ---
 
 # Diagramming
 
-First run `command -v dot >/dev/null 2>&1`. If it fails, stop before editing or rendering and reply only: `Graphviz (dot) was not found on PATH.` Don't install it or switch renderers.
+Show one relationship the reader needs to understand. A diagram uses position, grouping, labels, or connectors to explain a model. Use `illustrations` when recognizable scenes, poses, objects, or physical geometry carry the explanation; use `data-viz` when lengths, positions, angles, or areas encode measured or computed values. In a hybrid, design the diagram’s structure here and use the other skill for its part.
 
-## Give the structure a job
+1. **State the takeaway and model the relationships.** Identify what is ordered, grouped, nested, compared, or connected. Say what each arrow, boundary, axis, gap, or size means. Mark uncertain or planned elements without implying observed fact.
+2. **Choose the visual layout before the renderer.** Use the [conceptual layout taxonomy](references/conceptual-layouts.md) and the [bundled editable SVG layout atlas](assets/concept-layouts.svg). For important or ambiguous diagrams, compare two layouts and choose the one that makes the main relationship easiest to read at delivery size. The references and templates are local; don’t fetch inspiration or use a hosted template renderer.
+3. **Pick the renderer for this diagram.** Adapt a bundled SVG template if its structure fits. Author local SVG for exact spatial or metaphorical layout, aligned panels, or custom annotation. Use Graphviz when connectivity, ranking, or routing is the hard part: trees, dependency maps, branching flows, states, or system boundaries. The same concept can work in more than one renderer. Honor a requested format and established project conventions; check `command -v dot` only if using DOT. See [SVG and template workflows](references/svg-workflows.md) or [Graphviz notes](references/graphviz.md).
+4. **Design the reading path.** Align peers, group real boundaries, reserve room for long labels, and keep branches and return paths away from the focal path. Use a restrained accent, concise direct labels, and cues other than color. Use short action phrases for steps and nouns for objects. If a large diagram is unreadable at its target width, split it into an overview and detail views rather than shrinking it.
+5. **Render, check, and hand off.** Open the actual export at its delivery size and a narrow width if relevant. Follow the reading path, trace connections, and check that direction, overlap, spacing, and relative sizes imply only what the source supports. Check label fit, arrowheads, clipping, contrast, and the host background. For DOT, also run [diagram QA](scripts/diagram_qa.py) against the export; for SVG, follow the [SVG checks](references/svg-workflows.md#review-the-actual-export). Fix defects in the source and rerender. Keep editable source next to the export and supply meaningful alt text.
 
-Show the path, boundary, dependency, or change the reader came to understand. Follow nearby diagrams' conventions and keep terms, shapes, and line meanings consistent across the suite.
+## Technical relationships
 
-- **Process or data flow:** Use rounded boxes for steps, diamonds for real decisions, and directed arrows. Label decisions on their outgoing edges (`Yes` / `No`, or the actual conditions). Name moving data on the edge only if it matters. Use a cylinder only for an actual persistent store if that distinction helps.
-- **Architecture or dependency:** Group real boundaries or related components, not each box. Decide what an arrow means (“calls”, “depends on”, “publishes to”) and keep that direction consistent. Use a plain line for a genuinely undirected relationship or annotation.
-- **Sequence:** Put participants across the top and time downward. Use quiet vertical lifelines and one horizontal message arrow per row. Use dashed returns if useful; omit routine acknowledgments unless the ordering matters.
-- **State or entity relationship:** Use short state names and put transition triggers on arrows. For entities, label relationships and show cardinality only where it answers a question. Borrow UML notation sparingly; don't mix symbol systems without a reason.
-
-## Lay out the reading path
-
-Start top to bottom for short flows, and left to right for larger flows on wide pages. Let the subject override that default (time still goes down in a sequence diagram). Keep the main path straight, align peers, give branches room, and route back edges away from it. Judge width at the actual embed size, not just when zoomed in.
-
-For a massive flow, prefer a small overview linked to phase diagrams. If one continuous diagram is essential, fold a long, mostly linear path into numbered alternating rows: start top left, turn down at the right edge, return left, turn down, then continue right. Make turns obvious with aligned connectors and arrowheads. Don't fold a tangled network.
-
-## Style and labels
-
-Use readable dark text, modest corner rounding, pale fills, and one accent for the focal path or entry point. A rounded dashed outline with a lightly tinted, optionally translucent fill works for a conceptual group; use a quiet solid outline for a real phase or boundary unless the suite uses another convention. Don't rely on color alone or reuse a line style for unrelated meanings in one diagram.
-
-Use short action phrases for steps and short nouns for objects. Name what differs; don't narrate every arrow. Put caveats and instructions in the surrounding docs. Prefer direct labels over a legend; add a small key using the actual marks only for recurring distinctions readers can't infer. Use descriptive alt text and a short handoff, not a second explanation of the diagram.
-
-## Render and check
-
-Render the `.dot` source, then run [diagram QA](scripts/diagram_qa.py) on the PNG or SVG at its intended embed width (and a narrow width if relevant). Investigate warnings instead of lowering the thresholds to pass. Open the actual export: trace the flow and look for crossings, detached labels, crunched arrows, clipping, weak contrast, and unreadable text. Fix issues and rerun both checks. Keep editable source beside the export. See [Graphviz notes](references/graphviz.md) for commands.
+- **Process or data flow:** Steps are usually boxes; reserve diamonds for real decisions and label outgoing conditions. Label what moves only when it matters. Use cylinders only when distinguishing persistent storage helps.
+- **Architecture or dependency:** Group real boundaries. Define edge direction (calls, depends on, publishes to) and label changes of meaning. Use plain lines for genuinely undirected associations. Start short flows top to bottom and wider flows left to right unless the material suggests a better reading order.
+- **Sequence:** Put participants across the top and time downward. Draw one message per row with quiet lifelines. Use dashed returns when useful; omit acknowledgments unless their order matters.
+- **State or entity relationships:** Name states and label transition triggers. Name entity relationships and show cardinality when it answers a question. Use formal notation consistently, not as decoration.

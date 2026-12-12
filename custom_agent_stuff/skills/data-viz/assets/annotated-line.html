@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annotated line · chart layout specimen</title>
+<link rel="icon" href="data:,">
+<style>
+  body{margin:0;background:#f4f1e8;color:#203c38;font:16px/1.45 system-ui,sans-serif}
+  main{max-width:960px;margin:28px auto;padding:0 16px}
+  h1{font-size:clamp(1.45rem,4vw,2.1rem);margin:0 0 4px;line-height:1.15}
+  p{margin:0 0 16px;color:#46635e}
+  .figure{display:grid;grid-template-columns:minmax(0,3fr) minmax(170px,1fr);align-items:center;gap:18px;background:#fffdfa;border:1px solid #dddfd6;border-radius:14px;padding:12px}
+  svg{width:100%;display:block;overflow:visible}svg text{fill:#29443f;font:13px system-ui,sans-serif}
+  ol{padding:0;margin:0;list-style:none;display:grid;gap:10px}
+  li{background:#e7f0e8;border-radius:8px;padding:9px;display:grid;grid-template-columns:1.6em 1fr;gap:8px}
+  li b{font-size:14px}li small{display:block;color:#385750}
+  .key{background:#285d53;color:white;border-radius:100%;text-align:center;align-self:start}
+  footer{margin-top:10px;color:#46635e;font-size:14px}
+  @media(max-width:620px){.figure{grid-template-columns:1fr;gap:8px}main{margin-top:16px}}
+</style>
+<main>
+  <h1>Pickup wait times rose during the pilot</h1>
+  <p>Median minutes by month · fictional example</p>
+  <div class="figure">
+    <svg id="plot" role="img" aria-labelledby="plot-title plot-desc"></svg>
+    <ol id="notes" aria-label="Events shown on the line"></ol>
+  </div>
+  <footer>Fictional data to demonstrate layout. These notes identify timing, not causation.</footer>
+</main>
+<script>
+  const rows = [['Jan',12],['Feb',13],['Mar',11],['Apr',19],['May',22],['Jun',18],['Jul',16],['Aug',15]];
+  const events = [{month:'Apr',label:'Pilot opens'},{month:'Jun',label:'Second desk opens'}];
+  const plot = document.querySelector('#plot');
+  const notes = document.querySelector('#notes');
+  function draw() {
+    const width = Math.round(plot.clientWidth) || 600;
+    const height = width < 445 ? 226 : 280;
+    const left = 33, right = width - 20, top = 20, bottom = height - 34;
+    const max = Math.max(20, Math.ceil(Math.max(...rows.filter(d => Number.isFinite(d[1])).map(d => d[1])) / 10) * 10);
+    const x = i => left + (i + 0.5) / rows.length * (right - left);
+    const y = v => bottom - v / max * (bottom - top);
+    const ticks = Array.from({length:4}, (_, i) => i * max / 3);
+    plot.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    plot.replaceChildren(); notes.replaceChildren();
+    const add = (tag, attrs, text) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+      if (text !== undefined) node.textContent = text;
+      plot.append(node);
+    };
+    add('title',{id:'plot-title'},'Median pickup wait by month, in minutes');
+    add('desc',{id:'plot-desc'},rows.map(([m, v]) => `${m}: ${Number.isFinite(v) ? v : 'not recorded'}`).join('; '));
+    for (const v of ticks) {
+      add('path',{d:`M${left} ${y(v)}H${right}`,stroke:'#cad8d0',fill:'none'});
+      add('text',{x:left-7,y:y(v)+4,'text-anchor':'end'},Number(v.toFixed(1)));
+    }
+    let path = '', pen = false;
+    rows.forEach(([month, value], i) => {
+      if (width >= 365 || i % 2 === 0 || i === rows.length - 1) {
+        add('text',{x:x(i),y:bottom+23,'text-anchor':'middle'},month);
+      }
+      if (!Number.isFinite(value)) { pen = false; return; }
+      path += `${pen ? 'L' : 'M'}${x(i)} ${y(value)} `; pen = true;
+    });
+    add('path',{id:'series',d:path,fill:'none',stroke:'#285d53','stroke-width':2.7,'stroke-linejoin':'round'});
+    rows.forEach(([, value], i) => {
+      if (Number.isFinite(value)) add('circle',{cx:x(i),cy:y(value),r:3,fill:'#285d53'});
+    });
+    for (const {month, label} of events) {
+      const i = rows.findIndex(row => row[0] === month);
+      if (i < 0 || !Number.isFinite(rows[i][1])) continue;
+      const v = rows[i][1], n = notes.children.length + 1;
+      add('circle',{cx:x(i),cy:y(v),r:10,fill:'#285d53',stroke:'#fffdfa','stroke-width':1.5});
+      add('text',{x:x(i),y:y(v)+4,'text-anchor':'middle',style:'fill:white;font-weight:700'},n);
+      const item = document.createElement('li');
+      const key = document.createElement('span'); key.className = 'key'; key.textContent = n;
+      const text = document.createElement('div');
+      const title = document.createElement('b'); title.textContent = label;
+      const value = document.createElement('small'); value.textContent = `${month} · ${v} min`;
+      text.append(title,value); item.append(key,text); notes.append(item);
+    }
+  }
+  new ResizeObserver(draw).observe(plot.parentElement);
+  draw();
+</script>
+</html>

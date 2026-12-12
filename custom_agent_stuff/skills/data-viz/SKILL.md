@@ -17,7 +17,7 @@ Before chart work in the Python workflow, look in the working directory and its 
 
 Use the project's configured manager (`pixi run` or `uv run`; add missing dependencies with `pixi add` or `uv add`). Never install into system Python or create an ad hoc environment to bypass preflight.
 
-**Make the chart do the explaining.** Give it one main question and make the marks that answer it easy to see. Give each panel a distinct job; align units, scales, ordering, and colors for comparisons.
+**Make the chart do the explaining.** Give it one main question and make the marks that answer it easy to see. Give each panel a distinct job; align units, scales, ordering, and colors for comparisons. Use the [bundled chart layout recipes and worked example](references/chart-layouts.md) for inspiration offline. Borrow the layout, not the values or rendered marks: build the actual chart from source data with the project’s charting workflow. Don’t fetch gallery assets or use a hosted chart template renderer.
 
 ## Choose and verify the view
 
