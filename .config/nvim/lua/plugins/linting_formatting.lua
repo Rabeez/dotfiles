@@ -49,6 +49,19 @@ return {
       formatters = {
         odinfmt = { command = "odinfmt", args = { "-stdin" }, stdin = true },
         djlint = { prepend_args = { "--indent", "2" } },
+        mdformat = {
+          condition = function(_, ctx)
+            -- The stock mdformat parser rewrites YAML delimiters as horizontal rules.
+            local first_line = vim.api.nvim_buf_get_lines(ctx.buf, 0, 1, false)[1] or ""
+            if not first_line:match("^%-%-%-%s*$") then
+              return true
+            end
+            local parser = vim.treesitter.get_parser(ctx.buf, "markdown", { error = false })
+            local tree = parser and parser:parse()[1]
+            local first_node = tree and tree:root():named_child(0)
+            return first_node ~= nil and first_node:type() ~= "minus_metadata"
+          end,
+        },
         injected = {
           options = {
             lang_to_ext = {
