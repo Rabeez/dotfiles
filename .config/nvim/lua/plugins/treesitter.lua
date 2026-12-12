@@ -19,6 +19,7 @@ local languages = {
   "toml",
   "markdown",
   "markdown_inline",
+  "latex",
   "sql",
   "gitignore",
   "typst",

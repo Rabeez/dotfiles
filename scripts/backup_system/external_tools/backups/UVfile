@@ -1,1 +1,2 @@
-# UVfile — installed via `uv tool install <package>`
+# Installed packages (one per line)
+pylatexenc

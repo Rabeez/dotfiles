@@ -12,7 +12,11 @@ return {
     dependencies = { "nvim-treesitter/nvim-treesitter" },
     ---@module 'render-markdown'
     ---@type render.md.UserConfig
-    opts = { heading = { width = "block" } },
+    opts = {
+      heading = { width = "block" },
+      -- Keep front matter readable as YAML, including list markers and quoted links.
+      yaml = { enabled = false },
+    },
   },
   {
     "stevearc/conform.nvim",
