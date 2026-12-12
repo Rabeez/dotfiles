@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { getPackageDir } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { Markdown, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { installMarkdownLineNumbers, installUserMessageFrames, answerSeparators, DiagnosticNotices } from "../lib/visual-polish/transcript.ts";
 import { ActivitySummary } from "../lib/visual-polish/activity.ts";
+import { UI_COLORS } from "../lib/visual-polish/colors.ts";
+import { installWorkflowSourcePresentation } from "../lib/visual-polish/workflow-source.ts";
 import { contextPressureToken, quotaPressureToken, usagePercentLabel } from "../lib/visual-polish/usage-colors.ts";
 import { providerUsageDetailToken, summarizeProviderUsage } from "../lib/visual-polish/provider-usage.ts";
 
@@ -14,7 +16,7 @@ const { UserMessageComponent } = await import(pathToFileURL(join(getPackageDir()
 const mocha = loadThemeFromPath(new URL("../themes/catppuccin-neutral-mocha.json", import.meta.url).pathname, "truecolor");
 const latte = loadThemeFromPath(new URL("../themes/catppuccin-neutral-latte.json", import.meta.url).pathname, "truecolor");
 before(() => { initTheme(undefined, false); setThemeInstance(mocha); });
-const plain = (component: any, width = 80) => component.render(width).map(stripTerminalSequences);
+const plain = (component: { render(width: number): readonly string[] }, width = 80) => component.render(width).map(stripTerminalSequences);
 
 test("user prompts have rounded muted frames, no nested frames on redraw or rebuild", () => {
   const original = UserMessageComponent.prototype.render;
@@ -63,6 +65,83 @@ test("plain-text examples aren't numbered; real code is framed and numbered", ()
     assert.match(text, /2 │ const b/);
     assert.doesNotMatch(text, /```/);
     for (const width of [12, 20, 80]) assert.ok(code.render(width).every((line: string) => visibleWidth(line) <= width));
+  } finally { restore(); }
+});
+
+const assistantReply = (text: string, content: any[] = []): any => ({
+  role: "assistant", content: [{ type: "text", text }, ...content],
+});
+const leftClick = (y: number, width = 80) => ({ type: "click", button: "left", x: 4, y, screenX: 4, screenY: y, width, height: 20, shift: false, alt: false, ctrl: false } as const);
+
+test("workflow drafts stay muted, then reveal source on header click without rewriting the reply", () => {
+  const original = AssistantMessageComponent.prototype.updateContent;
+  let theme = mocha;
+  const restore = installWorkflowSourcePresentation(() => theme);
+  try {
+    const assistant = new AssistantMessageComponent();
+    const draft = "Intro\n\n```js workflow\nconst plan = 1;";
+    for (const text of [draft, draft + "\nreturn plan;", draft + "\n``` "]) {
+      assistant.updateContent(assistantReply(text), true);
+      const rows = plain(assistant);
+      const row = rows.findIndex((line) => line.includes("Preparing workflow"));
+      assert.ok(row >= 0);
+      assert.ok(assistant.render(80)[row]?.includes(theme.fg(UI_COLORS.muted, " Preparing workflow…")));
+      assert.equal(assistant.handleMouse(leftClick(row)), undefined);
+      assert.doesNotMatch(rows.join("\n"), /const plan|return plan|Workflow source/);
+    }
+    const text = draft + "\n```\n\nAfter the fence";
+    const reply = assistantReply(text, [{ type: "toolCall", name: "subagent", id: "workflow", arguments: { workflow: true } }]);
+    assistant.updateContent(reply, false);
+    const collapsed = plain(assistant);
+    const row = collapsed.findIndex((line) => line.includes("Workflow source"));
+    assert.ok(row > collapsed.findIndex((line) => line.includes("Intro")));
+    assert.ok(row < collapsed.findIndex((line) => line.includes("After the fence")));
+    assert.doesNotMatch(collapsed.join("\n"), /Preparing workflow|const plan/);
+    assert.ok(assistant.render(80)[row]?.includes(theme.fg(UI_COLORS.secondary, "▸ Workflow source")));
+    assert.ok(assistant.handleMouse(leftClick(row)));
+    const open = plain(assistant);
+    const body = open.findIndex((line) => line.includes("const plan"));
+    assert.ok(body > row);
+    assistant.handleMouse(leftClick(body));
+    assert.match(plain(assistant).join("\n"), /const plan/);
+    theme = latte;
+    assistant.invalidate();
+    for (const width of [4, 20, 80]) assert.ok(assistant.render(width).every((line) => visibleWidth(line) <= width));
+    assert.match(plain(assistant).join("\n"), /const plan/);
+    assistant.handleMouse(leftClick(row));
+    assert.doesNotMatch(plain(assistant).join("\n"), /const plan/);
+    assert.equal(reply.content[0].text, text);
+    assert.equal(reply.content[1].arguments.workflow, true);
+    restore();
+    assert.equal(AssistantMessageComponent.prototype.updateContent, original);
+    assert.match(plain(assistant).join("\n"), /const plan/);
+  } finally { restore(); }
+});
+
+test("workflow replay and interrupted drafts stay collapsed; ordinary Markdown is still ordinary", () => {
+  const old = installWorkflowSourcePresentation(() => mocha);
+  const restore = installWorkflowSourcePresentation(() => mocha);
+  old();
+  try {
+    const example = "```js\nconst ordinary = true;\n```\n\n````md\n```js workflow\nexample content\n```\n````";
+    const text = example + "\n\n```javascript workflow\nreturn 'workflow';\n```\n\n```js workflow\nunfinished source";
+    const assistant = new AssistantMessageComponent(assistantReply(text), false, getMarkdownTheme(), undefined, 1, [
+      (markdown) => markdown.replace("const ordinary", "const transformed"),
+    ]);
+    const collapsed = plain(assistant).join("\n");
+    assert.match(collapsed, /const transformed/);
+    assert.match(collapsed, /example content/);
+    assert.match(collapsed, /Workflow source \(incomplete\)/);
+    assert.equal(collapsed.match(/Workflow source/g)?.length, 2);
+    assert.doesNotMatch(collapsed, /Preparing workflow|unfinished source|return 'workflow'/);
+    const controls = assistant as AssistantMessageComponent & { setExpanded(value: boolean): void };
+    controls.setExpanded(true);
+    assert.match(plain(assistant).join("\n"), /return 'workflow'/);
+    assert.match(plain(assistant).join("\n"), /unfinished source/);
+    controls.setExpanded(false);
+    assert.doesNotMatch(plain(assistant).join("\n"), /unfinished source|return 'workflow'/);
+    const prompt = new UserMessageComponent("```js workflow\nconst visible = true;\n```");
+    assert.match(plain(prompt).join("\n"), /const visible/);
   } finally { restore(); }
 });
 

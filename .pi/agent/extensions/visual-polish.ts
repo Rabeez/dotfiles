@@ -47,6 +47,7 @@ import {
 } from "../lib/visual-polish/tools.ts";
 import { ReasoningDisplayController } from "../lib/visual-polish/reasoning-display.ts";
 import { installReasoningPresentation } from "../lib/visual-polish/reasoning.ts";
+import { installWorkflowSourcePresentation } from "../lib/visual-polish/workflow-source.ts";
 
 // Compatibility facade for existing local imports; implementation lives by concern.
 export { DEFAULT_APPEARANCE } from "../lib/config/appearance.ts";
@@ -100,6 +101,7 @@ export default function visualPolish(pi: any): void {
   let restoreUserFrames: (() => void) | null = null;
   let restoreSkillCards: (() => void) | null = null;
   let restoreReasoning: (() => void) | null = null;
+  let restoreWorkflowSource: (() => void) | null = null;
   const reasoning = new ReasoningDisplayController({
     onChange(next) {
       config = next;
@@ -428,6 +430,7 @@ export default function visualPolish(pi: any): void {
     installFrames(ctx);
     restoreSkillCards?.();
     restoreSkillCards = installSkillCards(SkillInvocationMessageComponent, () => ctx.ui.theme);
+    restoreWorkflowSource?.();
     restoreReasoning?.();
     restoreReasoning = installReasoningPresentation({
       getTheme: () => ctx.ui.theme,
@@ -440,6 +443,7 @@ export default function visualPolish(pi: any): void {
           "warning",
         ),
     });
+    restoreWorkflowSource = installWorkflowSourcePresentation(() => ctx.ui.theme);
     restoreBranch(ctx);
     restoreQueuedMessageColors?.();
     restoreQueuedMessageColors = installQueuedMessageColors(() => ctx.ui.theme);
@@ -503,6 +507,8 @@ export default function visualPolish(pi: any): void {
     restoreMarkdownLineNumbers = null;
     restoreQueuedMessageColors?.();
     restoreQueuedMessageColors = null;
+    restoreWorkflowSource?.();
+    restoreWorkflowSource = null;
     restoreReasoning?.();
     restoreReasoning = null;
     restoreUserFrames?.();
