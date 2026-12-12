@@ -29,6 +29,7 @@ return {
       { "<leader>e", group = "File [e]xplorer", icon = { icon = "", color = "azure" } },
       { "<leader>d", group = "[D]ebugger", icon = { icon = "", color = "purple" } },
       { "<leader>f", group = "fuzzy [f]inder", icon = { icon = "", color = "azure" } },
+      { "<leader>s", mode = "n", group = "[S]pelling", icon = { icon = "", color = "yellow" } },
       { "<leader>h", group = "[H]arpoon", icon = { icon = "", color = "azure" } },
       { "<leader>m", group = "[M]olten", icon = { icon = "󰺿", color = "purple" } },
       { "<leader>a", group = "Pi Workbench", icon = { icon = require("pi_workbench").icons.robot, color = "yellow" } },

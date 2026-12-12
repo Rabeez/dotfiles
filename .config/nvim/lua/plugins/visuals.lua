@@ -50,6 +50,7 @@ return {
     },
     config = function()
       local project_diagnostics = require("config.project_diagnostics")
+      local spelling = require("config.spelling")
 
       ---Check number of available tool updates in Mason
       ---https://github.com/williamboman/mason.nvim/discussions/1535
@@ -261,6 +262,16 @@ return {
               symbols = { error = " ", warn = " ", info = " ", hint = " " },
             }, diagnostics_draw),
             after_draw({
+              function()
+                local count = spelling.count(0)
+                return count > 0 and tostring(count) or ""
+              end,
+              icon = " ",
+              color = function()
+                return { fg = tb.yellow }
+              end,
+            }, diagnostics_draw),
+            after_draw({
               -- https://github.com/folke/noice.nvim/wiki/Configuration-Recipes#show-recording-messages
               require("noice").api.status.mode.get,
               cond = require("noice").api.status.mode.has,
@@ -308,7 +319,7 @@ return {
       }
       require("lualine").setup(config)
 
-      -- Refresh palette reference when colorscheme changes (used by noice recording indicator)
+      -- Refresh the palette for the spelling component when the colorscheme changes.
       vim.api.nvim_create_autocmd("ColorScheme", {
         callback = function()
           tb = get_catppuccin_palette()

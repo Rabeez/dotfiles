@@ -17,6 +17,7 @@ return {
         custom_highlights = function(colors)
           return {
             WinSeparator = { fg = colors.subtext1 },
+            ProseSpellingUnderline = { sp = colors.yellow, underdotted = true },
           }
         end,
         no_italic = true,
