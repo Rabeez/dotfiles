@@ -1,2 +1,3 @@
-# NPMfile — installed via `npm install --global <package>`
+# Installed packages (one per line)
 npm
+obsidian-knowledge-cli

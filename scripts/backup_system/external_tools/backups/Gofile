@@ -1,8 +1,8 @@
-# Gofile — installed via `go install <module>@latest`
+# Installed packages (one per line)
 github.com/Gelio/go-global-update
+github.com/a-h/templ/cmd/templ
+github.com/aandrew-me/tgpt/v2
+github.com/mathaou/termdbms
+github.com/wailsapp/wails/v2/cmd/wails
 golang.org/x/tools/gopls
 honnef.co/go/tools/cmd/staticcheck
-github.com/a-h/templ/cmd/templ
-github.com/mathaou/termdbms
-github.com/aandrew-me/tgpt/v2
-github.com/wailsapp/wails/v2/cmd/wails

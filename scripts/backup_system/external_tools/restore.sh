@@ -25,9 +25,14 @@ if ! $APPLY; then
 		[[ -f "$manifest" && ${manifest##*/} != Miscfile ]] && preview_bullets "${manifest##*/}"
 	done
 	printf '\n'
-	preview_heading 'Post-install hooks (in order)'
+	preview_heading 'Post-install hooks'
 	for hook in "$SCRIPT_DIR"/post_install/*.sh; do
 		[[ -f "$hook" ]] && preview_bullets "${hook##*/}"
+	done
+	printf '\n'
+	preview_heading 'Repository-owned npm packages (when listed in NPMfile)'
+	for installer in "$SCRIPT_DIR"/local-npm/*/install.sh; do
+		[[ -f "$installer" ]] && preview_bullets "$(basename "$(dirname "$installer")")"
 	done
 	preview_footer 'Applying installs packages and runs hooks. Miscfile entries are manual.' 'restore external_tools --apply'
 	exit 0
@@ -60,6 +65,12 @@ for pair in rustup:rustup:rustup wt:worktrunk:worktrunk; do
 		}
 	fi
 done
+if grep -Eq '^[[:space:]]*cask "obsidian"([[:space:],]|$)' "$BACKUPS_DIR/Brewfile" 2>/dev/null; then
+	bash "$SCRIPT_DIR/post_install/obsidian-cli.sh" || {
+		log_error 'Post-install hook failed: Obsidian CLI'
+		exit 1
+	}
+fi
 
 pairs=(cargo:Cargofile go:Gofile uv:UVfile npm:NPMfile pnpm:PNPMfile yarn:Yarnfile bun:Bunfile)
 work=$(mktemp -d) || exit 1
@@ -86,7 +97,14 @@ install_package() {
 	cargo) cargo install "$2" ;;
 	uv) uv tool install "$2" ;;
 	go) go install "${2}@latest" ;;
-	npm) npm install --global "$2" ;;
+	npm)
+		local installer="$SCRIPT_DIR/local-npm/$2/install.sh"
+		if [[ "$2" =~ ^[[:alnum:]_-][[:alnum:]_.-]*$ && -f "$installer" ]]; then
+			sh "$installer"
+		else
+			npm install --global "$2"
+		fi
+		;;
 	pnpm) pnpm add --global "$2" ;;
 	yarn) yarn global add "$2" ;;
 	bun) bun add --global "$2" ;;

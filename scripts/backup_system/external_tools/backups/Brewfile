@@ -102,7 +102,6 @@ brew "gzip"
 brew "pkgconf"
 # Tools and libraries to manipulate images in select formats
 brew "imagemagick"
-brew "jq"
 # JSON parser and validator with a CLI
 brew "jsonlint"
 # Simple terminal UI for git commands
@@ -119,6 +118,8 @@ brew "luarocks"
 brew "make"
 # Mac App Store command-line interface
 brew "mas"
+# CLI for Mermaid library
+brew "mermaid-cli"
 # Like sed, awk, cut, join & sort for name-indexed data such as CSV
 brew "miller"
 # Jupyter Notebook Diff and Merge tools

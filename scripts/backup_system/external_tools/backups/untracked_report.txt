@@ -1,4 +1,4 @@
-# Untracked Report — 2026-12-09 14:37:43
+# Untracked Report — 2026-12-12 17:33:15
 # Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile.
 # Add items to backups/Miscfile to suppress these warnings.
 
@@ -9,9 +9,11 @@
   BetterDiscord
   Disk Inspector
   Emacs
+  Harbor
   Karabiner-Elements
   Karabiner-EventViewer
   Loom
+  Nuvio
   Parsec
   PokeMMO
   qdigidoc4
@@ -28,3 +30,6 @@
   /usr/local/bin/codecrafters
   /usr/local/bin/nvim
   /usr/local/bin/windscribe-cli
+  /Users/rabeezriaz/.local/bin/latex2text
+  /Users/rabeezriaz/.local/bin/latexencode
+  /Users/rabeezriaz/.local/bin/latexwalker

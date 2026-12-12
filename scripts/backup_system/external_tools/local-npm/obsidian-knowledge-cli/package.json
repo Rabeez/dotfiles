@@ -1,0 +1,28 @@
+{
+  "name": "obsidian-knowledge-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only graph traversal and offline passage search for an Obsidian vault",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": {
+    "obsidian-note-search": "bin/obsidian-note-search.mjs",
+    "obsidian-knowledge-graph": "bin/obsidian-knowledge-graph.mjs"
+  },
+  "files": ["bin", "knowledge-graph"],
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "better-sqlite3": "12.8.0",
+    "commander": "14.0.3",
+    "graphology": "0.26.0",
+    "graphology-communities-louvain": "2.0.2",
+    "graphology-components": "1.5.4",
+    "graphology-metrics": "2.4.0",
+    "graphology-shortest-path": "2.1.0",
+    "graphology-traversal": "0.3.1",
+    "graphology-types": "0.24.8",
+    "gray-matter": "4.0.3",
+    "sqlite-vec": "0.1.7",
+    "tsx": "4.21.0"
+  }
+}
