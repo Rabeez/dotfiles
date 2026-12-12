@@ -1,3 +1,4 @@
+import { confirmAndSettle, confirmIfBusy } from "../command-palette/busy.ts";
 import type { PaletteItem, SplitSessionAction } from "../command-palette/catalog.ts";
 import { preserveOriginalSession } from "./preservation.ts";
 
@@ -55,18 +56,22 @@ async function forkSession(ctx: any, selectPalette: PaletteSelector): Promise<vo
       category: "MESSAGE",
     }));
   const selected = await selectPalette(ctx, messages, "Fork from message");
-  if (selected) await fork(selected.id, { position: "at" });
+  if (selected && await confirmIfBusy(ctx, "Fork session", "Forking and switching now will stop the current operation.")) {
+    await preserveOriginalSession(ctx, () => fork(selected.id, { position: "at" }));
+  }
 }
 
 async function cloneSession(ctx: any): Promise<void> {
   const fork = requireCommandMethod(ctx, "fork");
   if (!fork) return;
-  const leafId = ctx.sessionManager.getLeafId();
-  if (!leafId) {
+  if (!ctx.sessionManager.getLeafId()) {
     ctx.ui.notify("There is no active conversation to clone", "warning");
     return;
   }
-  await fork(leafId, { position: "at" });
+  // Settle before reading the leaf so the clone includes the finalized turn.
+  if (!await confirmAndSettle(ctx, "Clone session", "Cloning and switching now will stop the current operation.")) return;
+  const leafId = ctx.sessionManager.getLeafId();
+  if (leafId) await preserveOriginalSession(ctx, () => fork(leafId, { position: "at" }));
 }
 
 export async function switchSessionOperation(
@@ -86,10 +91,7 @@ export async function switchSessionOperation(
     category: "SESSION",
   }));
   const selected = await selectPalette(ctx, items, "Switch session");
-  if (selected && selected.id !== current) {
-    if (ctx.isIdle?.() === false) {
-      ctx.ui.notify("Switching sessions will stop the current response", "warning");
-    }
+  if (selected && selected.id !== current && await confirmIfBusy(ctx, "Switch session", "Switching sessions now will stop the current operation.")) {
     await ctx.switchSession(selected.id);
   }
 }
@@ -99,13 +101,13 @@ export async function executeSessionSplitOperation(
   action: SplitSessionAction,
   selectPalette: PaletteSelector,
 ): Promise<void> {
-  await preserveOriginalSession(ctx, async () => {
-    if (action.id === "empty") {
-      const newSession = requireCommandMethod(ctx, "newSession");
-      if (newSession) await newSession();
-    } else if (action.id === "fork") await forkSession(ctx, selectPalette);
-    else if (action.id === "clone") await cloneSession(ctx);
-  });
+  if (action.id === "empty") {
+    const newSession = requireCommandMethod(ctx, "newSession");
+    if (newSession && await confirmIfBusy(ctx, "New session", "Starting a new session now will stop the current operation.")) {
+      await preserveOriginalSession(ctx, () => newSession());
+    }
+  } else if (action.id === "fork") await forkSession(ctx, selectPalette);
+  else if (action.id === "clone") await cloneSession(ctx);
 }
 
 export async function navigateSessionTree(
@@ -116,5 +118,8 @@ export async function navigateSessionTree(
   if (!navigateTree) return;
   const items = sessionTreeItems(ctx.sessionManager.getTree());
   const selected = await selectPalette(ctx, items, "Navigate session tree");
-  if (selected && selected.id !== ctx.sessionManager.getLeafId()) await navigateTree(selected.id);
+  if (selected && selected.id !== ctx.sessionManager.getLeafId() &&
+      await confirmAndSettle(ctx, "Navigate session tree", "Moving to another point now will stop the current operation.")) {
+    await navigateTree(selected.id);
+  }
 }

@@ -8,7 +8,7 @@ import { parseHandoffDraft, persistHandoff } from "../../../custom_agent_stuff/l
 import { registerPrepareHandoff } from "../extensions/prepare-handoff.ts";
 import sessionName from "../extensions/session-name.ts";
 import { autoApproveFromEntries } from "../extensions/security-guard.ts";
-import { IDLE_ONLY_PALETTE_ACTIONS, PALETTE_ITEMS } from "../lib/command-palette/catalog.ts";
+import { PALETTE_ITEMS } from "../lib/command-palette/catalog.ts";
 
 const brief = `# Handoff: Render a report
 
@@ -137,11 +137,10 @@ function fixture(reply: string, options: { abort?: boolean; cancelSwitch?: boole
   return { calls, commands: [...commands.keys()], notices, prompts, titles, run: (name = "prepare-handoff-e2e", focus = "") => commands.get(name)!(focus, ctx) };
 }
 
-test("both handoff commands have matching idle-only palette actions", () => {
+test("both handoff commands have matching palette actions", () => {
   assert.deepEqual(fixture(brief).commands, ["prepare-handoff-doc-only", "prepare-handoff-e2e"]);
   for (const [name, label] of [["prepare-handoff-doc-only", "Prepare Handoff Doc Only"], ["prepare-handoff-e2e", "Prepare Handoff -e2e"]]) {
     assert.equal(PALETTE_ITEMS.find(item => item.id === `session.${name}`)?.label, label);
-    assert.equal(IDLE_ONLY_PALETTE_ACTIONS.has(`session.${name}`), true);
   }
 });
 

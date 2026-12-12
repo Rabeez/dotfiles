@@ -2,16 +2,18 @@
 name: data-viz
 description: Design, build, refine, or review data charts and graphs, including static exports and interactive figures. Use for chart selection, visual encoding, labeling, layout, accessibility, and rendered-output QA. Not for report writing, decorative illustration, or general UI styling.
 license: MIT
-compatibility: Requires a Pixi- or uv-managed Python project.
+compatibility: Requires a Pixi- or uv-managed Python project for the Python workflow; also provides design and QA guidance for D3 in html-presentation.
 metadata:
   version: "2.1.0"
 ---
 
 # Data viz
 
-## Preflight: managed project only
+## Preflight: managed Python project only
 
-Before any chart work, look in the working directory and its project ancestors for a Pixi workspace (`pixi.toml` or `[tool.pixi.workspace]`/`[tool.pixi.project]` in `pyproject.toml`) or a uv project (`pyproject.toml` with `[project]` or `[tool.uv.workspace]`, plus a `uv.lock` or explicit uv config). Confirm the project is configured for Python and its manager is on PATH. A bare venv or unrelated manifest does not count. If there is no valid managed project, stop without writing, installing, or rendering. Reply: “Data viz requires a working Pixi or uv Python project. Open one and retry.”
+When `html-presentation` uses this skill as a design and QA reference for its D3 workflow, apply the chart guidance below without starting the Python workflow. The managed-project gate still applies when using Python libraries or this skill’s Python charting tools. For standalone use of `data-viz`, the managed-project gate is unchanged.
+
+Before chart work in the Python workflow, look in the working directory and its project ancestors for a Pixi workspace (`pixi.toml` or `[tool.pixi.workspace]`/`[tool.pixi.project]` in `pyproject.toml`) or a uv project (`pyproject.toml` with `[project]` or `[tool.uv.workspace]`, plus a `uv.lock` or explicit uv config). Confirm the project is configured for Python and its manager is on PATH. A bare venv or unrelated manifest does not count. If there is no valid managed project, stop without writing, installing, or rendering. Reply: “Data viz requires a working Pixi or uv Python project. Open one and retry.”
 
 Use the project's configured manager (`pixi run` or `uv run`; add missing dependencies with `pixi add` or `uv add`). Never install into system Python or create an ad hoc environment to bypass preflight.
 

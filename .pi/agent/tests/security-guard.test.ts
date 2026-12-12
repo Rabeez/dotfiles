@@ -161,8 +161,26 @@ test("auto-approve is session-scoped, persisted, and bypasses guard prompts", as
   assert.deepEqual(statuses, [undefined, "AUTO-APPROVE"]);
   assert.match(notices.at(-1) ?? "", /enabled/i);
 
-  eventHandlers.get("local-security/auto-approve-toggle/v1")({ ctx });
+  const toggle = eventHandlers.get("local-security/auto-approve-toggle/v1");
+  let allow = false;
+  const busyCtx = {
+    ...ctx,
+    isIdle: () => false,
+    ui: {
+      ...ctx.ui,
+      async select(title: string, options: string[]) {
+        assert.match(title, /without asking first/);
+        return options[allow ? 1 : 0];
+      },
+    },
+  };
+  await toggle({ ctx: busyCtx }); // Tightening permission needs no confirmation.
   const blocked = await handlers.get("tool_call")({ toolName: "bash", input: { command: "git reset --hard" } }, { hasUI: false });
   assert.equal(blocked.block, true);
   assert.equal(autoApproveFromEntries(entries), false);
+  await toggle({ ctx: busyCtx });
+  assert.equal(autoApproveFromEntries(entries), false);
+  allow = true;
+  await toggle({ ctx: busyCtx });
+  assert.equal(autoApproveFromEntries(entries), true);
 });

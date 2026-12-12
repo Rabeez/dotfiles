@@ -519,6 +519,13 @@ export default function sidebar(pi: any): void {
     ctx?.ui?.notify?.(`Sidebar: ${mode}`, "info");
   };
 
+  const toggleVisibility = (ctx: any) => {
+    const rawColumns = compositor?.getRawColumns() ?? 0;
+    setVisibility(shouldShowSidebar(rawColumns, visibility) ? "hide" : "show", ctx);
+  };
+
+  subscribe(EVENTS.sidebarToggle, (event) => toggleVisibility(event?.ctx));
+
   pi.registerCommand("sidebar", {
     description: "Control sidebar: auto | show | hide | status | context | perf | mcp | todo | lsp | files",
     handler: async (args: string, ctx: any) => {
@@ -538,20 +545,14 @@ export default function sidebar(pi: any): void {
         ctx?.ui?.notify?.(`Sidebar: ${visibility}; auto threshold: >120 columns`, "info");
         return;
       }
-      const rawColumns = compositor?.getRawColumns() ?? 0;
-      const visible = shouldShowSidebar(rawColumns, visibility);
-      setVisibility(visible ? "hide" : "show", ctx);
+      toggleVisibility(ctx);
     },
   });
 
   // Leave ctrl+shift+s to pi-web-access.
   pi.registerShortcut("ctrl+shift+b", {
     description: "Toggle sidebar",
-    handler: async (ctx: any) => {
-      const rawColumns = compositor?.getRawColumns() ?? 0;
-      const visible = shouldShowSidebar(rawColumns, visibility);
-      setVisibility(visible ? "hide" : "show", ctx);
-    },
+    handler: async (ctx: any) => toggleVisibility(ctx),
   });
 
   subscribe(EVENTS.todoUpdated, (event) => {

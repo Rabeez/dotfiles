@@ -4,8 +4,8 @@ import { UI_COLORS, UI_BACKGROUNDS } from "../lib/visual-polish/colors.ts";
 import { runBtw } from "./btw.ts";
 import { readAppearanceSync, readPreferredSubagentRole, savePreferredSubagentRole } from "../lib/config/appearance.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
+import { confirmAndSettle, confirmIfBusy } from "../lib/command-palette/busy.ts";
 import {
-  IDLE_ONLY_PALETTE_ACTIONS,
   paletteItemsForReasoningMode,
   SPLIT_SESSION_ACTIONS,
   type PaletteItem,
@@ -31,7 +31,7 @@ import {
 export { readPreferredSubagentRole, savePreferredSubagentRole } from "../lib/config/appearance.ts";
 export { isSubagentRole, preferredRoleGuidance, SUBAGENT_ROLES } from "../lib/subagents/roles.ts";
 export type { SubagentRoleDefinition, SubagentRoleId } from "../lib/subagents/roles.ts";
-export { IDLE_ONLY_PALETTE_ACTIONS, PALETTE_ITEMS, SPLIT_SESSION_ACTIONS } from "../lib/command-palette/catalog.ts";
+export { PALETTE_ITEMS, SPLIT_SESSION_ACTIONS } from "../lib/command-palette/catalog.ts";
 export { filterPaletteItems, fuzzyScore } from "../lib/command-palette/fuzzy.ts";
 export { paletteLayout } from "../lib/command-palette/picker.ts";
 export {
@@ -531,11 +531,6 @@ async function runPalette(
   );
   if (!selected) return;
 
-  if (ctx.isIdle?.() === false && IDLE_ONLY_PALETTE_ACTIONS.has(selected.id)) {
-    ctx.ui.notify(`${selected.label} is available when Pi is idle`, "warning");
-    return;
-  }
-
   switch (selected.id) {
     case "editor.open": {
       // The overlay has closed and returned focus to the prompt editor. Use
@@ -566,6 +561,9 @@ async function runPalette(
       }
       break;
     }
+    case "sidebar.toggle":
+      pi.events?.emit?.(EVENTS.sidebarToggle, { ctx });
+      break;
     case "skills.browse":
       await showSkills(pi, ctx);
       break;
@@ -619,20 +617,21 @@ async function runPalette(
       break;
     }
     case "session.prepare-handoff-doc-only":
-    case "session.prepare-handoff-e2e":
-      dispatchCommand(pi, `/${selected.id.slice("session.".length)}`);
+    case "session.prepare-handoff-e2e": {
+      const launches = selected.id === "session.prepare-handoff-e2e";
+      const warning = launches
+        ? "After the current operation finishes, Pi will prepare the brief and start a new session with auto-approve on."
+        : "Pi will wait for the current operation to finish before preparing the brief.";
+      if (await confirmAndSettle(ctx, selected.label, warning, "wait")) {
+        dispatchCommand(pi, `/${selected.id.slice("session.".length)}`);
+      }
       break;
+    }
     case "session.tree":
       await navigateSessionTree(ctx, showPalette);
       break;
     case "session.compact":
-      if (!ctx.isIdle()) {
-        ctx.ui.notify(
-          "Wait for the current response before compacting",
-          "warning",
-        );
-        break;
-      }
+      if (!await confirmAndSettle(ctx, selected.label, "Compacting now will stop the current operation.")) break;
       ctx.compact({
         onComplete: () => ctx.ui.notify("Context compacted", "info"),
         onError: (error: Error) =>
@@ -640,17 +639,19 @@ async function runPalette(
       });
       break;
     case "mcp.manage":
-      dispatchCommand(pi, "/mcp");
+      if (await confirmIfBusy(ctx, selected.label, "Changing a server's settings can interrupt MCP tools used by the current operation.")) {
+        dispatchCommand(pi, "/mcp");
+      }
       break;
     case "lsp.manage":
       await manageLsp(ctx, showPalette);
       break;
     case "runtime.reload":
-      if (typeof ctx.reload === "function") await ctx.reload();
-      else ctx.ui.notify("reload is unavailable from this Pi UI context", "error");
+      if (typeof ctx.reload !== "function") ctx.ui.notify("reload is unavailable from this Pi UI context", "error");
+      else if (await confirmAndSettle(ctx, selected.label, "Reloading now will stop the current operation and restart extensions.")) await ctx.reload();
       break;
     case "app.quit":
-      ctx.shutdown();
+      if (await confirmIfBusy(ctx, selected.label, "Pi will quit once the current operation and queued messages finish.")) ctx.shutdown();
       break;
   }
 }

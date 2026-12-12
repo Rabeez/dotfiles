@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { confirmIfBusy } from "../lib/command-palette/busy.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
 import { SESSION_ENTRIES, latestCustomEntry } from "../lib/contracts/session-entries.ts";
 
@@ -55,10 +56,12 @@ export default function readOnly(pi: ExtensionAPI): void {
     enabled = latestCustomEntry<{ enabled: boolean }>(ctx.sessionManager.getEntries(), SESSION_ENTRIES.readOnly)?.enabled === true;
     publish(ctx);
   });
-  pi.events.on(EVENTS.readOnlyToggle, (data) => {
+  pi.events.on(EVENTS.readOnlyToggle, async (data) => {
     const ctx = (data as { ctx?: ExtensionContext } | undefined)?.ctx;
-    if (!ctx?.isIdle()) return;
+    if (!ctx) return;
     const next = !enabled;
+    if (!next && !await confirmIfBusy(ctx, "Turn off read-only mode", "The current response may make changes on its next tool call.")) return;
+    if (enabled === next) return;
     pi.appendEntry(SESSION_ENTRIES.readOnly, { enabled: next });
     enabled = next;
     publish(ctx);

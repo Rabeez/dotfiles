@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +17,6 @@ import commandPalette, {
   favoriteModelLabel,
   filterPaletteItems,
   fuzzyScore,
-  IDLE_ONLY_PALETTE_ACTIONS,
   PALETTE_ITEMS,
   preferredRoleGuidance,
   preserveOriginalSession,
@@ -30,6 +30,7 @@ import commandPalette, {
   SubagentExplanationComponent,
   toggleLspServer,
 } from "../extensions/command-palette.ts";
+import sidebar from "../extensions/sidebar.ts";
 
 const items = [
   { id: "switch", label: "Switch session", description: "Resume another session", category: "SESSION" },
@@ -140,7 +141,7 @@ test("palette exposes the read-only mode toggle", () => {
   assert.deepEqual(item, {
     id: "mode.read-only",
     label: "Toggle read-only mode",
-    description: "Switch between normal editing and read-only mode for this session. Read-only mode allows inspection and web research but blocks edits and commands that can change files.",
+    description: "Switch between normal editing and read-only mode. Turning it on blocks future edits and other mutating tool calls, but does not stop tools already running.",
     category: "MODE",
   });
 });
@@ -152,26 +153,6 @@ test("palette exposes session-scoped auto-approve", () => {
     description: "Turn automatic approval of protected actions on or off for this session. When on, Pi skips those confirmation prompts; read-only restrictions still apply.",
     category: "MODE",
   });
-});
-
-test("every palette action has an explicit busy policy", () => {
-  const busySafe = PALETTE_ITEMS
-    .map((item) => item.id)
-    .filter((id) => !IDLE_ONLY_PALETTE_ACTIONS.has(id));
-  assert.deepEqual(busySafe, [
-    "editor.open",
-    "appearance.reasoning",
-    "security.auto-approve",
-    "subagent.select",
-    "skills.browse",
-    "subagent.explain",
-    "model.favorites",
-    "model.choose",
-    "model.thinking",
-    "session.switch",
-    "session.rename",
-    "app.quit",
-  ]);
 });
 
 test("palette exposes subagent selection, explanation, and fleet navigation", () => {
@@ -321,43 +302,59 @@ test("busy favorite-model selection calls the model API without sending chat tex
   assert.deepEqual(selectedModels, [model]);
 });
 
-test("busy idle-only actions do not dispatch slash commands", async () => {
+test("busy palette runs safe actions directly and confirms disruptive actions before doing anything", async () => {
   let paletteCommand: any;
-  const sent: string[] = [];
-  const notices: string[] = [];
-  const pi = {
+  const calls: string[] = [];
+  let idle = false;
+  commandPalette({
     registerCommand(name: string, options: any) { if (name === "palette") paletteCommand = options; },
     registerShortcut() {},
-    sendUserMessage(content: string) { sent.push(content); },
-  };
-  commandPalette(pi);
-
-  await paletteCommand.handler("", {
-    mode: "tui",
-    isIdle: () => false,
-    ui: {
-      notify(message: string) { notices.push(message); },
-      async custom(factory: any) {
-        let selected: any;
-        const component = factory(
-          { requestRender() {} },
-          {},
-          {
-            matches(data: string, action: string) {
-              return data === "enter" && action === "tui.select.confirm";
-            },
-          },
-          (item: any) => { selected = item; },
-        );
-        component.handleInput("open subagent fleet");
-        component.handleInput("enter");
-        return selected;
-      },
+    sendUserMessage(content: string, options: unknown) {
+      assert.deepEqual(options, { expandPromptTemplates: true });
+      calls.push(content);
     },
   });
 
-  assert.deepEqual(sent, []);
-  assert.match(notices.at(-1) ?? "", /idle/);
+  async function select(id: string, answer?: "yes" | "no") {
+    calls.length = 0;
+    idle = false;
+    await paletteCommand.handler("", {
+      mode: "tui",
+      isIdle: () => idle,
+      abort() { calls.push("abort"); },
+      async waitForIdle() { calls.push("wait"); idle = true; },
+      async newSession() { calls.push("new"); },
+      async reload() { calls.push("reload"); },
+      compact() { calls.push("compact"); },
+      shutdown() { calls.push("quit"); },
+      ui: {
+        notify: assert.fail,
+        custom: async () => PALETTE_ITEMS.find((item) => item.id === id),
+        async select(message: string, options: string[]) {
+          assert.match(message, /current/);
+          assert.deepEqual(options, ["No, cancel", "Yes, proceed"]);
+          calls.push("confirm");
+          return answer === "yes" ? options[1] : answer === "no" ? options[0] : undefined;
+        },
+      },
+    });
+    return calls.slice();
+  }
+
+  assert.deepEqual(await select("subagent.fleet"), ["/subagents-fleet"]);
+  for (const [id, steps] of [
+    ["session.new", ["new"]],
+    ["session.prepare-handoff-doc-only", ["wait", "/prepare-handoff-doc-only"]],
+    ["session.prepare-handoff-e2e", ["wait", "/prepare-handoff-e2e"]],
+    ["session.compact", ["abort", "wait", "compact"]],
+    ["runtime.reload", ["abort", "wait", "reload"]],
+    ["mcp.manage", ["/mcp"]],
+    ["app.quit", ["quit"]],
+  ] as const) {
+    assert.deepEqual(await select(id, "no"), ["confirm"], id);
+    assert.deepEqual(await select(id), ["confirm"], id);
+    assert.deepEqual(await select(id, "yes"), ["confirm", ...steps], id);
+  }
 });
 
 test("local palette actions use events instead of slash commands", async () => {
@@ -734,9 +731,28 @@ test("split preservation restores and rejects an overwritten original session", 
   assert.match(notices.at(-1) ?? "", /attempted to overwrite/);
 });
 
-test("busy session switching warns and uses ctx.switchSession without chat dispatch", async () => {
+test("busy clone waits for confirmation and uses the leaf after the response settles", async () => {
+  let allow = false;
+  let idle = false;
+  const steps: string[] = [];
+  const ctx = {
+    isIdle: () => idle,
+    abort() { steps.push("abort"); },
+    async waitForIdle() { steps.push("wait"); idle = true; },
+    sessionManager: { getLeafId: () => idle ? "final-leaf" : "streaming-leaf" },
+    async fork(id: string) { steps.push(`fork:${id}`); },
+    ui: { async select(_title: string, options: string[]) { return options[allow ? 1 : 0]; } },
+  };
+  await executeSessionSplit(ctx, SPLIT_SESSION_ACTIONS[2]);
+  assert.deepEqual(steps, []);
+  allow = true;
+  await executeSessionSplit(ctx, SPLIT_SESSION_ACTIONS[2]);
+  assert.deepEqual(steps, ["abort", "wait", "fork:final-leaf"]);
+});
+
+test("busy session switching waits for Yes after choosing a destination", async () => {
   const switched: string[] = [];
-  const notices: Array<{ message: string; level: string }> = [];
+  let allow = false;
   const ctx = {
     mode: "tui",
     cwd: "/repo",
@@ -744,7 +760,10 @@ test("busy session switching warns and uses ctx.switchSession without chat dispa
     sessionManager: { getSessionDir: () => "/sessions", getSessionFile: () => "/sessions/current.jsonl" },
     async switchSession(path: string) { switched.push(path); return { cancelled: false }; },
     ui: {
-      notify(message: string, level: string) { notices.push({ message, level }); },
+      async select(message: string, options: string[]) {
+        assert.match(message, /stop the current operation/);
+        return options[allow ? 1 : 0];
+      },
       async custom(factory: any) {
         let selected: any;
         const component = factory(
@@ -757,20 +776,63 @@ test("busy session switching warns and uses ctx.switchSession without chat dispa
       },
     },
   };
-  await switchSession(ctx, [{
-    path: "/sessions/other.jsonl",
-    name: "Other",
-    firstMessage: "",
-    messageCount: 4,
-    modified: new Date(),
-  }]);
+  const sessions = [{ path: "/sessions/other.jsonl", name: "Other", messageCount: 4, modified: new Date() }];
+  await switchSession(ctx, sessions);
+  assert.deepEqual(switched, []);
+  allow = true;
+  await switchSession(ctx, sessions);
+  assert.deepEqual(switched, ["/sessions/other.jsonl"]);
+});
 
-  assert.equal(switched.length, 1);
-  assert.equal(switched[0], "/sessions/other.jsonl");
-  assert.deepEqual(notices, [{
-    message: "Switching sessions will stop the current response",
-    level: "warning",
-  }]);
+test("busy tree browsing is safe; only a confirmed jump stops the active operation", async () => {
+  let paletteCommand: any;
+  commandPalette({
+    registerCommand(name: string, command: any) { if (name === "palette") paletteCommand = command; },
+    registerShortcut() {},
+  });
+  const steps: string[] = [];
+  let idle = false;
+  let destination: string | undefined;
+  let allow = false;
+  const ctx = {
+    mode: "tui",
+    isIdle: () => idle,
+    abort() { steps.push("abort"); },
+    async waitForIdle() { steps.push("wait"); idle = true; },
+    async navigateTree(id: string) { steps.push(`jump:${id}`); },
+    sessionManager: {
+      getLeafId: () => "current",
+      getTree: () => ["current", "other"].map(id => ({ entry: { id, type: "message", timestamp: 0 } })),
+    },
+    ui: {
+      notify: assert.fail,
+      async select(_title: string, options: string[]) {
+        steps.push("confirm");
+        return options[allow ? 1 : 0];
+      },
+    },
+  };
+  async function openTree() {
+    let screens = 0;
+    await paletteCommand.handler("", {
+      ...ctx,
+      ui: { ...ctx.ui, async custom() {
+        if (screens++ === 0) return PALETTE_ITEMS.find(item => item.id === "session.tree");
+        steps.push("browse");
+        return destination ? { id: destination } : undefined;
+      } },
+    });
+  }
+  await openTree();
+  destination = "current";
+  await openTree();
+  assert.deepEqual(steps, ["browse", "browse"]);
+  destination = "other";
+  await openTree();
+  assert.deepEqual(steps.slice(2), ["browse", "confirm"]);
+  allow = true;
+  await openTree();
+  assert.deepEqual(steps.slice(4), ["browse", "confirm", "abort", "wait", "jump:other"]);
 });
 
 test("favorite models resolve exact catalog entries without changing the catalog", () => {
@@ -863,6 +925,41 @@ test("busy reasoning toggle emits a display event without model chat or steering
   assert.equal(emitted.length, 1);
   assert.equal(emitted[0].name, "local-reasoning/toggle-display/v1");
   assert.equal(emitted[0].event.ctx, ctx);
+});
+
+
+test("the palette toggles sidebar visibility even while Pi is busy", async () => {
+  const events = new EventEmitter();
+  const commands = new Map<string, any>();
+  const notices: string[] = [];
+  const pi = {
+    events,
+    on() {},
+    registerCommand(name: string, command: any) { commands.set(name, command); },
+    registerShortcut() {},
+    sendUserMessage() { assert.fail("sidebar toggle must not queue chat"); },
+  };
+  const ctx = {
+    mode: "tui", isIdle: () => false,
+    ui: {
+      notify(message: string) { notices.push(message); },
+      async custom(factory: any) {
+        let selected: any;
+        const component = factory({ requestRender() {} }, {}, {
+          matches(data: string, action: string) { return data === "enter" && action === "tui.select.confirm"; },
+        }, (item: any) => { selected = item; });
+        component.handleInput("toggle sidebar");
+        component.handleInput("enter");
+        return selected;
+      },
+    },
+  };
+
+  sidebar(pi);
+  commandPalette(pi);
+  await commands.get("palette").handler("", ctx);
+  await commands.get("palette").handler("", ctx);
+  assert.deepEqual(notices, ["Sidebar: show", "Sidebar: hide"]);
 });
 
 

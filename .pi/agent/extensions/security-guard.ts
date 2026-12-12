@@ -2,6 +2,7 @@ import { basename, normalize } from "node:path";
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { detailScroll, lineWindow, promptFrame, promptOverlay, promptText } from "../lib/prompt-layout.ts";
+import { confirmIfBusy } from "../lib/command-palette/busy.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
 import { SESSION_ENTRIES, latestCustomEntry } from "../lib/contracts/session-entries.ts";
 
@@ -176,8 +177,11 @@ export default function securityGuard(pi: any): void {
     },
   });
 
-  pi.events?.on?.(EVENTS.autoApproveToggle, (event: any) => {
-    setAutoApprove(!autoApprove, event?.ctx ?? activeCtx);
+  pi.events?.on?.(EVENTS.autoApproveToggle, async (event: any) => {
+    const ctx = event?.ctx ?? activeCtx;
+    const next = !autoApprove;
+    if (next && ctx && !await confirmIfBusy(ctx, "Turn on auto-approve", "The current response may run protected actions without asking first.")) return;
+    if (autoApprove !== next) setAutoApprove(next, ctx);
   });
 
   pi.on("session_start", (_event: any, ctx: any) => {

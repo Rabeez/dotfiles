@@ -1,0 +1,15 @@
+---
+name: illustrations
+description: Design, draw, refine, or review polished SVG editorial and corporate illustrations, including people in action, product spots, paired vignettes, and technical cutaways. Use for visual composition, believable anatomy and contact, palette cohesion, and rendered SVG QA. Not for charts, decision frameworks, or generic text-to-image generation.
+compatibility: Self-contained; Python 3 standard library for SVG checks, Node.js for optional drawing helpers, browser for render review.
+---
+
+# Illustrations
+
+Create or review a finished visual asset, not a slide or a chart. Start with [shared design](references/design.md) and read [craft and review](references/craft.md). Use the host design system when there is one; this skill does not require a presentation or a chart skill. See [checker usage](references/checker.md) and [upstream attribution](README.md#upstream-attribution).
+
+1. **Brief the image.** Write one sentence: *who or what, performing which action or showing which relationship, at what delivery size and on which canvas?* Choose the focal silhouette first. Sketch the perspective and the key contacts before styling. Inspect a relevant worked specimen or a rights-cleared reference; don’t copy its subject or take it as factual evidence. For a real mechanism or historical scene, verify the relevant details and label simplifications.
+2. **Choose a construction method.** Use flat editorial figures for a human action; use an object spot for a single artifact or matched pair; use a systematic axonometric projection or cutaway when the mechanism depends on depth. Keep authored geometry editable. Use the bundled helpers when useful; don't default to a generic text-to-image prompt or substitute archival imagery for a request for corporate illustration.
+3. **Build one proof before a series.** Fix pose, silhouette, perspective, and contact at sketch stage. Establish the shared style and palette, including deliberate extra colors for skin and materials. Render on the real host canvas at delivery size before committing the treatment to other assets. Remove a backing rectangle unless it earns its place.
+4. **Verify the asset and the scene.** From the skill directory, run `python3 scripts/check_svg.py /path/to/illustration.svg` with a shared palette and contact landmarks when useful; see the README for options. In the browser inspect delivery size and magnified crops of every visible joint or contact seam, including necks and mirrored poses. Treat crossed outlines and implausible joins as release blockers. Compare related assets side by side. A clean checker report does not verify realistic anatomy or that objects actually touch. Fix defects, rerun both checks, and say what could not be verified. If the illustration still looks like a rough sketch, revise or change the exhibit with the user rather than presenting it as finished.
+5. **Hand off the SVG.** Give it an accessible name, include necessary attribution and any illustrative limitation, and keep a self-contained, editable SVG. Supply a raster export only when requested or required by the host.

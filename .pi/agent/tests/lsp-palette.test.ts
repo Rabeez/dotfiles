@@ -33,6 +33,32 @@ test("palette toggles do not write through tracked config symlinks and show effe
     assert.equal(await readFile(source, "utf8"), original);
     assert.equal(await readFile(configPath, "utf8"), original);
     assert.deepEqual(JSON.parse(await readFile(lspRuntimePath(configPath), "utf8")).enabled, { json: true, ruff: true });
+    let allow = false;
+    let idle = false;
+    const steps: string[] = [];
+    const busyCtx = {
+      isIdle: () => idle,
+      abort() { steps.push("abort"); },
+      async waitForIdle() { steps.push("wait"); idle = true; },
+      async reload() { steps.push("reload"); },
+      ui: {
+        notify() {},
+        async select(title: string, options: string[]) {
+          assert.match(title, /Changing ruff reloads Pi/);
+          steps.push("confirm");
+          return options[allow ? 1 : 0];
+        },
+      },
+    };
+    await manageLsp(busyCtx, async () => undefined, configPath);
+    assert.deepEqual(steps, []);
+    await manageLsp(busyCtx, async (_ctx, items) => items[0], configPath);
+    assert.deepEqual(steps, ["confirm"]);
+    assert.equal(JSON.parse(await readFile(lspRuntimePath(configPath), "utf8")).enabled.ruff, true);
+    allow = true;
+    await manageLsp(busyCtx, async (_ctx, items) => items[0], configPath);
+    assert.deepEqual(steps, ["confirm", "confirm", "abort", "wait", "reload"]);
+    assert.equal(JSON.parse(await readFile(lspRuntimePath(configPath), "utf8")).enabled.ruff, false);
     await assert.rejects(toggleLspServer(configPath, "unknown"), /Unknown LSP server/);
     await writeFile(lspRuntimePath(configPath), '{"version":1,"enabled":{"ruff":"false"}}');
     await assert.rejects(toggleLspServer(configPath, "ruff"), /Invalid LSP runtime overrides/);

@@ -85,10 +85,6 @@ export async function runBtw(pi: any, args: string, ctx: any): Promise<void> {
     ctx.ui.notify("btw requires interactive mode", "error");
     return;
   }
-  if (!ctx.isIdle()) {
-    ctx.ui.notify("Wait for the current response before asking a side question", "warning");
-    return;
-  }
   if (!ctx.model) {
     ctx.ui.notify("No model selected", "error");
     return;

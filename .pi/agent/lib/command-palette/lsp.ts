@@ -2,6 +2,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { confirmAndSettle } from "./busy.ts";
 import type { PaletteItem } from "./catalog.ts";
 
 interface LspServer {
@@ -79,11 +80,15 @@ export async function manageLsp(
   }));
   const selected = await selectPalette(ctx, items, "Language servers");
   if (!selected) return;
+  if (typeof ctx.reload !== "function") {
+    ctx.ui.notify("reload is unavailable from this Pi UI context", "error");
+    return;
+  }
+  if (!await confirmAndSettle(ctx, "Change language server", `Changing ${selected.label} reloads Pi and will stop the current operation.`)) return;
   const enabled = await toggleLspServer(configPath, selected.id);
   ctx.ui.notify(
     `${selected.id}: ${enabled ? "enabled" : "disabled"}; reloading Pi extensions`,
     "info",
   );
-  if (typeof ctx.reload === "function") await ctx.reload();
-  else ctx.ui.notify("reload is unavailable from this Pi UI context", "error");
+  await ctx.reload();
 }

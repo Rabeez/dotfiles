@@ -6,6 +6,7 @@ export const EVENTS = {
   autoApprove: "local-security/auto-approve/v1",
   subagentRole: "local-subagent/role/v1",
   editorControlHint: "local-editor/control-hint/v1",
+  sidebarToggle: "local-sidebar/toggle/v1",
   sidebarMode: "local-sidebar/mode/v1",
   performance: "local-sidebar/performance/v1",
   lspStatus: "local-lsp/status/v1",

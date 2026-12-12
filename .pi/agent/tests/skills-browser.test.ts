@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { initTheme, type ExtensionAPI, type ExtensionContext, type KeybindingsManager, type SessionEntry, type SlashCommandInfo, type Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, visibleWidth, type OverlayOptions, type TUI } from "@earendil-works/pi-tui";
-import { IDLE_ONLY_PALETTE_ACTIONS, PALETTE_ITEMS } from "../lib/command-palette/catalog.ts";
+import { PALETTE_ITEMS } from "../lib/command-palette/catalog.ts";
 import { paletteLayout, pickerLimit } from "../lib/command-palette/picker.ts";
 import { listSkills, showSkills, SkillsBrowser, splitSkillDocument, type SkillItem } from "../lib/command-palette/skills.ts";
 
@@ -15,9 +15,8 @@ const command = (name: string, path: string, source: SlashCommandInfo["source"] 
 });
 const message = (value: object) => ({ type: "message", message: value }) as SessionEntry;
 
-test("Browse skills stays available while busy", () => {
+test("Browse skills is available from the palette", () => {
   assert.ok(PALETTE_ITEMS.some((item) => item.id === "skills.browse"));
-  assert.equal(IDLE_ONLY_PALETTE_ACTIONS.has("skills.browse"), false);
 });
 
 test("inventory preserves provenance and marks only recorded skill invocations and completed reads", async (t) => {

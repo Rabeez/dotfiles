@@ -12,7 +12,7 @@ import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { readAppearance, type ReasoningDisplayMode } from "../lib/config/appearance.ts";
 import { ReasoningDisplayController } from "../lib/visual-polish/reasoning-display.ts";
 import { installReasoningPresentation, reasoningRunCounts, ReasoningBlock, REASONING_ICON } from "../lib/visual-polish/reasoning.ts";
-import { paletteItemsForReasoningMode, IDLE_ONLY_PALETTE_ACTIONS } from "../lib/command-palette/catalog.ts";
+import { paletteItemsForReasoningMode } from "../lib/command-palette/catalog.ts";
 
 before(() => initTheme(undefined, false));
 const { loadThemeFromPath } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/theme/theme.js")).href);
@@ -219,12 +219,11 @@ test("legacy native settings synchronize with the global display preference", ()
   } finally { restore(); }
 });
 
-test("palette displays the current mode, toggles globally and stays available while busy", () => {
+test("palette displays the current reasoning mode and previews what the toggle does", () => {
   for (const mode of ["full", "minimized"] as const) {
     const item = paletteItemsForReasoningMode(mode).find((candidate) => candidate.id === "appearance.reasoning")!;
     assert.equal(item.label, `Reasoning display: ${mode}`);
-    assert.match(item.description, new RegExp(mode === "full" ? "minimized" : "full"));
-    assert.equal(IDLE_ONLY_PALETTE_ACTIONS.has(item.id), false);
+    assert.match(item.description, mode === "full" ? /icon and count/ : /full reasoning/);
   }
   assert.equal("handleMouse" in ReasoningBlock.prototype, false);
 });

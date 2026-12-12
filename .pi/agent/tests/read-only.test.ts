@@ -13,15 +13,24 @@ test("shell gate allows literal inspection and rejects mutation, execution and s
   for (const command of commandCases.blocked) assert.equal(isReadOnlyShellCommand(command), false, command);
 });
 
-test("toggle gates top-level and nested tools; stays on across reload and starts off for a new session", () => {
+test("toggle gates tools immediately; lifting the gate while busy needs confirmation", async () => {
   const hooks = new Map<string, Function>();
   const listeners = new Map<string, Function>();
   const entries: object[] = [{ type: "custom", customType: "simple-plan-mode", data: { enabled: true } }];
   const icons: (string | undefined)[] = [];
   let idle = true;
+  let allow = false;
   const ctx = {
     isIdle: () => idle,
-    ui: { notify() {}, theme: { fg: (_token: string, text: string) => text }, setStatus: (_id: string, icon?: string) => icons.push(icon) },
+    ui: {
+      async select(title: string, options: string[]) {
+        assert.match(title, /may make changes/);
+        return options[allow ? 1 : 0];
+      },
+      notify() {},
+      theme: { fg: (_token: string, text: string) => text },
+      setStatus: (_id: string, icon?: string) => icons.push(icon),
+    },
     sessionManager: { getEntries: () => entries },
   };
   const pi = {
@@ -42,11 +51,15 @@ test("toggle gates top-level and nested tools; stays on across reload and starts
   assert.equal(icons.at(-1), undefined);
   assert.equal(tool("write"), undefined);
   idle = false;
-  toggle();
+  await toggle();
+  assert.equal(icons.at(-1), "󰷪 ");
+  await toggle();
+  assert.equal(tool("write")?.block, true);
+  allow = true;
+  await toggle();
   assert.equal(tool("write"), undefined);
   idle = true;
-  toggle();
-  assert.equal(icons.at(-1), "󰷪 ");
+  await toggle();
   for (const name of ["write", "edit", "apply_patch", "subagent", "mcp__docs__delete", "mcp__docs__unknown"]) {
     assert.equal(tool(name, undefined, "parent")?.block, true, name);
   }
@@ -59,9 +72,9 @@ test("toggle gates top-level and nested tools; stays on across reload and starts
   readOnly(pi as any);
   start();
   assert.equal(tool("write")?.block, true);
-  toggle();
+  await toggle();
   assert.equal(tool("write"), undefined);
-  toggle();
+  await toggle();
   entries.length = 0;
   start();
   assert.equal(tool("write"), undefined);

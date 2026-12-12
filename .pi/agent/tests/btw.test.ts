@@ -56,7 +56,7 @@ test("context construction does not mutate the session context", () => {
   assert.equal(request.messages.length, 2);
 });
 
-test("command appends a non-context entry and never sends a custom message", async () => {
+test("side question during a main response appends only a non-context entry", async () => {
   const commands = new Map<string, any>();
   const entries: any[] = [];
   let renderer: any;
@@ -71,7 +71,7 @@ test("command appends a non-context entry and never sends a custom message", asy
   await commands.get("btw").handler("Why?", {
     mode: "tui",
     model: { id: "test-model" },
-    isIdle: () => true,
+    isIdle: () => false,
     ui: {
       custom: async () => "Because.",
       notify() {},
