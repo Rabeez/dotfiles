@@ -71,7 +71,8 @@ inner.horizontal = 0
 inner.vertical = 0
 outer.left = 2
 outer.bottom = 2
-outer.top = 8
+# The Samsung's usable frame starts at the top edge, under the 46 pt SketchyBar.
+outer.top = [{ monitor."LS27B61x" = 48 }, 8]
 outer.right = 2
 
 # 'main' binding mode declaration
