@@ -172,6 +172,8 @@ brew "superfile"
 brew "taproom"
 # Very fast implementation of tldr in Rust
 brew "tealdeer"
+# Modernized, complete, self-contained TeX/LaTeX engine
+brew "tectonic"
 # User interface to the TELNET protocol
 brew "telnet"
 # Terminal multiplexer
