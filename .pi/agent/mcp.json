@@ -30,6 +30,25 @@
       "exposure": "deferred",
       "description": "Look up current, version-specific library documentation and code examples."
     },
+    "youtube": {
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.13",
+        "--from",
+        "git+https://github.com/scandolo/youtube-mcp@9638673922cdef81e5b1a341f56a51b1419c2935",
+        "youtube-transcript-mcp"
+      ],
+      "env": {
+        "PYTHON_DOTENV_DISABLED": "1",
+        "YTM_TRANSPORT": "stdio",
+        "YTM_AUTH_PROVIDER": "none",
+        "GROQ_API_KEY": ""
+      },
+      "timeout": 90,
+      "exposure": "deferred",
+      "description": "Get YouTube video metadata, chapters and timestamped caption windows for source ingestion."
+    },
     "obsidian": {
       "command": "npx",
       "args": [
