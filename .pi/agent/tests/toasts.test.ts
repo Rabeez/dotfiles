@@ -52,6 +52,29 @@ test("quota thresholds use raw used percentages, not rounded or remaining values
   sample(20, true, "c"); assert.equal(items.length, 4);
 });
 
+test("Codex warns on free quota, announces credit fallback once, then reports exhaustion if credits run out", () => {
+  const { items, observer } = makeObserver();
+  const sample = (usedPercent: number, usingCredits = false) => observer.quota({
+    provider: "openai-codex", usingCredits, windows: [{ label: "5h", usedPercent }],
+  });
+  sample(90);
+  sample(99);
+  sample(100, true);
+  sample(100, true);
+  assert.equal(items.length, 2);
+  assert.match(items[0].message, /5h 90\.0% used/);
+  assert.match(items[1].message, /free quota exhausted · using credits/);
+  assert.equal(items[1].variant, "warning");
+  sample(100);
+  sample(100);
+  assert.equal(items.length, 3);
+  assert.match(items[2].message, /5h 100\.0% used/);
+  sample(0);
+  sample(100, true);
+  assert.equal(items.length, 4);
+  assert.match(items[3].message, /using credits/);
+});
+
 test("only known session-search sync completion entries become sync toasts", () => {
   const { items, observer } = makeObserver();
   observer.footer({ statuses: { "other-plugin": "Sessions synced: do not infer producer" } });

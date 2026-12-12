@@ -29,6 +29,7 @@ export function footerLayout(theme: any, options: {
   contextToken: string;
   quota?: string;
   quotaToken?: string;
+  usingCredits?: boolean;
   provider: string;
   model: string;
   thinking: string;
@@ -39,10 +40,12 @@ export function footerLayout(theme: any, options: {
     if (options.statuses) leftParts.push(options.statuses);
   }
 
+  const showQuota = !options.compact || options.provider === "openai-codex" || options.usingCredits ||
+    options.quotaToken === "warning" || options.quotaToken === "error";
   const rightParts = [
     options.controlIndicator,
     theme.fg(options.contextToken, options.context),
-    options.quota && (!options.compact || options.quotaToken === "warning" || options.quotaToken === "error") ? theme.fg(options.quotaToken ?? UI_COLORS.muted, options.quota) : "",
+    options.quota && showQuota ? theme.fg(options.quotaToken ?? UI_COLORS.muted, options.quota) : "",
     theme.fg(UI_COLORS.text, options.compact ? options.model : `${options.provider}/${options.model}`),
   ].filter(Boolean);
   if (!options.compact) rightParts.push(theme.getThinkingBorderColor(options.thinking)(options.thinking));

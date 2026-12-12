@@ -80,8 +80,9 @@ export function installQueuedMessageColors(themeOrGetter: any): () => void {
 
   function patched(this: any, width: number): string[] {
     const lines = original.call(this, width);
-    const plain = stripTerminalSequences(String(this.text ?? ""));
-    const match = /^\s*(Steering|Follow-up):\s*(.*)$/.exec(plain);
+    // TruncatedText only displays the first line, even for multiline prompts.
+    const firstLine = String(this.text ?? "").split(/\r?\n/, 1)[0];
+    const match = /^\s*(Steering|Follow-up):\s*(.*)$/.exec(stripTerminalSequences(firstLine));
     if (!match || lines.length === 0) return lines;
     const theme = uiTheme(themeOrGetter);
     const indent = /^\s*/.exec(stripTerminalSequences(lines[0]))?.[0] ?? "";

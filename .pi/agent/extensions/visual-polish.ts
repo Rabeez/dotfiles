@@ -265,6 +265,8 @@ export default function visualPolish(pi: any): void {
             provider,
             model,
             details,
+            windows,
+            quota.usingCredits,
             observedStatuses,
           ]);
           if (usageKey !== lastUsageKey) {
@@ -279,6 +281,7 @@ export default function visualPolish(pi: any): void {
                   model,
                   details,
                   windows,
+                  ...(quota.usingCredits ? { usingCredits: true } : {}),
                 });
                 pi.events?.emit?.(EVENTS.footerStatus, {
                   statuses: observedStatuses,
@@ -322,6 +325,7 @@ export default function visualPolish(pi: any): void {
             contextToken,
             quota: quota.summary,
             quotaToken: quota.token,
+            usingCredits: quota.usingCredits,
             provider,
             model,
             thinking,

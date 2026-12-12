@@ -1,6 +1,6 @@
 import { UI_COLORS } from "./colors.ts";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { quotaPressureToken, usagePercentLabel, type UsageColor } from "./usage-colors.ts";
+import { contextPressureToken, quotaPressureToken, usagePercentLabel, type UsageColor } from "./usage-colors.ts";
 
 // Adapter for the pinned pi-quotas 0.5.0 status API. Consume its existing status
 // rather than reading credentials, adding API requests, or patching the package.
@@ -10,25 +10,39 @@ export const TOKEN_STATUS_KEY = "pi-quotas-token-status";
 interface UsageWindow {
   label: string;
   usedPercent: number | null;
+  creditBalance?: string;
   limited: boolean;
   detail: string;
+  displayDetail?: string;
 }
 
 export interface ProviderUsage {
   details: string[];
   summary: string;
-  token: "muted" | "warning" | "error";
+  token: UsageColor;
+  usingCredits?: boolean;
 }
 
 function windowsFromStatus(status: string): UsageWindow[] {
   const windows: UsageWindow[] = [];
   // Percentages and bare counts in pi-quotas are REMAINING; currency ratios
-  // are USED. Keep reset times and all original values in the sidebar only.
+  // are USED except credits, where pi-quotas repeats the balance as the
+  // denominator. That is not a consumption limit.
   const pattern = /(?:^|\s)([^:]+?):\s*(REACHED|OK|\$?[\d,.]+(?:\/\$?[\d,.]+|%)?)(?:\s+(left|used))?(?:\s*(!))?(?:\s*\(↺[^)]*\))?(?:\s*(!))?/g;
   for (const match of status.matchAll(pattern)) {
+    const label = match[1].trim().toLowerCase();
     const value = match[2];
+    const qualifier = match[3];
     let usedPercent: number | null = null;
-    if (value === "REACHED") usedPercent = 100;
+    let creditBalance: string | undefined;
+    if (label === "credits") {
+      const balance = value.split("/")[0];
+      const amount = Number(balance.replace(/[$,]/g, ""));
+      if (balance.startsWith("$") && Number.isFinite(amount) && amount >= 0 &&
+          qualifier !== "used" && (value === balance || value === `${balance}/${balance}`)) {
+        creditBalance = balance;
+      }
+    } else if (value === "REACHED") usedPercent = 100;
     else if (value.endsWith("%")) usedPercent = match[3] === "used" ? Number(value.slice(0, -1)) : 100 - Number(value.slice(0, -1));
     else if (value.includes("/")) {
       const [amount, limit] = value.replace(/[$,]/g, "").split("/").map(Number);
@@ -41,10 +55,12 @@ function windowsFromStatus(status: string): UsageWindow[] {
       usedPercent = Number.isFinite(usedPercent) ? Math.max(0, Math.min(100, usedPercent)) : null;
     }
     windows.push({
-      label: match[1].trim().toLowerCase(),
+      label,
       usedPercent,
+      creditBalance,
       limited: Boolean(match[4] || match[5]) || value === "REACHED",
       detail: match[0].trim(),
+      displayDetail: creditBalance === undefined ? undefined : match[0].trim().replace(value, creditBalance),
     });
   }
   return windows;
@@ -71,9 +87,20 @@ function relevant(window: UsageWindow, provider: string, model: string): boolean
   return true;
 }
 
+function codexFreeQuotaExhausted(windows: UsageWindow[]): boolean {
+  return windows.some((window) => /^\d+[smhdw]$/.test(window.label) &&
+    (window.usedPercent === 100 || window.limited));
+}
+
+function quotaCandidates(windows: UsageWindow[], provider: string, model: string): UsageWindow[] {
+  const includeCap = provider !== "openai-codex" || codexFreeQuotaExhausted(windows);
+  return windows.filter((window) => window.usedPercent !== null && relevant(window, provider, model) &&
+    (window.label !== "cap" || includeCap));
+}
+
 /** Numeric windows for threshold transitions, before display rounding. */
 export function providerQuotaWindows(raw: string, provider: string, model = ""): Array<{ label: string; usedPercent: number; limited: boolean; detail: string }> {
-  return windowsFromStatus(stripTerminalSequences(raw)).filter((window) => window.usedPercent !== null && relevant(window, provider, model))
+  return quotaCandidates(windowsFromStatus(stripTerminalSequences(raw)), provider, model)
     .map((window) => ({ label: window.label, usedPercent: window.usedPercent!, limited: window.limited, detail: window.detail }));
 }
 
@@ -85,9 +112,14 @@ export function summarizeProviderUsage(raw: string, provider: string, model = ""
   // provider details or invent a percentage for a balance with no denominator.
   const normalized = (text: string) => text.replace(/\s+/g, " ").trim();
   const details = windows.length && normalized(windows.map((window) => window.detail).join(" ")) === normalized(plain)
-    ? windows.map((window) => window.detail)
+    ? windows.map((window) => window.displayDetail ?? window.detail)
     : [plain];
-  const candidates = windows.filter((window) => window.usedPercent !== null && relevant(window, provider, model));
+  const credits = windows.find((window) => window.creditBalance && Number(window.creditBalance.replace(/[$,]/g, "")) > 0 && !window.limited);
+  const canUseCredits = provider !== "openai-codex" || codexFreeQuotaExhausted(windows);
+  if (canUseCredits && credits && !windows.some((window) => window.label === "cap" && window.limited)) {
+    return { details, summary: `${credits.creditBalance} credits`, token: "muted", usingCredits: true };
+  }
+  const candidates = quotaCandidates(windows, provider, model);
   candidates.sort((a, b) => {
     const severity = (window: UsageWindow) => ({ muted: 0, warning: 1, error: 2 }[quotaPressureToken(window.usedPercent, window.limited)]);
     if (severity(a) !== severity(b)) return severity(b) - severity(a);
@@ -105,10 +137,10 @@ export function summarizeProviderUsage(raw: string, provider: string, model = ""
   };
 }
 
-/** The sidebar uses the same interpretation/thresholds as the footer. */
+/** Sidebar windows show remaining quota; color by the equivalent used-context thresholds. */
 export function providerUsageDetailToken(detail: string): UsageColor {
   const windows = windowsFromStatus(stripTerminalSequences(detail));
-  const tokens = windows.map((window) => quotaPressureToken(window.usedPercent, window.limited));
+  const tokens = windows.map((window) => window.limited ? UI_COLORS.error : contextPressureToken(window.usedPercent));
   return tokens.includes("error") ? UI_COLORS.error : tokens.includes("warning") ? UI_COLORS.warning : UI_COLORS.muted;
 }
 

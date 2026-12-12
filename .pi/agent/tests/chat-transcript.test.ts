@@ -126,9 +126,9 @@ test("context thresholds apply to actual percentages, including decimals and inv
   assert.equal(usagePercentLabel(NaN, "context"), "?%");
 });
 
-test("quota color rules agree across used, remaining, counts and currency formats", () => {
+test("sidebar and footer quota thresholds work across remaining, used, counts and currency formats", () => {
   for (const status of ["5h:20% left", "5h:80% used", "budget:$80/$100", "premium:20/100"]) {
-    assert.equal(providerUsageDetailToken(status), "warning", status);
+    assert.equal(providerUsageDetailToken(status), "error", status);
     assert.equal(summarizeProviderUsage(status, "openai").token, "warning", status);
   }
   for (const value of [null, undefined, NaN, 0, 79.99]) assert.equal(quotaPressureToken(value), "muted");
@@ -143,8 +143,12 @@ test("quota color rules agree across used, remaining, counts and currency format
   assert.equal(usagePercentLabel(97.66, "quota"), "98%");
   assert.equal(quotaPressureToken(1, true), "error");
   assert.equal(providerUsageDetailToken("5h:0% left !"), "error");
-  assert.equal(providerUsageDetailToken("5h:10% left"), "error");
-  assert.equal(providerUsageDetailToken("5h:10.01% left"), "warning");
+  assert.equal(providerUsageDetailToken("5h:25% left"), "error");
+  assert.equal(providerUsageDetailToken("5h:25.01% left"), "warning");
+  assert.equal(providerUsageDetailToken("5h:40% left"), "warning");
+  assert.equal(providerUsageDetailToken("5h:40.01% left"), "muted");
+  assert.equal(providerUsageDetailToken("5h:69% left"), "muted");
+  assert.equal(providerUsageDetailToken("credits:$500.00/$500.00"), "muted");
   assert.equal(summarizeProviderUsage("5h:10% left", "openai").token, "error");
   assert.equal(providerUsageDetailToken("usage unavailable"), "muted");
 });

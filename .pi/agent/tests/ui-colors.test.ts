@@ -3,7 +3,7 @@ import test from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getPackageDir } from "@earendil-works/pi-coding-agent";
-import { Text, TruncatedText, stripTerminalSequences } from "@earendil-works/pi-tui";
+import { Text, TruncatedText, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { UI_COLORS, uiFg, uiBg } from "../lib/visual-polish/colors.ts";
 import { installQueuedMessageColors, installScrollToEndPill } from "../lib/visual-polish/ui-hooks.ts";
 import { diffCountText, diffHeadingColors } from "../lib/visual-polish/diff-colors.ts";
@@ -95,6 +95,26 @@ test("padded Steering/Follow-up labels override old pink and track live palette"
       active = mocha;
     }
   } finally { restore(); }
+});
+
+test("native multiline queued messages keep the label Mauve and show only the muted preview", () => {
+  for (const theme of [mocha, latte]) {
+    const restore = installQueuedMessageColors(theme);
+    try {
+      for (const label of ["Steering:", "Follow-up:"]) {
+        for (const newline of ["\n", "\r\n"]) {
+          const component = new TruncatedText(theme.fg("dim", `${label} first line${newline}second line`), 1, 0);
+          const [wide] = component.render(80);
+          const [narrow] = component.render(16);
+          const mauveLabel = theme.bold(theme.fg(UI_COLORS.primary, label));
+          assert.ok(wide.startsWith(` ${mauveLabel} ${theme.fg(UI_COLORS.muted, "first line")}`), wide);
+          assert.ok(narrow.startsWith(` ${mauveLabel}`), narrow);
+          assert.equal(stripTerminalSequences(wide).trim(), `${label} first line`);
+          assert.equal(visibleWidth(narrow), 16);
+        }
+      }
+    } finally { restore(); }
+  }
 });
 
 test("clickable tool labels use Blue while additions/removals have independent colors", () => {

@@ -50,10 +50,16 @@ export class ToastObserver {
 
   quota(event: any): void {
     if (typeof event?.provider !== "string" || !Array.isArray(event.windows)) return;
-    for (const window of event.windows) {
-      if (typeof window.label !== "string" || typeof window.usedPercent !== "number" || !Number.isFinite(window.usedPercent)) continue;
+    const usingCredits = event.usingCredits === true;
+    const windows = event.windows.filter((window: any) => typeof window?.label === "string" && Number.isFinite(window.usedPercent));
+    if (event.provider === "openai-codex" && windows.length) {
+      this.threshold(`quota:${event.provider}:credits`, usingCredits,
+        `${TOAST_ICONS.quota} Codex free quota exhausted · using credits`, "warning");
+    }
+    for (const window of windows) {
       const key = `quota:${event.provider}:${window.label}`;
-      this.threshold(key, window.usedPercent >= 90 || window.limited === true,
+      const high = window.usedPercent >= 90 || window.limited === true;
+      this.threshold(key, high && !usingCredits,
         `${TOAST_ICONS.quota} Quota · ${event.provider} ${window.label} ${window.usedPercent.toFixed(1)}% used${window.limited ? " · limited" : ""}`);
     }
   }
@@ -65,9 +71,9 @@ export class ToastObserver {
     if (/^Sessions(?: synced)?:\s/.test(value)) this.emit({ key: "sync", message: `${TOAST_ICONS.sync} ${value}`, variant: "success" });
   }
 
-  private threshold(key: string, high: boolean, message: string): void {
+  private threshold(key: string, high: boolean, message: string, variant: "error" | "warning" = "error"): void {
     const before = this.pressure.get(key);
     this.pressure.set(key, high);
-    if (high && !before) this.emit({ key, message, variant: "error" });
+    if (high && !before) this.emit({ key, message, variant });
   }
 }

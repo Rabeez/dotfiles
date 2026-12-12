@@ -16,7 +16,7 @@ Setup deploys local config, installs packages, applies compatibility patches, an
 |---|---|
 | Find local actions or skills | `/palette`; invoke a skill with `/skill:<name>` |
 | Change the sidebar or Pi preferences | `/sidebar` or `/settings` |
-| Reload settings, keybindings, instructions, or extensions | `/reload` |
+| Reload settings, keybindings, instructions, or extensions | `/reload`. If Pi is busy, one reload is [queued](extensions/queued-reload.ts) until it’s idle. |
 | Load a patched native MCP bridge or new Pi executable | Fully restart Pi; `/reload` can't replace the native factory. |
 | Check native MCP patch support without deploying | `./scripts/system_setup/setup_pi.sh --check` from the repo root |
 

@@ -286,8 +286,8 @@ test("footer routes detailed provider quotas to Context and keeps minimized cont
       provider: "openai-codex",
       model: "gpt-5.6-sol",
       windows: [
-        { label: "5h", usedPercent: 26, limited: false },
-        { label: "7d", usedPercent: 80, limited: false },
+        { label: "5h", usedPercent: 26, limited: false, detail: "5h:74% left (↺in 3h)" },
+        { label: "7d", usedPercent: 80, limited: false, detail: "7d:20% left (↺in 6d)" },
       ],
       details: [
         "5h:74% left (↺in 3h)",
@@ -313,6 +313,21 @@ test("footer routes detailed provider quotas to Context and keeps minimized cont
       messageCount,
       "resize must not cause an event/render loop",
     );
+    statuses.set("pi-quotas-usage", "5h:70% left 7d:89% left credits:$500.00/$500.00 cap:REACHED !");
+    const withFreeQuota = stripTerminalSequences(footer.render(100)[0]);
+    assert.match(withFreeQuota, /30% quota used/);
+    assert.doesNotMatch(withFreeQuota, /credits/);
+    await Promise.resolve();
+    assert.equal(messages.at(-1).usingCredits, undefined);
+    assert.ok(!messages.at(-1).windows.some(({ label }: { label: string }) => label === "cap"));
+
+    statuses.set("pi-quotas-usage", "5h:0% left 7d:69% left credits:$500.00/$500.00 cap:OK");
+    const withCredits = stripTerminalSequences(footer.render(100)[0]);
+    assert.match(withCredits, /\$500\.00 credits/);
+    assert.doesNotMatch(withCredits, /quota/);
+    await Promise.resolve();
+    assert.equal(messages.at(-1).usingCredits, true);
+    assert.ok(messages.at(-1).details.includes("5h:0% left"));
 
     Object.defineProperty(process.stdout, "columns", {
       value: 200,

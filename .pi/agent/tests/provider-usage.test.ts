@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ProviderUsageTracker, summarizeProviderUsage } from "../lib/visual-polish/provider-usage.ts";
+import { ProviderUsageTracker, providerQuotaWindows, summarizeProviderUsage } from "../lib/visual-polish/provider-usage.ts";
 
 test("Codex footer keeps one used percentage; details retain every window/reset/balance", () => {
   const usage = summarizeProviderUsage(
@@ -13,11 +13,37 @@ test("Codex footer keeps one used percentage; details retain every window/reset/
   assert.doesNotMatch(usage.summary, /5h|7d|credits|cap|↺|left/);
 });
 
+test("Codex uses free quota first and falls back to usable credits", () => {
+  const status = "5h:0% left 7d:69% left credits:$500.00/$500.00 cap:OK";
+  const usage = summarizeProviderUsage(status, "openai-codex");
+  assert.equal(usage.summary, "$500.00 credits");
+  assert.equal(usage.token, "muted");
+  assert.equal(usage.usingCredits, true);
+  assert.deepEqual(usage.details, ["5h:0% left", "7d:69% left", "credits:$500.00", "cap:OK"]);
+  assert.equal(summarizeProviderUsage("credits:$500.00", "openai-codex").summary, "");
+  assert.equal(summarizeProviderUsage("credits:$500.00", "openrouter").summary, "$500.00 credits");
+  for (const cap of ["OK", "REACHED !"]) {
+    const free = `5h:10% left 7d:69% left credits:$500.00/$500.00 cap:${cap}`;
+    assert.equal(summarizeProviderUsage(free, "openai-codex").summary, "90% quota used");
+    assert.deepEqual(providerQuotaWindows(free, "openai-codex").map(({ label }) => label), ["5h", "7d"]);
+  }
+  assert.equal(summarizeProviderUsage("5h:90% left 7d:0% left credits:$500.00", "openai-codex").usingCredits, true);
+  assert.deepEqual(summarizeProviderUsage("credits:$0.00/$0.00", "openai-codex").details, ["credits:$0.00"]);
+  assert.deepEqual(providerQuotaWindows(status, "openai-codex").map(({ label }) => label), ["5h", "7d"]);
+
+  for (const replacement of ["credits:$0.00/$0.00 cap:OK", "credits:$500.00/$500.00 ! cap:OK", "credits:$500.00/$500.00 cap:REACHED !"]) {
+    const fallback = summarizeProviderUsage(`5h:0% left ${replacement}`, "openai-codex");
+    assert.equal(fallback.usingCredits, undefined, replacement);
+    assert.match(fallback.summary, /^100% quota used/);
+    assert.equal(fallback.token, "error");
+  }
+});
+
 test("an exhausted longer request window takes priority over a healthy short one", () => {
   const usage = summarizeProviderUsage("5h:90% left 7d:0% left !", "openai-codex");
   assert.equal(usage.summary, "100% quota used !");
   assert.equal(usage.token, "error");
-  assert.equal(summarizeProviderUsage("5h:90% left cap:REACHED !", "openai-codex").summary, "100% quota used !");
+  assert.equal(summarizeProviderUsage("5h:90% left cap:REACHED !", "openai-codex").summary, "10% quota used");
 });
 
 test("counts are remaining but currency ratios are used", () => {
