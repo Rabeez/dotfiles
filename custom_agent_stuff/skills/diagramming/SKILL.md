@@ -1,6 +1,11 @@
 ---
 name: diagramming
-description: Create, revise, or review conceptual and technical diagrams: concept maps, frameworks, journeys, comparisons, timelines, layers, architecture, flows, states, and dependencies. Choose layouts by relationship and render with a suitable SVG template, local SVG, or Graphviz. Not for statistical charts or scene illustration.
+description: >-
+  Create, revise, or review conceptual and technical diagrams: concept maps,
+  frameworks, journeys, comparisons, timelines, layers, architecture, flows,
+  states, and dependencies. Choose layouts by relationship and render with a
+  suitable SVG template, local SVG, or Graphviz. Not for statistical charts or
+  scene illustration.
 license: MIT
 compatibility: Self-contained offline references and SVG templates. Browser for rendered review; Graphviz and Python 3 only for the DOT workflow and its QA.
 ---
