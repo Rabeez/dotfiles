@@ -24,7 +24,8 @@ const hooks = registerHooks({ resolve(specifier, context, next) {
 const importPackage = (name: string) => import(pathToFileURL(join(installed, "src", name)).href);
 const { SubagentFleetComponent, collectFleetSnapshot } = await importPackage("tui/fleet.js");
 const { fleetAgentIdentityColor } = await importPackage("tui/fleet-status.js");
-const { createFleetTimeline, countsText } = await importPackage("tui/fleet-workbench.js");
+const { assignmentFor, createFleetTimeline, countsText } = await importPackage("tui/fleet-workbench.js");
+const { registerLivePromptAudit } = await importPackage("runs/foreground/prompt-audit.js");
 const { renderFleetTranscript } = await importPackage("tui/fleet-transcript.js");
 const { readFleetTranscript } = await importPackage("shared/fleet-transcript-reader.js");
 const { getArtifactPaths, getArtifactsDir } = await importPackage("shared/artifacts.js");
@@ -63,12 +64,19 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
       { recordType: "message", role: "user", text: "Please check the **reload** case." },
       ...Array.from({ length: 34 }, (_, i) => ({ recordType: "message", role: "assistant", text: `Activity ${i}` })),
     ].map(line => JSON.stringify(line)).join("\n") + "\n");
-    assert.match(draw(114).text, /worker.*Fix duplicated/);
-    assert.match(draw(114).text, /reviewer.*Review keymaps/);
+    const assignment = "Audit the diagnostic overlap before changing Neovim’s workbench renderer";
+    registerLivePromptAudit(state.foregroundControls.get("run-a"), 0, assignment, `PRIVATE RUNTIME ADDITIONS\n${assignment}`);
+    const wide = draw(114).text;
+    assert.match(wide, /worker.*Fix duplicated/);
+    assert.match(wide, /reviewer.*Review keymaps/);
+    assert.match(wide, /Task: Audit the diagnostic overlap/);
+    assert.doesNotMatch(wide, /PRIVATE RUNTIME ADDITIONS/);
     assert.match(draw(45).text, /worker/);
     assert.doesNotMatch(draw(45).text, /Activity/);
     ui.handleInput("\r");
-    assert.match(draw(45).text, /Activity 33/);
+    const narrow = draw(45).text;
+    assert.match(narrow, /Activity 33/);
+    assert.match(narrow, /Task: Audit the diagnostic overlap[^\n]*\n[^\n]*changing Neovim/);
     ui.handleInput("\x1b[H");
     const top = draw(114);
     assert.match(top.text, /const color = 42/);
@@ -86,7 +94,7 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
     assert.match(draw(114).text, /PRIVATE TOOL OUTPUT/);
     ui.handleInput("\x1b");
     ui.handleInput("j");
-    assert.match(draw(114).text, /No child messages/);
+    assert.match(draw(114).text, /Task: Review keymaps[\s\S]*No child messages/);
     ui.handleInput("k");
     assert.match(draw(114).text, /const color = 42/);
     ui.handleInput("2");
@@ -98,6 +106,12 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
     ui.dispose();
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test("Fleet prefers async child task descriptions and uses retained foreground session names", () => {
+  assert.equal(assignmentFor({ kind: "async", run: { mode: "single" }, step: { agent: "reviewer", label: "QA", description: "Verify keyboard focus" } }), "Verify keyboard focus");
+  assert.equal(assignmentFor({ kind: "foreground-recent", agent: "worker", child: { sessionName: "worker: Update lookup" } }), "Update lookup");
+  assert.equal(assignmentFor({ kind: "async", run: { mode: "single" }, description: "Generic agent profile" }), "");
 });
 
 test("lifecycle notices are display-only, deduplicated, and jump to the same child after completion", async () => {

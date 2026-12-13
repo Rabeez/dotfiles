@@ -1,0 +1,56 @@
+diff --git a/src/tui/fleet.js b/src/tui/fleet.js
+index b1f75a8..cdc27db 100644
+--- a/src/tui/fleet.js
++++ b/src/tui/fleet.js
+@@ -17,7 +17,7 @@ import { stopAsyncRun } from "../runs/foreground/async-stop-action.js";
+ import { resolveWorkflowForegroundSteeringTarget, steerWorkflowForegroundTarget } from "../runs/foreground/workflow-foreground-steering.js";
+ import { contextModeLabel } from "../runs/shared/context-mode.js";
+ import { foregroundChildStateLabel } from "../runs/foreground/foreground-history.js";
+-import { attachQuestions, countsText, isWrapper, oneLine, orderRoster, phaseFor, renderRosterRow, roleFor, stableKey, states, taskFor } from "./fleet-workbench.js";
++import { assignmentFor, assignmentHeader, attachQuestions, countsText, isWrapper, oneLine, orderRoster, phaseFor, renderRosterRow, roleFor, stableKey, states } from "./fleet-workbench.js";
+ import { fleetAgentIdentityColor, FLEET_STATUS_WIDGET_KEY } from "./fleet-status.js";
+ import { reportSessionWarning } from "../shared/session-warnings.js";
+ import { stepTaskSummary } from "./render.js";
+@@ -1278,7 +1278,7 @@ export class SubagentFleetComponent {
+         });
+     }
+     renderedTranscript(target, width) {
+-        const fingerprint = `${this.selectedKey}|${taskFor(this.snapshot.items[this.selected])}|${target.trustedRoots.join("\0")}|${target.trustedFiles?.join("\0") ?? ""}|${target.trustedFileRoot ?? ""}|${transcriptFingerprint(target.path)}`;
++        const fingerprint = `${this.selectedKey}|${target.trustedRoots.join("\0")}|${target.trustedFiles?.join("\0") ?? ""}|${target.trustedFileRoot ?? ""}|${transcriptFingerprint(target.path)}`;
+         if (this.transcriptCache
+             && this.transcriptCache.path === target.path
+             && this.transcriptCache.fingerprint === fingerprint
+@@ -1293,7 +1293,7 @@ export class SubagentFleetComponent {
+         });
+         const toolRows = new Map();
+         const body = transcript.events.length > 0
+-            ? renderFleetTranscript(transcript, width, this.theme, this.markdownTheme, { expandedTools: this.expandedTools, agent: roleFor(this.snapshot.items[this.selected]), task: taskFor(this.snapshot.items[this.selected]), roleColor: fleetAgentIdentityColor, toolRows,
++            ? renderFleetTranscript(transcript, width, this.theme, this.markdownTheme, { expandedTools: this.expandedTools, agent: roleFor(this.snapshot.items[this.selected]), roleColor: fleetAgentIdentityColor, toolRows,
+                 isExpanded: id => this.toolOverrides.get(`${this.selectedKey}#${id}`) ?? this.expandedTools })
+             : [];
+         // A failed read (refused path, read error) may recover without a metadata change, so retry it.
+@@ -1338,9 +1338,12 @@ export class SubagentFleetComponent {
+             const theme = this.theme;
+             const tabs = ["chat", "result", "details"].map((view, i) => theme.fg(this.view === view ? "accent" : "dim", `${i + 1} ${view[0].toUpperCase()}${view.slice(1)}`)).join("   ");
+             const role = roleFor(selected);
+-            const title = `${statusGlyph(selected, theme)} ${theme.fg(fleetAgentIdentityColor(role), theme.bold(role))}${taskFor(selected) ? ` · ${theme.bold(taskFor(selected))}` : ""}`;
++            const title = `${statusGlyph(selected, theme)} ${theme.fg(fleetAgentIdentityColor(role), theme.bold(role))}`;
+             header = [truncateToWidth(title, width), truncateToWidth(tabs, width)];
+             if (selected.question) header.push(truncateToWidth(theme.fg("warning", `! ${oneLine(selected.question.message)}`), width));
++            const authored = selected.kind === "foreground-active" && this.state.currentSessionId === selected.control.sessionId
++                ? getLivePromptAudit(selected.control, selected.index ?? 0)?.authoredTask : undefined;
++            header.push(...assignmentHeader(assignmentFor(selected, authored), width, theme));
+             if (this.view !== "details") {
+                 const target = transcriptTarget(selected, this.state);
+                 const rendered = target ? this.renderedTranscript(target, width) : undefined;
+@@ -1358,9 +1361,7 @@ export class SubagentFleetComponent {
+                 }
+                 if (rendered && transcript.events.length) return { header, body: this.withActionLines(rendered.body), toolRows: rendered.toolRows, revision: transcriptFingerprint(target.path) };
+                 if (selected.kind !== "external" && !isWrapper(selected) && selected.step?.runner?.type !== "external-cli") {
+-                    const task = taskFor(selected) || (selected.kind === "foreground-active" ? foregroundAuthoredPromptSummary(selected, this.state) : undefined);
+-                    const body = task ? [theme.fg("muted", theme.bold("TASK")), ...wrapTextWithAnsi(oneLine(task), width), ""] : [];
+-                    body.push(theme.fg("dim", transcriptWarning || "No child messages recorded yet."));
++                    const body = [theme.fg("dim", transcriptWarning || "No child messages recorded yet.")];
+                     return { header, body: this.withActionLines(body) };
+                 }
+             }

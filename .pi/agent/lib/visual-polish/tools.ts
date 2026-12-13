@@ -6,6 +6,7 @@ import { highlightCode } from "@earendil-works/pi-coding-agent";
 import { CollapsibleToolResultComponent } from "./collapsible.ts";
 import { numberedNewFileResult, numberedReadResult } from "./code-rendering.ts";
 import { diagnosticHeading, diagnosticText } from "./diagnostics.ts";
+import { subagentAssignments } from "./subagent-assignments.ts";
 export { renderLspDiagnosticNotice } from "./diagnostics.ts";
 import { formatToolArguments, rawResultText, summarizeToolResult, toolDisplayName, toolIcon } from "./tool-summary.ts";
 
@@ -74,15 +75,30 @@ export function toolResultPolicy(_name: string): ToolResultPolicy { return "coll
 /** One summary row; no tool execution, payload transformation, or hidden siblings. */
 export function decorateToolResultRenderer(renderer: any, policy: ToolResultPolicy = "collapse", toolName = "tool"): any {
   const source = renderer ?? {};
+  const isSubagent = toolName === "subagent" || toolName === "subagent_launch";
+  const pendingCard = (args: any, context: any, theme: any, details?: any) => {
+    const summary = (expanded: boolean, width?: number) => toolSummary(toolName, args, undefined, context, theme, expanded, true, width);
+    const body = () => subagentAssignments(toolName, args, details, theme) ?? new EmptyComponent();
+    const card = context.state?.[PENDING_SUBAGENT] ?? new CollapsibleToolResultComponent(summary, body, theme);
+    card.update(summary, body, theme, context.expanded === true, context.outputPad ?? 1);
+    if (context.state) context.state[PENDING_SUBAGENT] = card;
+    return card;
+  };
   return {
     renderShell: "self",
     renderCall(args: any, theme: any, context: any) {
       if (context.isPartial === false) return new EmptyComponent();
+      if (isSubagent && context.argsComplete) return pendingCard(args, context, theme);
       const padding = " ".repeat(Math.max(0, context.outputPad ?? 1));
       return new OneLineComponent((width) => padding + toolSummary(toolName, args, undefined, context, theme, false, true, width - padding.length));
     },
     renderResult(result: any, options: any, theme: any, context: any) {
-      if (options.isPartial) return new EmptyComponent();
+      if (options.isPartial) {
+        // Pi renders call then result. Refresh the single pending call card
+        // with live child assignments without adding a second transcript row.
+        if (isSubagent && context.state?.[PENDING_SUBAGENT]) pendingCard(context.args, context, theme, result?.details);
+        return new EmptyComponent();
+      }
       const previous = context.lastComponent instanceof CollapsibleToolResultComponent ? context.lastComponent : undefined;
       const detailTheme = withToolTitleColor(theme);
       const summary = (expanded: boolean, width?: number) => toolSummary(toolName, context.args, result, context, theme, expanded, false, width);
@@ -92,6 +108,8 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         const state = context.state ?? {};
         const cache = state[DETAILS] ??= { state: {}, call: undefined, result: undefined };
         const detailContext = { ...context, expanded: true, state: cache.state };
+        const assignments = isSubagent ? subagentAssignments(toolName, context.args, result?.details, theme) : undefined;
+        if (assignments) container.addChild(assignments);
         if (toolName === "bash") {
           const command = highlightedBashCall(context.args, theme);
           if (command) container.addChild(command);
@@ -100,7 +118,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
             cache.call = typeof source.renderCall === "function" ? source.renderCall(context.args, detailTheme, { ...detailContext, lastComponent: cache.call }) : undefined;
           } catch { cache.call = undefined; }
           if (typeof cache.call?.render === "function") container.addChild(diffHeadingColors(cache.call, result?.details, theme));
-          else if (context.args && Object.keys(context.args).length > 0) container.addChild(new Text(theme.fg(UI_COLORS.muted, JSON.stringify(context.args, null, 2)), 0, 0));
+          else if (!assignments && context.args && Object.keys(context.args).length > 0) container.addChild(new Text(theme.fg(UI_COLORS.muted, JSON.stringify(context.args, null, 2)), 0, 0));
         }
         let output: any;
         if (toolName === "read") output = numberedReadResult(result, theme, detailContext, false);
@@ -136,6 +154,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
 }
 
 const DETAILS = Symbol("visual-polish-tool-details");
+const PENDING_SUBAGENT = Symbol("visual-polish-pending-subagent");
 
 export function createCompactToolRenderers(name: string): any { return decorateToolResultRenderer(undefined, "collapse", name); }
 

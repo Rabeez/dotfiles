@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
-import { SESSION_ENTRIES } from "../contracts/session-entries.ts";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 
 export interface ModifiedFile {
   path: string;
@@ -41,45 +41,53 @@ export function parseGitNumstat(output: string): Map<string, { added: number; re
   return stats;
 }
 
-function absoluteTouchedPath(cwd: string, path: string): string {
-  return isAbsolute(path) ? path : resolve(cwd, path);
-}
-
-export function pathsFromToolCall(toolName: string, input: unknown, cwd: string): string[] {
-  if (!input || typeof input !== "object") return [];
-  const args = input as Record<string, unknown>;
+export function pathsFromToolResult(result: any, input: any, cwd: string): string[] {
+  if (!result || result.isError !== false) return [];
+  const { toolName, details } = result;
+  const absolute = (path: unknown): string[] => {
+    if (typeof path !== "string" || !path) return [];
+    const resolved = resolve(cwd, path.replace(/^~(?=\/|$)/, homedir()));
+    // Match Git's physical repo root, but don't dereference the file itself:
+    // a changed or deleted symlink is reported by its own path.
+    try { return [join(realpathSync(dirname(resolved)), basename(resolved))]; }
+    catch { return [resolved]; }
+  };
   if (toolName === "write" || toolName === "edit") {
-    const path = args.path ?? args.filePath ?? args.file_path;
-    return typeof path === "string" && path.length > 0 ? [absoluteTouchedPath(cwd, path)] : [];
+    if (details?._type === "noChange") return [];
+    return absolute(details?.filePath ?? input?.path ?? input?.file_path ?? input?.filePath);
   }
-  if (toolName !== "apply_patch" || typeof args.patchText !== "string") return [];
-  return [...args.patchText.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)]
-    .map((match) => absoluteTouchedPath(cwd, match[1].trim()));
+  if (toolName !== "apply_patch" || details?._type !== "applyPatchInfo" ||
+      details.result?.ok !== true || !Array.isArray(details.result.applied)) return [];
+  return details.result.applied.flatMap((change: any) => {
+    switch (change?.action) {
+      case "move": return [...absolute(change.path), ...absolute(change.movePath)];
+      case "update":
+        return typeof change.oldContent === "string" && change.oldContent === change.newContent ? [] : absolute(change.path);
+      case "add":
+      case "delete": return absolute(change.path);
+      default: return [];
+    }
+  });
 }
 
 export function touchedPathsFromBranch(branch: unknown, cwd: string): Set<string> {
   const paths = new Set<string>();
+  const inputs = new Map<string, unknown>();
   if (!Array.isArray(branch)) return paths;
   for (const entry of branch) {
-    if (entry?.type === "custom" && entry.customType === SESSION_ENTRIES.sidebarFiles && Array.isArray(entry.data?.paths)) {
-      for (const path of entry.data.paths) if (typeof path === "string") paths.add(path);
-      continue;
-    }
+    // Old sidebar snapshots mixed session edits with concurrent worktree changes.
+    // Reconstruct from successful tool results instead of trusting those entries.
     const message = entry?.type === "message" ? entry.message : null;
-    if (message?.role !== "assistant" || !Array.isArray(message.content)) continue;
-    for (const part of message.content) {
-      if (part?.type !== "toolCall") continue;
-      for (const path of pathsFromToolCall(String(part.name ?? ""), part.arguments, cwd)) paths.add(path);
+    if (message?.role === "assistant" && Array.isArray(message.content)) {
+      for (const part of message.content) {
+        if (part?.type === "toolCall") inputs.set(part.id, part.arguments);
+      }
+    } else if (message?.role === "toolResult") {
+      for (const path of pathsFromToolResult(message, inputs.get(message.toolCallId), cwd)) paths.add(path);
+      inputs.delete(message.toolCallId);
     }
   }
   return paths;
-}
-
-export function changedModifiedPaths(before: ModifiedFile[], after: ModifiedFile[]): string[] {
-  const previous = new Map(before.map((file) => [file.path, `${file.added}:${file.removed}`]));
-  return after
-    .filter((file) => previous.get(file.path) !== `${file.added}:${file.removed}`)
-    .map((file) => file.path);
 }
 
 export function refreshModifiedFiles(

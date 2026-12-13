@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-
+from tempfile import TemporaryDirectory
 
 VERSION = "0.90.0"
 ASSETS = Path(__file__).with_name("pi_fleet")
@@ -17,26 +17,49 @@ def apply(root: Path, check_only: bool = False) -> None:
     if meta.get("name") != "pi-subagents" or meta.get("version") != VERSION:
         raise ValueError(f"Expected pi-subagents {VERSION} in {root}; rebase the Fleet patch before upgrading.")
     patch = ASSETS / f"pi-subagents-{VERSION}.patch"
+    assignments = ASSETS / f"assignments-{VERSION}.patch"
+    fleet = Path("src/tui/fleet.js")
     helper = root / "src/tui/fleet-workbench.js"
 
     git = shutil.which("git")
     if not git:
         raise ValueError("Git is required to apply the Fleet patch.")
 
-    def git_apply(*options: str):
+    def git_apply(asset: Path, *options: str, cwd: Path = root):
         return subprocess.run(  # noqa: S603 — fixed git subcommand and repository-owned patch
-            [git, "apply", *options, str(patch)], cwd=root, capture_output=True, text=True, check=False
+            [git, "apply", *options, str(asset)], cwd=cwd, capture_output=True, text=True, check=False
         )
 
-    forward = git_apply("--check")
-    if forward.returncode and git_apply("--reverse", "--check").returncode:
-        raise ValueError(f"Fleet patch does not match the installed package; reinstall the pinned version.\n{forward.stderr.strip()}")
+    def require(result):
+        if result.returncode:
+            raise ValueError(f"Fleet patch does not match the installed package; reinstall the pinned version.\n{result.stderr.strip()}")
+
+    # Validate both layers before writing, whether the package is pristine,
+    # already has the workbench, or also has the assignment header.
+    forward = git_apply(patch, "--check")
+    updated = not git_apply(assignments, "--reverse", "--check").returncode
+    if updated:
+        require(git_apply(patch, "--reverse", "--check", f"--exclude={fleet}"))
+    elif forward.returncode:
+        require(git_apply(patch, "--reverse", "--check"))
+
+    with TemporaryDirectory(prefix="pi-fleet-check-") as temp:
+        staging = Path(temp)
+        (staging / fleet).parent.mkdir(parents=True)
+        shutil.copyfile(root / fleet, staging / fleet)
+        if updated:
+            require(git_apply(assignments, "--reverse", cwd=staging))
+            require(git_apply(patch, "--reverse", "--check", f"--include={fleet}", cwd=staging))
+        else:
+            if not forward.returncode:
+                require(git_apply(patch, f"--include={fleet}", cwd=staging))
+            require(git_apply(assignments, "--check", cwd=staging))
     if check_only:
         return
     if not forward.returncode:
-        result = git_apply()
-        if result.returncode:
-            raise ValueError(result.stderr.strip())
+        require(git_apply(patch))
+    if not updated:
+        require(git_apply(assignments))
     source = (ASSETS / "workbench.js").read_bytes()
     if not helper.exists() or helper.read_bytes() != source:
         helper.write_bytes(source)

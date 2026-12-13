@@ -7,17 +7,38 @@ local requireModule = require
 local look = requireModule("../lib/look")
 local battery = requireModule("../lib/battery")
 
+local function warningCell(level: number, text: string, w: number, h: number, tint: string): Element
+    local body: Props = {
+        w = w,
+        h = h,
+        radius = h * 0.3,
+        border = "foreground/0.45",
+        borderWidth = 1,
+        ui.box({
+            align = "leading",
+            dx = 2,
+            w = math.max(1.5, (w - 4) * level / 100),
+            h = h - 4,
+            radius = (h - 4) * 0.3,
+            fill = tint .. "/0.65",
+        }),
+        look.text({ text = text, size = h * 0.72, weight = "semibold" }),
+    }
+    return ui.row({
+        gap = 1,
+        ui.stack(body),
+        ui.box({ w = math.max(1.5, h * 0.14), h = h * 0.4, radius = h * 0.07, fill = "foreground/0.45" }),
+    })
+end
+
 function render(ctx: Context): Element
     local state = battery.state(ctx)
     if not state then
         return ui.box({ w = 0, h = 0 })
     end
-    -- The numbered cell already applies /0.22 to its fill. Reuse that opacity
-    -- with the active Catppuccin palette without recoloring the text or outline.
-    if state.level <= 15 then
-        state.tint = "red"
-    elseif state.level <= 25 then
-        state.tint = "yellow"
+    local warningTint = if state.level <= 15 then "red" elseif state.level <= 25 then "yellow" else nil
+    if warningTint then
+        state.tint = warningTint
     end
     local behaviour = { onClick = ui.popout, help = state.percent }
     local customBar = look.batteryDetailsBar :: ((Context, any) -> Props)?
@@ -25,13 +46,24 @@ function render(ctx: Context): Element
     if not button then
         local scale = look.scale(ctx)
         local props = table.clone(behaviour)
+        if state.charging then
+            props[#props + 1] = look.text({
+                text = "󱐋",
+                font = "CaskaydiaCove Nerd Font",
+                size = 14 * scale,
+                color = warningTint or "foreground",
+            })
+        end
         if ctx.data.bar.style and ctx.data.bar.style.vertical then
             props.gap = scale
             props.pad = 2 * scale
             props[#props + 1] = battery.cell(state, 17 * scale, 10 * scale)
             props[#props + 1] = look.text({ text = state.text, size = 10 * scale })
         elseif state.mode == "inside" then
-            props[#props + 1] = battery.cell(state, 30 * scale, 15 * scale, state.text)
+            -- The stock numbered cell uses 22% fill; keep that for normal charge.
+            props[#props + 1] = if warningTint
+                then warningCell(state.level, state.text, 30 * scale, 15 * scale, warningTint)
+                else battery.cell(state, 30 * scale, 15 * scale, state.text)
         else
             props[#props + 1] = battery.cell(state, 23 * scale, 12 * scale)
             if state.mode == "beside" then

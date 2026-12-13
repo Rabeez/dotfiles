@@ -35,8 +35,9 @@ require("config.lazy").setup({
   },
 })
 
+-- The reader shares editor commands, but does not start prose spellchecking.
 require("config.custom")
-require("config.spelling").setup(false)
+vim.opt.spell = false
 
 vim.opt.laststatus = 0
 vim.opt.winbar = ""

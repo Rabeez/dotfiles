@@ -9,7 +9,7 @@ Native MCP/LSP lifecycle -> versioned events -> sidebar state -> rows
                                              `-> toast observer -> queue
 ```
 
-- [Extension](../../extensions/sidebar.ts): session state and native scrollable compositor. It reserves a transcript column for the native scrollbar in every visibility mode and supplies track/thumb colors without changing the input dock or sidebar scrollbar.
+- [Extension](../../extensions/sidebar.ts): session state and native scrollable compositor. It reserves a transcript scrollbar column and gives the prompt its own selection region, so dragging in the prompt copies no sidebar text.
 - [State](state.ts) and [rendering](rendering.ts): section order, visibility, width-safe rows, and explicit heading hit targets. Never infer hit targets from rendered strings.
 - [Event contracts](../contracts/events.ts): requesting a snapshot does not connect, ping, restart, or otherwise change a server.
 
@@ -19,6 +19,7 @@ Native MCP/LSP lifecycle -> versioned events -> sidebar state -> rows
 | MCP | Connected/ready versus configured counts, from the live bridge. |
 | LSP | Initialized connections; show roots when server names repeat. |
 | Context | Quota windows and session cost, not rolling dollar totals. |
+| Modified Files | Dirty Git paths reported by successful `edit`, `write`, or `apply_patch` calls on this branch. Shell and subagent changes without a file-tool result on this branch are not inferred from Git snapshots. |
 
 ## Patch contracts
 

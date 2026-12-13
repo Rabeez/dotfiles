@@ -221,10 +221,10 @@ local settings: OmniWMSettings = {
     },
     borders = {
         color = {
-            alpha = 0.4,
-            blue = 0.9686275124549866,
-            green = 0.6509804129600525,
-            red = 0.7960784435272217,
+            alpha = 0.5,
+            blue = 0.968627451,
+            green = 0.6509803922,
+            red = 0.7960784314,
         },
         enabled = true,
         width = 1,

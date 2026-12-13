@@ -11,7 +11,7 @@ source "$SCRIPT_DIR/../lib/log.sh"
 source "$SCRIPT_DIR/../lib/checks.sh"
 source "$SCRIPT_DIR/vivid_cache.sh"
 
-# Source machine-local overrides (wallpapers, etc.)
+# Source optional machine-local overrides.
 LOCAL_CONF="$SCRIPT_DIR/local.sh"
 [[ -f "$LOCAL_CONF" ]] && source "$LOCAL_CONF"
 
@@ -55,23 +55,24 @@ switch_wallpaper() {
 	local mode="$1"
 	local wallpaper=""
 	if [[ "$mode" == "light" ]]; then
-		wallpaper="${WALLPAPER_LIGHT:-}"
+		wallpaper="${WALLPAPER_LIGHT-$SCRIPT_DIR/wallpapers/unicat_lavender.png}"
 	else
-		wallpaper="${WALLPAPER_DARK:-}"
+		wallpaper="${WALLPAPER_DARK-$SCRIPT_DIR/wallpapers/darker_unicat.png}"
 	fi
 
 	if [[ -z "$wallpaper" || ! -f "$wallpaper" ]]; then
 		return 0
 	fi
 
-	# Set wallpaper on all spaces/desktops
-	osascript -e "
-        tell application \"System Events\"
-            tell every desktop
-                set picture to \"$wallpaper\"
-            end tell
-        end tell
-    "
+	# Set wallpaper on all spaces/desktops.
+	osascript - "$wallpaper" <<'APPLESCRIPT'
+on run argv
+    set wallpaperPath to item 1 of argv
+    tell application "System Events"
+        tell every desktop to set picture to wallpaperPath
+    end tell
+end run
+APPLESCRIPT
 }
 
 switch_tmux() {

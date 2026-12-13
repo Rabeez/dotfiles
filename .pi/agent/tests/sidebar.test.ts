@@ -15,17 +15,16 @@ import sidebar, {
   wrapSidebarTitle,
 } from "../extensions/sidebar.ts";
 import {
-  changedModifiedPaths,
   parseGitNumstat,
   parseGitStatus,
-  pathsFromToolCall,
+  pathsFromToolResult,
   refreshModifiedFiles,
   touchedPathsFromBranch,
 } from "../lib/sidebar/modified-files.ts";
 import todo from "../extensions/todo.ts";
 import { renderSidebarLayout, DEFAULT_SECTIONS, FOLDER_ICON } from "../lib/sidebar/rendering.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { Container, ScrollView, stripTerminalSequences, TuiAltScreen, type Terminal, visibleWidth, VStack } from "@earendil-works/pi-tui";
 
 test("auto visibility follows the OpenCode width threshold", () => {
   assert.equal(shouldShowSidebar(120, "auto"), false);
@@ -193,38 +192,37 @@ test("modified file tracking only returns paths attributed to the session", asyn
   }
 });
 
-test("session file attribution restores persisted paths and direct edit calls", () => {
+test("session file attribution restores successful mutations, not old snapshots or failed attempts", () => {
   const cwd = "/tmp/project";
+  const call = (id: string, name: string, path: string) => ({ type: "toolCall", id, name, arguments: { path } });
+  const message = (data: object) => ({ type: "message", message: data });
+  const result = (toolCallId: string, toolName: string, isError = false, details?: object) =>
+    message({ role: "toolResult", toolCallId, toolName, isError, details });
   const branch = [
-    { type: "custom", customType: "local-sidebar-files", data: { paths: ["generated.txt"] } },
-    {
-      type: "message",
-      message: {
-        role: "assistant",
-        content: [
-          { type: "toolCall", name: "edit", arguments: { path: "src/app.ts" } },
-          { type: "toolCall", name: "read", arguments: { path: "README.md" } },
-        ],
-      },
-    },
+    { type: "custom", customType: "local-sidebar-files", data: { paths: ["outside.txt"] } },
+    message({ role: "assistant", content: [
+      call("ok", "edit", "src/app.ts"), call("failed", "edit", "failed.ts"),
+      call("missing", "edit", "missing.ts"), call("no-change", "write", "untouched.ts"),
+    ] }),
+    result("failed", "edit", true), result("ok", "edit"),
+    result("no-change", "write", false, { _type: "noChange" }), result("bash", "bash"),
   ];
-  assert.deepEqual([...touchedPathsFromBranch(branch, cwd)].sort(), ["/tmp/project/src/app.ts", "generated.txt"]);
-  assert.deepEqual(pathsFromToolCall("apply_patch", {
-    patchText: "*** Begin Patch\n*** Update File: src/a.ts\n*** Add File: src/b.ts\n*** End Patch",
-  }, cwd), ["/tmp/project/src/a.ts", "/tmp/project/src/b.ts"]);
+  assert.deepEqual([...touchedPathsFromBranch(branch, cwd)], [join(cwd, "src/app.ts")]);
 });
 
-test("snapshot comparison attributes only files changed by a mutating tool", () => {
-  const before = [
-    { path: "already-dirty.ts", added: 1, removed: 0 },
-    { path: "changed.ts", added: 1, removed: 0 },
-  ];
-  const after = [
-    { path: "already-dirty.ts", added: 1, removed: 0 },
-    { path: "changed.ts", added: 2, removed: 1 },
-    { path: "generated.ts", added: 3, removed: 0 },
-  ];
-  assert.deepEqual(changedModifiedPaths(before, after), ["changed.ts", "generated.ts"]);
+test("patch attribution uses the changes that actually applied, including moves", () => {
+  const result = {
+    toolName: "apply_patch", isError: false,
+    details: { _type: "applyPatchInfo", result: { ok: true, applied: [
+      { action: "add", path: "new.ts" },
+      { action: "update", path: "unchanged.ts", oldContent: "same", newContent: "same" },
+      { action: "move", path: "old.ts", movePath: "renamed.ts" },
+    ] } },
+  };
+  const cwd = "/tmp/project";
+  assert.deepEqual(pathsFromToolResult(result, { changes: [{ path: "not-applied.ts" }] }, cwd),
+    ["new.ts", "old.ts", "renamed.ts"].map((path) => join(cwd, path)));
+  assert.deepEqual(pathsFromToolResult({ ...result, isError: true }, {}, cwd), []);
 });
 
 test("compositor installs a native scrollable layout and restores the original root", () => {
@@ -269,6 +267,57 @@ test("compositor installs a native scrollable layout and restores the original r
 
   compositor.dispose();
   assert.equal(tui.layoutRoot, originalRoot);
+});
+
+test("fullscreen drag copies only the prompt or transcript, even across the sidebar", () => {
+  let input: (data: string) => void;
+  const terminal = {
+    columns: 140, rows: 10,
+    start(handler: typeof input) { input = handler; },
+    stop() {}, write() {}, hideCursor() {}, showCursor() {},
+  };
+  const copy: string[] = [];
+  const tui = new TuiAltScreen(terminal as unknown as Terminal, false, undefined, {
+    copySelection: async (text) => { copy.push(text); return true; },
+  });
+  const leaf = (lines: string[]) => ({ render: () => lines, invalidate() {} });
+  const prompt = new Container();
+  prompt.addChild(leaf(["top", "draft first", "draft second", "bottom"]));
+  const transcript = new ScrollView(leaf(["chat first", "chat second"]), { primary: true, follow: "end" });
+  const original = new VStack([
+    { component: transcript, basis: 0, grow: 1 },
+    new VStack([{ component: prompt, minSize: 3 }]),
+  ]);
+  tui.setLayoutRoot(original);
+  const compositor = new ResponsiveSidebarCompositor(tui, () => Array(10).fill("SIDEBAR"), () => [],
+    (width) => shouldShowSidebar(width, "auto"));
+  compositor.install();
+  const mouse = (button: number, column: number, row: number, release = false) =>
+    input(`\x1b[<${button};${column + 1};${row + 1}${release ? "m" : "M"}`);
+  const rowOf = (text: string) => tui.getScreenLines().findIndex((row) => stripTerminalSequences(row).includes(text));
+  tui.start();
+  try {
+    for (const width of [140, 100]) {
+      terminal.columns = width;
+      tui.renderNow(true);
+      const first = rowOf("draft first");
+      const second = rowOf("draft second");
+      assert.ok(first >= 0 && second === first + 1);
+      mouse(0, 1, first);
+      mouse(32, width - 2, second);
+      mouse(0, width - 2, second, true);
+      assert.equal(copy.at(-1), "draft first\ndraft second");
+    }
+    terminal.columns = 140;
+    tui.renderNow(true);
+    mouse(0, 1, rowOf("chat first"));
+    mouse(32, 11, rowOf("chat second"));
+    mouse(0, 11, rowOf("chat second"), true);
+    assert.equal(copy.at(-1), "chat first\nchat second");
+  } finally {
+    compositor.dispose();
+    tui.stop({ preserveScreen: true });
+  }
 });
 
 test("sidebar registers only its local controls", () => {

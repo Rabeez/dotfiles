@@ -149,7 +149,9 @@ return {
         "<C-f>",
         mode = { "n", "x", "o" },
         function()
-          require("flash").jump()
+          require("config.spelling").without_underlines(function()
+            require("flash").jump()
+          end)
         end,
         desc = "Flash",
       },
@@ -157,7 +159,9 @@ return {
         "r",
         mode = "o",
         function()
-          require("flash").remote()
+          require("config.spelling").without_underlines(function()
+            require("flash").remote()
+          end)
         end,
         desc = "Remote Flash",
       },

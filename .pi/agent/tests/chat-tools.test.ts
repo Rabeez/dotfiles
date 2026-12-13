@@ -60,6 +60,61 @@ test("pending command has one row; partial results don't add a second one", () =
   assert.deepEqual(renderer.renderResult(result("streaming"), { isPartial: true }, theme, ctx).render(80), []);
 });
 
+test("subagent tool expansion shows each pending and completed assignment without adding a second row", () => {
+  const renderer = decorateToolResultRenderer({ renderCall: () => new Text("subagent", 0, 0),
+    renderResult: () => new Text("Native result", 0, 0) }, "collapse", "subagent");
+  const args = { task: "Original request", chain: [
+    { parallel: [{ agent: "scout", task: "Inventory entry points" }, { agent: "reviewer", task: "Check resize behavior" }] },
+    { agent: "delegate", as: "verify" },
+  ] };
+  const tool = new ToolExecutionComponent("subagent", "delegation", args, { showImages: false }, renderer, { requestRender() {} }, "/tmp");
+  tool.setArgsComplete();
+  tool.markExecutionStarted();
+  assert.doesNotMatch(plain(tool).join("\n"), /Assignments|Inventory/);
+  tool.setExpanded(true);
+  assert.match(plain(tool).join("\n"), /scout · 1: Inventory entry points/);
+  assert.match(plain(tool).join("\n"), /delegate · 3 · verify: Original request/);
+  tool.updateResult(result("running"), true);
+  assert.equal(plain(tool).filter((line: string) => line.includes("Assignments")).length, 1);
+  tool.updateResult(result("done"), false);
+  assert.match(plain(tool).join("\n"), /reviewer · 2: Check resize behavior[\s\S]*Native result/);
+});
+
+test("detached parallel receipt shows the actual child tasks before any results exist", () => {
+  const renderer = createCompactToolRenderers("subagent");
+  const args = { workflow: "parallel", args: { tasks: [
+    { agent: "delegate", label: "Invent a cloud name", task: "Invent a name for a cloud shaped like a teapot." },
+    { agent: "delegate", label: "Write a lighthouse haiku", task: "Write a three-line haiku about a lighthouse on a foggy morning." },
+  ] }, async: true };
+  const tool = new ToolExecutionComponent("subagent", "async-parallel", args, { showImages: false }, renderer, { requestRender() {} }, "/tmp");
+  tool.setArgsComplete();
+  tool.markExecutionStarted();
+  tool.updateResult({ ...result("Detached. Return control now."), details: { mode: "workflow", results: [], workflowChildren: { children: [] } } }, false);
+  assert.doesNotMatch(plain(tool).join("\n"), /shaped like a teapot/);
+  tool.setExpanded(true);
+  const text = plain(tool, 120).join("\n");
+  assert.match(text, /Invent a name for a cloud shaped like a teapot\./);
+  assert.match(text, /Write a three-line haiku about a lighthouse on a foggy morning\./);
+  assert.equal(plain(tool).filter((line: string) => line.includes("Assignments")).length, 1);
+});
+
+test("scripted workflow expansion upgrades its plan with actual child assignments as they arrive", () => {
+  const renderer = createCompactToolRenderers("subagent");
+  const args = { workflow: true, options: { preflight: { lanes: [{ key: "scan", decision: "Find stale paths" }] } } };
+  const ctx = { ...context(args), isPartial: true, argsComplete: true, expanded: true };
+  const card = renderer.renderCall(args, theme, ctx);
+  assert.match(plain(card).join("\n"), /Planned lane · scan: Find stale paths/);
+  const output = { ...result("running"), details: { mode: "workflow", results: [
+    { agent: "scout", workflowKey: "scan", task: "Inspect the entry points" },
+    { agent: "reviewer", workflowKey: "test", task: "[prompt redacted]" },
+  ] } };
+  assert.deepEqual(plain(renderer.renderResult(output, { isPartial: true }, theme, ctx)), []);
+  const rows = plain(card, 40).join("\n");
+  assert.match(rows, /scout · scan: Inspect the entry/);
+  assert.match(rows, /points/);
+  assert.doesNotMatch(rows, /Planned lane|prompt redacted/);
+});
+
 test("todo summaries never reprint counts or checklist items", () => {
   const renderer = createCompactToolRenderers("todo");
   const row = plain(renderer.renderResult(result("Todos updated: 2/5 completed"), {}, theme, context({ todos: [{ content: "secret checklist text" }] })))[0];

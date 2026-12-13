@@ -35,6 +35,7 @@ return {
                 "hidden-apps-button",
                 "media",
                 "compact-stats",
+                "bluetooth",
                 "volume-wifi",
                 "battery-details",
                 "clock",

@@ -12,11 +12,8 @@ import {
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { EVENTS, type SidebarMode } from "../lib/contracts/events.ts";
-import { SESSION_ENTRIES } from "../lib/contracts/session-entries.ts";
 import {
-  changedModifiedPaths,
-  collectModifiedFiles,
-  pathsFromToolCall,
+  pathsFromToolResult,
   refreshModifiedFiles,
   touchedPathsFromBranch,
   type ModifiedFile,
@@ -32,8 +29,7 @@ export { renderTodoList } from "../lib/todo/rendering.ts";
 
 const SIDEBAR_WIDTH = 41;
 const MIN_TERMINAL_WIDTH = 121;
-const SESSION_FILES_ENTRY = SESSION_ENTRIES.sidebarFiles;
-const MUTATING_TOOLS = new Set(["bash", "write", "edit", "apply_patch", "subagent"]);
+const LAYOUT_NODE = Symbol.for("@earendil-works/pi-tui/layout-node");
 
 type VisibilityMode = SidebarMode;
 
@@ -79,6 +75,27 @@ function useNativeLayoutMouseRouting(component: any): void {
   // their inherited Container handler by prototype identity. Layout hit-testing
   // already dispatches to the deepest child with the correct coordinates.
   Object.defineProperty(component, "handleMouse", { value: undefined, configurable: true });
+}
+
+function withPromptSelection(root: any): any {
+  // Pi 1.6's fullscreen root is [primary transcript, dock]. Its editor slot
+  // uniquely has a three-row minimum. Keep the same editor container so focus,
+  // autocomplete and Pi's inline dialogs still use the native input routing.
+  const layout = root[LAYOUT_NODE]?.();
+  const dock = layout?.entries?.[1]?.component?.[LAYOUT_NODE]?.();
+  if (layout?.type !== "vstack" || layout.entries.length !== 2 ||
+      layout.entries[0].component.primary !== true || dock?.type !== "vstack") return root;
+  const editorSlots = dock.entries.filter((entry: any) => entry.minSize === 3);
+  if (editorSlots.length !== 1) return root;
+  const [editorSlot] = editorSlots;
+  // The native selection engine scopes drag, highlight and copy to the view
+  // where a selection starts; without one it uses whole terminal rows.
+  const prompt = new ScrollView(editorSlot.component, { scrollbar: "hidden" });
+  const boundedDock = new VStack(dock.entries.map((entry: any) =>
+    entry === editorSlot ? { ...entry, component: prompt } : entry), { gap: dock.gap });
+  const boundedRoot = new VStack([layout.entries[0], { ...layout.entries[1], component: boundedDock }], { gap: layout.gap });
+  for (const component of [prompt, boundedDock, boundedRoot]) useNativeLayoutMouseRouting(component);
+  return boundedRoot;
 }
 
 export class ResponsiveSidebarCompositor {
@@ -150,7 +167,7 @@ export class ResponsiveSidebarCompositor {
     const visible = (viewport: { width: number }) => this.isVisible(viewport.width);
     this.installedRoot = new HStack([
       { component: new Spacer(1), basis: 1, shrink: 0 },
-      { component: this.originalRoot, basis: 0, grow: 1, minSize: 1 },
+      { component: withPromptSelection(this.originalRoot), basis: 0, grow: 1, minSize: 1 },
       { component: separator, basis: 1, shrink: 0, visible },
       { component: sidebar, basis: SIDEBAR_WIDTH, shrink: 0, visible },
       { component: new Spacer(1), basis: 1, shrink: 0 },
@@ -210,8 +227,6 @@ export default function sidebar(pi: any): void {
   let modifiedRefresh = 0;
   let sessionGeneration = 0;
   let touchedPaths = new Set<string>();
-  const pendingPaths = new Map<string, string[]>();
-  const pendingSnapshots = new Map<string, ModifiedFile[]>();
   let messageStartedAt: number | null = null;
   let sections = { ...DEFAULT_SECTIONS };
   let sectionRows = new Map<number, SidebarSection>();
@@ -265,10 +280,6 @@ export default function sidebar(pi: any): void {
     });
   };
 
-  const persistTouchedPaths = () => {
-    pi.appendEntry?.(SESSION_FILES_ENTRY, { paths: [...touchedPaths].sort() });
-  };
-
   const subscribe = (name: string, handler: (event: any) => void) => {
     const off = pi.events?.on?.(name, handler);
     if (typeof off === "function") unsubscribers.push(off);
@@ -309,8 +320,6 @@ export default function sidebar(pi: any): void {
     sessionGeneration += 1;
     const branch = ctx.sessionManager?.getBranch?.() ?? [];
     touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? process.cwd());
-    pendingPaths.clear();
-    pendingSnapshots.clear();
     sections = { ...DEFAULT_SECTIONS };
     sectionRows.clear();
     fileRows.clear();
@@ -432,17 +441,10 @@ export default function sidebar(pi: any): void {
     repaint?.();
   });
 
-  pi.on("tool_call", async (event: any, ctx: any) => {
-    const generation = sessionGeneration;
-    const tool = String(event?.toolName ?? "");
-    if (!MUTATING_TOOLS.has(tool)) return;
-    const callId = String(event?.toolCallId ?? event?.id ?? "");
-    if (!callId) return;
-    const paths = pathsFromToolCall(tool, event?.input, ctx?.cwd ?? state.cwd);
-    const snapshot = await collectModifiedFiles(state.cwd, null);
-    if (generation !== sessionGeneration) return;
-    pendingPaths.set(callId, paths);
-    pendingSnapshots.set(callId, snapshot);
+  pi.on("session_tree", (_event: any, ctx: any) => {
+    touchedPaths = touchedPathsFromBranch(ctx.sessionManager?.getBranch?.(), ctx.cwd ?? state.cwd);
+    state.modifiedFiles = [];
+    updateModifiedFiles();
   });
 
   pi.on("message_start", (event: any) => {
@@ -474,23 +476,13 @@ export default function sidebar(pi: any): void {
     repaint?.();
   });
 
-  pi.on("tool_result", async (event: any) => {
-    const generation = sessionGeneration;
-    const tool = String(event?.toolName ?? "");
-    if (/todo/i.test(tool)) {
+  pi.on("tool_result", (event: any, ctx: any) => {
+    if (/todo/i.test(event?.toolName ?? "")) {
       state.todos = parseTodos(event?.details) ?? state.todos;
     }
-    const callId = String(event?.toolCallId ?? event?.id ?? "");
-    const directPaths = pendingPaths.get(callId) ?? [];
-    const before = pendingSnapshots.get(callId) ?? [];
-    pendingPaths.delete(callId);
-    pendingSnapshots.delete(callId);
-    if (!event?.isError && MUTATING_TOOLS.has(tool)) {
-      const after = await collectModifiedFiles(state.cwd, null);
-      if (generation !== sessionGeneration) return;
-      for (const path of directPaths) touchedPaths.add(path);
-      for (const path of changedModifiedPaths(before, after)) touchedPaths.add(path);
-      persistTouchedPaths();
+    const paths = pathsFromToolResult(event, event?.input, ctx?.cwd ?? state.cwd);
+    if (paths.length) {
+      for (const path of paths) touchedPaths.add(path);
       updateModifiedFiles();
     }
     repaint?.();

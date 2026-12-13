@@ -2,7 +2,8 @@ local M = {}
 local ns = vim.api.nvim_create_namespace("prose-spelling")
 local underline_ns = vim.api.nvim_create_namespace("prose-spelling-underline")
 local ft = { markdown = true, text = true }
-local enabled = true
+local enabled = false
+local underlines_hidden = false
 local pending = {} ---@type table<integer, uv.uv_timer_t>
 
 ---@class ProseSpellRange
@@ -70,6 +71,9 @@ end
 ---@param buf integer
 ---@param diagnostics vim.Diagnostic.Set[]
 local function underline(buf, diagnostics)
+  if underlines_hidden then
+    return
+  end
   vim.api.nvim_buf_clear_namespace(buf, underline_ns, 0, -1)
   for _, diagnostic in ipairs(diagnostics) do
     vim.api.nvim_buf_set_extmark(buf, underline_ns, diagnostic.lnum, diagnostic.col, {
@@ -77,6 +81,37 @@ local function underline(buf, diagnostics)
       hl_group = "ProseSpellingUnderline",
       strict = false,
     })
+  end
+end
+
+local function clear_underlines()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      vim.api.nvim_buf_clear_namespace(buf, underline_ns, 0, -1)
+    end
+  end
+end
+
+---Hide only the marks while an interactive picker reads input; keep diagnostics current.
+---@param action fun()
+function M.without_underlines(action)
+  if not enabled or underlines_hidden then
+    action()
+    return
+  end
+  underlines_hidden = true
+  clear_underlines()
+  local ok, err = pcall(action)
+  underlines_hidden = false
+  if enabled then
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) and ft[vim.bo[buf].filetype] then
+        underline(buf, vim.diagnostic.get(buf, { namespace = ns }))
+      end
+    end
+  end
+  if not ok then
+    error(err, 0)
   end
 end
 
@@ -136,9 +171,7 @@ local function refresh(buf)
     end
   end)
   vim.diagnostic.set(ns, buf, diagnostics)
-  if buf == vim.api.nvim_get_current_buf() and vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
-    underline(buf, diagnostics)
-  end
+  underline(buf, diagnostics)
 end
 
 ---@param buf integer
@@ -335,9 +368,8 @@ local function jump_diagnostics(direction)
   vim.diagnostic.jump({ count = direction * vim.v.count1, namespace = namespaces })
 end
 
----@param initially_enabled? boolean
-function M.setup(initially_enabled)
-  enabled = initially_enabled ~= false
+function M.setup()
+  enabled = true
   vim.diagnostic.config({ underline = false, signs = false, virtual_text = false, virtual_lines = false }, ns)
   local group = vim.api.nvim_create_augroup("ProseSpelling", { clear = true })
   vim.keymap.set("n", "[d", function()
@@ -368,26 +400,6 @@ function M.setup(initially_enabled)
       "Next [s]pelling mistake",
     },
   }
-  -- ModeChanged catches Ctrl-C, which skips InsertLeave.
-  vim.api.nvim_create_autocmd("ModeChanged", {
-    group = group,
-    callback = function(ev)
-      -- The event match is "old_mode:new_mode".
-      local was_insert = ev.match:sub(1, 1) == "i"
-      local is_insert = ev.match:find(":i", 1, true) ~= nil
-      if was_insert and not is_insert then
-        vim.api.nvim_buf_clear_namespace(ev.buf, underline_ns, 0, -1)
-      elseif is_insert and not was_insert and enabled and ft[vim.bo[ev.buf].filetype] and not pending[ev.buf] then
-        underline(ev.buf, vim.diagnostic.get(ev.buf, { namespace = ns }))
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd("BufLeave", {
-    group = group,
-    callback = function(ev)
-      vim.api.nvim_buf_clear_namespace(ev.buf, underline_ns, 0, -1)
-    end,
-  })
   vim.api.nvim_create_autocmd("FileType", {
     group = group,
     callback = function(ev)
@@ -437,7 +449,7 @@ function M.setup(initially_enabled)
       for buf in pairs(pending) do
         cancel(buf)
       end
-      vim.api.nvim_buf_clear_namespace(0, underline_ns, 0, -1)
+      clear_underlines()
       vim.diagnostic.reset(ns)
     end
     vim.notify(enabled and "Spelling diagnostics enabled (Markdown and text)" or "Spelling diagnostics disabled")

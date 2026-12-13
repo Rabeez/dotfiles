@@ -8,7 +8,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, visibleWidth, type TUI, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import sidebar from "../extensions/sidebar.ts";
-import { SESSION_ENTRIES } from "../lib/contracts/session-entries.ts";
 import { FileDiffOverlay } from "../lib/sidebar/diff-overlay.ts";
 import { loadFileDiff } from "../lib/sidebar/file-diff.ts";
 import { collectModifiedFiles } from "../lib/sidebar/modified-files.ts";
@@ -69,7 +68,14 @@ test("file patch uses the repo root and literal paths, combining staged and unst
 test("wrapped file rows open one centered overlay and shutdown closes it", async (t) => {
   const { root, write } = fixture(t);
   const path = "a-file-name-long-enough-to-wrap-in-the-sidebar.txt";
+  const outside = "outside.txt";
   write(path, "new\n");
+  const branch = [
+    { type: "custom", customType: "local-sidebar-files", data: { paths: [outside] } },
+    { type: "message", message: {
+      role: "toolResult", toolName: "write", isError: false, details: { filePath: path },
+    } },
+  ];
   const handlers = new Map<string, Function>();
   const original = { render: () => ["chat"] };
   const tui = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(layout: typeof original) { this.layoutRoot = layout; }, requestRender() {} };
@@ -79,7 +85,7 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
   let closes = 0;
   const ctx = {
     mode: "tui", cwd: root,
-    sessionManager: { getBranch: () => [{ type: "custom", customType: SESSION_ENTRIES.sidebarFiles, data: { paths: [path] } }] },
+    sessionManager: { getBranch: () => branch },
     ui: {
       setWidget(_name: string, factory: Function) { widget = factory(tui, plainTheme); },
       custom(factory: Function, options: { overlay: boolean; overlayOptions: { anchor: string } }) {
@@ -95,6 +101,11 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
   };
   try {
     handlers.get("session_start")!({}, ctx);
+    // An external write during a shell command must not be claimed by this session.
+    await handlers.get("tool_call")?.({ toolName: "bash", toolCallId: "shell", input: { command: "git status" } }, ctx);
+    write(outside, "external edit\n");
+    await handlers.get("tool_result")!({ toolName: "bash", toolCallId: "shell", isError: false }, ctx);
+    await handlers.get("turn_end")!({}, ctx);
     const content = (tui.layoutRoot as any).children[3].children[1].children[0];
     const render = () => content.render(41) as string[];
     const collapsed = await waitFor(render, (rows) => rows.some((row) => row.includes("▸ Modified Files")));
@@ -103,6 +114,7 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
     click(y);
     const expanded = render();
     assert.ok(expanded.length >= y + 3);
+    assert.doesNotMatch(expanded.join("\n"), /outside\.txt/);
     assert.match(expanded[y + 1], /a-file-name/);
     assert.match(expanded[y + 2], /idebar\.txt/);
     assert.deepEqual(click(y + 2), { handled: true, render: true });

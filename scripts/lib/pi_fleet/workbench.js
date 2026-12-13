@@ -1,4 +1,4 @@
-import { Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { Text, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { safeTerminalText } from "../shared/display-text.js";
 
 export const ENTRY = "pi-fleet-lifecycle";
@@ -13,6 +13,26 @@ export function taskFor(item) {
         || item.control?.description || item.child?.sessionName?.replace(/^.+?: /, "")
         || item.activeChild?.sessionName?.replace(/^.+?: /, "")
         || item.control?.sessionName?.replace(/^.+?: /, ""));
+}
+
+export function assignmentFor(item, authored) {
+    if (item.kind === "external" || isWrapper(item)) return "";
+    const sessionTask = (name) => {
+        const title = oneLine(name);
+        const role = roleFor(item);
+        return title === role ? "" : title.startsWith(`${role}: `) ? title.slice(role.length + 2) : title;
+    };
+    return [authored, item.step?.description, item.child?.description,
+        sessionTask(item.child?.sessionName), sessionTask(item.step?.sessionName),
+        sessionTask(item.activeChild?.sessionName), sessionTask(item.control?.sessionName),
+        item.step?.label, item.activeChild?.description]
+        .map(oneLine).find((value) => value && value !== "[prompt redacted]") || "";
+}
+
+export function assignmentHeader(task, width, theme) {
+    if (!task) return [];
+    const rows = wrapTextWithAnsi(`${theme.fg("accent", theme.bold("Task:"))} ${task}`, width);
+    return rows.length <= 2 ? rows : [rows[0], truncateToWidth(rows.slice(1).join(" "), width, "…")];
 }
 
 export function phaseFor(item) {
