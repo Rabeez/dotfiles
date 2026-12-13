@@ -164,6 +164,12 @@ local settings: OmniWMSettings = {
             assignToWorkspaceForAllWindows = true,
         },
         {
+            bundleId = "com.vicinaehq.Vicinae",
+            id = "D8D7470D-DB71-4DC0-B81D-105B80402289",
+            titleRegex = "^Vicinae Notes — ",
+            layout = "float",
+        },
+        {
             bundleId = "md.obsidian",
             id = "494FE887-AB80-467B-9B71-E81350913CFC",
             assignToWorkspace = "4",
@@ -487,7 +493,17 @@ local settings: OmniWMSettings = {
         labels = {},
     },
     shellPermissions = {
-        programs = {},
+        programs = {
+            {
+                command = {
+                    "rex-attention.py",
+                },
+                denied = false,
+                name = "workspace-indices",
+                sha256 = "e48cb3d549fec21c89188afaef00a951db2966b6be13b21fbbcf521adb2f49e6",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/workspace-indices",
+            },
+        },
         services = {
             lyrics = true,
             weather = true,

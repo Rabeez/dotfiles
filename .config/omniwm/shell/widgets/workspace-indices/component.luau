@@ -1,13 +1,15 @@
 --!strict
 
-function render(ctx: Context): Element
+local function render(ctx: Context): Element
     local fullscreen: { [string]: boolean } = {}
     for name in string.gmatch(ctx.data.vars["fullscreen-workspaces"] or "", "[^,]+") do
         fullscreen[name] = true
     end
 
     local attention: { [string]: boolean } = {}
-    for name in string.gmatch(ctx.data.vars["rex-attention-workspaces"] or "", "[^,]+") do
+    local provider = ctx.instance and ctx.instance.provider
+    local names = if provider and provider.status == "running" then provider.state.workspaces else nil
+    for name in string.gmatch(if type(names) == "string" then names else "", "[^,]+") do
         attention[name] = true
     end
 
@@ -47,3 +49,5 @@ function render(ctx: Context): Element
     end
     return ui.row(strip)
 end
+
+return { views = { bar = render } }

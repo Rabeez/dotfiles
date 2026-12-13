@@ -1,5 +1,4 @@
 tap "aerobounce/tap"
-tap "anomalyco/tap", "https://github.com/anomalyco/homebrew-tap.git"
 tap "arl/arl"
 tap "buo/cask-upgrade"
 tap "d12frosted/emacs-plus"
@@ -168,8 +167,6 @@ brew "stow"
 brew "stylua"
 # Modern and pretty fancy file manager for the terminal
 brew "superfile"
-# Interactive TUI for Homebrew
-brew "taproom"
 # Very fast implementation of tldr in Rust
 brew "tealdeer"
 # Modernized, complete, self-contained TeX/LaTeX engine
@@ -242,8 +239,6 @@ cask "android-studio"
 cask "betterdisplay"
 # E-books management software
 cask "calibre"
-# Automated testing of webapps for Google Chrome
-cask "chromedriver"
 # Voice and text chat software
 cask "discord"
 # Cascadia Code patched with Nerd Fonts developer icons
