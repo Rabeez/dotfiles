@@ -1,5 +1,6 @@
 """Golden backup/restore contracts. All writes target disposable local fixtures."""
 # ruff: noqa: PT009, S603  # unittest assertions; commands run against controlled fixtures.
+import json
 import os
 import plistlib
 import shutil
@@ -106,7 +107,68 @@ os.execv(os.environ['REAL_RCLONE'], [os.environ['REAL_RCLONE'], '--config', '/de
         self.invoke("restore", "programming_data", "--apply", ok=False, FAIL_VERIFY="1")
         self.assertEqual(len(list(self.home.glob("Programming-restore.*/INCOMPLETE"))), 1)
 
+    def rex_fixture(self):
+        config = self.repo / ".config/rex"
+        config.mkdir(parents=True)
+        shutil.copy2(SCRIPTS.parent / ".config/rex/preferences.py", config)
+        self.stub("uname", 'printf "Darwin\\n"')
+        (self.bin / "python3").unlink()
+        self.stub("python3", """
+import os, runpy, shutil, subprocess, sys
+from pathlib import Path
+if Path(sys.argv[1]).name != 'preferences.py':
+    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+root = Path(os.environ['FIXTURE'])
+live = root / 'rex.plist'
+def run(args, **kwargs):
+    if args == ['/usr/bin/defaults', 'export', 'com.superlogical.rex', '-']:
+        return subprocess.CompletedProcess(args, 0, live.read_bytes())
+    if args == ['/usr/bin/pgrep', '-x', 'Rex']:
+        return subprocess.CompletedProcess(args, int(not os.getenv('REX_RUNNING')))
+    assert args[:3] == ['/usr/bin/defaults', 'import', 'com.superlogical.rex'], args
+    shutil.copyfile(args[3], live)
+    return subprocess.CompletedProcess(args, 0)
+subprocess.run = run
+sys.platform = 'darwin'
+sys.argv.pop(0)
+runpy.run_path(sys.argv[0], run_name='__main__')
+""", python=True)
+        live = self.root / "rex.plist"
+        live.write_bytes(plistlib.dumps({}))
+        return live, config / "preferences.json"
+
+    def test_rex_backup_and_standalone_setup(self):
+        live, snapshot = self.rex_fixture()
+        key = "Workspace.windowTransparencyPercent"
+        state = {"Workspace.lastFocusedSession": b"local session"}
+        live.write_bytes(plistlib.dumps(state | {key: 30}))
+        self.assertIn(".config/rex/preferences.json", self.invoke("backup", "external_tools"))
+        self.assertFalse(snapshot.exists())
+        self.invoke("backup", "external_tools", "--apply")
+        self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
+        self.assertFalse(list(self.backup.rglob("preferences.json")))
+
+        live.write_bytes(plistlib.dumps({}))
+        self.invoke("backup", "external_tools", "--apply")
+        self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
+        live.write_bytes(b"broken export")
+        self.assertIn("Could not capture Rex preferences", self.invoke("backup", "external_tools", "--apply", ok=False))
+        self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
+
+        live.write_bytes(plistlib.dumps(state | {key: 0}))
+        self.invoke("restore", "external_tools", "--apply")
+        self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 0})
+        installer = self.repo / "scripts/system_setup/setup_rex.sh"
+        installer.parent.mkdir()
+        shutil.copy2(SCRIPTS / "system_setup/setup_rex.sh", installer)
+        self.assertIn(key, self.invoke(installer))
+        self.assertIn("Quit the Rex app", self.invoke(installer, "--apply", ok=False, REX_RUNNING="1"))
+        self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 0})
+        self.invoke(installer, "--apply")
+        self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 30})
+
     def test_external_tools_failed_capture_preserves_inventory(self):
+        self.rex_fixture()
         records = self.backup / "external_tools/backups"
         records.mkdir()
         old = records / "UVfile"

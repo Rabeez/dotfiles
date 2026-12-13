@@ -132,16 +132,15 @@ desc = "Toggle flat/tree dir preview"
 
 [[mgr.prepend_keymap]]
 on = "p"
+run = "paste"
+desc = "Paste cut or copied files"
+
+[[mgr.prepend_keymap]]
+on = "<A-p>"
 run = '''
 	shell -- /bin/sh "${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}/quick-look.sh" %h
 '''
 desc = "Quick Look at hovered item (macOS)"
-
-# Keep native paste available for moves; p is reserved for Quick Look.
-[[mgr.prepend_keymap]]
-on = ["u", "p"]
-run = "paste"
-desc = "Paste cut or copied files"
 
 # Permissions group
 [[mgr.prepend_keymap]]

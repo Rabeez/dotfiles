@@ -8,11 +8,11 @@ Image in Yazi    -> select the image directly
 Full Markdown    -> glow --tui outside Yazi
 ```
 
-Yazi's Markdown pane doesn't show Glow's inline images. For colors, check `glow` and the two [deployed style files](../glow/). `p` opens Quick Look.
+Yazi's Markdown pane doesn't show Glow's inline images. For colors, check `glow` and the two [deployed style files](../glow/). Left `Option-p` opens macOS Quick Look when the terminal sends left Option as Alt.
 
 ## Rename or move from Neovim
 
-1. Open Yazi with `<leader>ee`. Use `r` to rename, or cut with `x` and paste with `u p` in the destination.
+1. Open Yazi with `<leader>ee`. Use `r` to rename, or cut with `x` and paste with `p` in the destination.
 2. If the project's language server is running and supports file renames, Yazi forwards the operations and Neovim applies edits such as updated imports.
 3. Save the changed buffers; the rename doesn't save those edits for you.
 

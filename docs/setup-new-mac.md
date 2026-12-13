@@ -27,7 +27,8 @@ Or run one phase at a time from `~/dotfiles`. Open Ghostty after bootstrap if yo
 
 ## Finish manually
 
-- Install Rex separately while it is in closed beta. Start a new interactive Zsh after setup; see [Zsh startup](../.config/zsh/README.md) if it reports a missing tool or pin.
+- Install Rex separately while it is in closed beta, then [apply the saved Rex preferences](../.config/rex/README.md#sync-rex-settings).
+- Start a new interactive Zsh after setup; see [Zsh startup](../.config/zsh/README.md) if it reports a missing tool or pin.
 - Sign into the Mac App Store before restoring `mas` apps. Pi setup can open browser sign-in for OpenAI Codex and checks OpenCode Zen/Go; follow [Pi sign-in](../.pi/agent/README.md#install-and-sign-in). Accounts, API keys, and other credentials are not restored from Git.
 - Check the [manual install list](../scripts/backup_system/external_tools/backups/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
 

@@ -15,6 +15,8 @@ For a new machine, follow [New Mac setup](../../docs/setup-new-mac.md). After se
 
 Neovim builds from the upstream `master` checkout at `~/Programming/ThirdParty/neovim` into `~/.local/opt/neovim`. The [build script](install_nvim.sh) refuses dirty, diverged, or unrelated checkouts; it won't overwrite local work. Open Neovim afterward for any editor-managed downloads.
 
+For Rex, use [`scripts/system_setup/setup_rex.sh`](setup_rex.sh) from `~/dotfiles` to preview installing the saved preferences. See [Rex setup](../../.config/rex/README.md#sync-rex-settings) before applying. This is separate from the new-Mac phases.
+
 ## How deployment is split
 
 ```text

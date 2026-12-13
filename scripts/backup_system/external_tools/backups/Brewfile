@@ -49,8 +49,12 @@ brew "curl"
 brew "deno"
 # Embeddable SQL OLAP Database Management System
 brew "duckdb"
+# Utility to bundle libraries into executables for macOS
+brew "dylibbundler"
 # Perl lib for reading and writing EXIF metadata
 brew "exiftool"
+# Extra modules and scripts for CMake
+brew "extra-cmake-modules"
 # Modern, maintained replacement for ls
 brew "eza"
 # Like neofetch, but much faster because written mostly in C
@@ -145,6 +149,8 @@ brew "podman"
 brew "podman-compose"
 # PDF rendering library (based on the xpdf-3.0 code base)
 brew "poppler"
+# Cross-platform application and UI framework
+brew "qt"
 # Rsync for cloud storage
 brew "rclone"
 # Command-line toolbox for fancy output in the terminal
@@ -281,8 +287,6 @@ cask "omnidisksweeper"
 cask "omniwm"
 # Remote desktop
 cask "parsec"
-# Control your tools with a few keystrokes
-cask "raycast"
 # Email client
 cask "readdle-spark"
 # Music streaming service
@@ -303,6 +307,8 @@ cask "transmission"
 cask "trex"
 # Virtual machines UI using QEMU
 cask "utm"
+# Application launcher and command palette
+cask "vicinae"
 # Multimedia player
 cask "vlc"
 # VPN client for secure internet access and private browsing

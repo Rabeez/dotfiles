@@ -284,8 +284,9 @@ local settings: OmniWMSettings = {
         defaultSplitRatio = 1,
         moveToRootStable = true,
         singleWindowFit = "fill",
-        smartSplit = true,
-        splitWidthMultiplier = 1,
+        -- Prefer side-by-side splits, even in moderately narrow tiles.
+        smartSplit = false,
+        splitWidthMultiplier = 0.5,
         useGlobalGaps = true,
     },
     focus = {

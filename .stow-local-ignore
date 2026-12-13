@@ -16,6 +16,9 @@ raycast_scripts
 docs
 .ruff_cache
 
+# Playwright MCP output is local runtime state, not a deployable config.
+^/\.playwright-mcp(/|$)
+
 # Pi is deployed file-by-file by scripts/system_setup/setup_pi.sh, not Stow.
 # Exclude runtime state and the source-side node_modules symlink as well.
 ^/\.pi(/|$)

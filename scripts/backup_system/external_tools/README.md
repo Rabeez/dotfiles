@@ -8,6 +8,8 @@ Restore: Brewfile -> needed post-install hooks -> language packages
 Manual:  Miscfile (not installed by the script)
 ```
 
+On macOS, backup also captures portable Rex preferences to [`.config/rex/preferences.json`](../../../.config/rex/preferences.json), not `backups/`. It leaves the snapshot alone if Rex has no saved preferences. External-tools restore does not install Rex or apply its settings; follow the [standalone Rex setup](../../../.config/rex/README.md#sync-rex-settings) instead.
+
 - **Before restore:** install gum, ensure registry access, and sign into the Mac App Store for `mas` entries. Activate the intended fnm Node version and make pnpm available; [Mac setup](../../../docs/setup-new-mac.md) does this before package restore. Other managers are needed only for nonempty manifests.
 - **After capture:** review the [manifests and untracked report](backups/) before publishing. A failed inventory retains its previous file and reports failure. An empty manifest is valid. Keep [the manual list](backups/Miscfile) curated.
 - **Restore boundaries:** Homebrew and needed hooks run before the language-manager preflight. A failure there can leave earlier installs in place. Manifests usually save names, not exact versions; restore doesn't remove extra tools or restore licenses and accounts.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# external_tools/backup.sh — dump installed packages to manifest files
+# external_tools/backup.sh — capture package manifests and portable tool settings
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,6 +7,7 @@ source "$SCRIPT_DIR/../lib/mode.sh"
 backup_parse_mode "$@"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 BACKUPS_DIR="$SCRIPT_DIR/backups"
+REX_CONFIG="$SCRIPTS_DIR/../.config/rex"
 
 # shellcheck source=scripts/lib/homebrew_path.sh
 source "$SCRIPTS_DIR/lib/homebrew_path.sh"
@@ -23,7 +24,8 @@ if ! $APPLY; then
 	preview_heading 'Package records to refresh'
 	preview_bullets 'Homebrew, Cargo, Go, uv, and global JavaScript manifests' 'Untracked app and CLI report'
 	printf '\nDestination: %s\n' "$BACKUPS_DIR"
-	preview_footer 'Applying refreshes the saved package records.' 'backup external_tools --apply'
+	printf '\nRex preferences (macOS, when present): .config/rex/preferences.json\n'
+	preview_footer 'Applying refreshes the package records and the Rex snapshot.' 'backup external_tools --apply'
 	exit 0
 fi
 
@@ -80,6 +82,16 @@ for pair in npm:NPMfile pnpm:PNPMfile yarn:Yarnfile bun:Bunfile; do
 	manager=${pair%%:*}
 	capture "${pair#*:}" "$manager" manifest "$manager"
 done
+
+if [[ $(uname -s) == Darwin ]]; then
+	if ! check_cmd python3; then
+		log_error 'Python 3 is required to capture Rex preferences; keeping the snapshot unchanged.'
+		((capture_failed += 1))
+	elif ! python3 "$REX_CONFIG/preferences.py" capture --apply --if-present; then
+		log_error 'Could not capture Rex preferences; keeping the previous snapshot.'
+		((capture_failed += 1))
+	fi
+fi
 
 # =============================================================================
 # Untracked Warning Report
