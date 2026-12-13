@@ -49,7 +49,7 @@ function render(ctx: Context): Element
         if state.charging then
             props[#props + 1] = look.text({
                 text = "󱐋",
-                font = "CaskaydiaCove Nerd Font",
+                font = "Maple Mono NF",
                 size = 14 * scale,
                 color = warningTint or "foreground",
             })

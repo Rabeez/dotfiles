@@ -36,11 +36,11 @@ local function render(ctx: Context): Element
                 ui.text(label),
             }
             if fullscreen[name] then
-                local icon = { text = "󰋲", font = "CaskaydiaCove Nerd Font", size = 12, color = color } :: TextProps
+                local icon = { text = "󰋲 ", font = "Maple Mono NF", size = 12, color = color } :: TextProps
                 pill[#pill + 1] = ui.text(icon)
             end
             if attention[name] then
-                local icon = { text = "󰚩", font = "CaskaydiaCove Nerd Font", size = 12, color = color } :: TextProps
+                local icon = { text = "󰚩 ", font = "Maple Mono NF", size = 12, color = color } :: TextProps
                 pill[#pill + 1] = ui.text(icon)
             end
             pill[#pill + 1] = ui.box({ w = 5, h = 1 })
