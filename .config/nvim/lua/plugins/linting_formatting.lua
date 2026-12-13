@@ -77,6 +77,7 @@ return {
       },
       formatters_by_ft = {
         lua = { "stylua" },
+        luau = { "stylua" },
         python = { "ruff_format" },
         rust = { "rustfmt" },
         go = { "goimports", "gofmt" },

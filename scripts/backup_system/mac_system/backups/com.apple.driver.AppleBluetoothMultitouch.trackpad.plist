@@ -13,11 +13,11 @@
 	<key>TrackpadFiveFingerPinchGesture</key>
 	<integer>2</integer>
 	<key>TrackpadFourFingerHorizSwipeGesture</key>
-	<integer>2</integer>
+	<integer>0</integer>
 	<key>TrackpadFourFingerPinchGesture</key>
 	<integer>2</integer>
 	<key>TrackpadFourFingerVertSwipeGesture</key>
-	<integer>2</integer>
+	<integer>0</integer>
 	<key>TrackpadHorizScroll</key>
 	<integer>1</integer>
 	<key>TrackpadMomentumScroll</key>

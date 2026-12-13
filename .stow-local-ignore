@@ -14,6 +14,7 @@ go_tools.txt
 custom_agent_stuff
 raycast_scripts
 docs
+.ruff_cache
 
 # Pi is deployed file-by-file by scripts/system_setup/setup_pi.sh, not Stow.
 # Exclude runtime state and the source-side node_modules symlink as well.

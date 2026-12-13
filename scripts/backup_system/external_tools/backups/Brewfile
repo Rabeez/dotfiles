@@ -222,10 +222,6 @@ brew "aerobounce/tap/ds"
 brew "arl/arl/gitmux"
 # Quickly search through and highlight files using ripgrep
 brew "eth-p/software/bat-extras-batgrep"
-# A window border system for macOS
-brew "felixkratz/formulae/borders"
-# Custom macOS statusbar with shell plugin, interaction and graph support
-brew "felixkratz/formulae/sketchybar"
 # prettier, on SPEED!
 brew "fsouza/prettierd/prettierd"
 # A simple terminal UI for docker, written in Go
@@ -238,8 +234,6 @@ brew "nijingzhe/termpdf/termpdf", trusted: true
 brew "oven-sh/bun/bun"
 # Password manager that keeps all passwords secure behind one password
 cask "1password"
-# AeroSpace is an i3-like tiling window manager for macOS
-cask "nikitabobko/tap/aerospace"
 # Menu bar tool to limit maximum charging percentage
 cask "aldente"
 # Tools for building Android applications
@@ -274,8 +268,6 @@ cask "google-chrome@canary"
 cask "iina"
 # Tool to optimise images to a smaller size
 cask "imageoptim"
-# Menu bar calendar
-cask "itsycal"
 # Keyboard customiser
 cask "karabiner-elements"
 # File archiver
@@ -290,6 +282,8 @@ cask "middle"
 cask "obsidian"
 # Finds large, unwanted files and deletes them
 cask "omnidisksweeper"
+# Tiling window manager
+cask "omniwm"
 # Remote desktop
 cask "parsec"
 # Control your tools with a few keystrokes
@@ -298,8 +292,6 @@ cask "raycast"
 cask "readdle-spark"
 # Music streaming service
 cask "spotify"
-# System monitor for the menu bar
-cask "stats"
 # Video game digital distribution service
 cask "steam"
 # Open-source media center
@@ -308,8 +300,6 @@ cask "stremio"
 cask "sublime-text"
 # Dictation tool including LLM reformatting
 cask "superwhisper"
-# Menu bar manager
-cask "thaw@beta"
 # Utility to hide the notch
 cask "topnotch"
 # Open-source BitTorrent client
@@ -324,8 +314,6 @@ cask "vlc"
 cask "windscribe"
 # REST, GraphQL and gRPC client
 cask "yaak"
-# YouTube Music Desktop App
-cask "th-ch/youtube-music/youtube-music"
 # Multiplayer code editor
 cask "zed@preview"
 # Gecko based web browser

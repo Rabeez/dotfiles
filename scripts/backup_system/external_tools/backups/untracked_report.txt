@@ -1,10 +1,9 @@
-# Untracked Report — 2026-12-13 02:09:24
+# Untracked Report — 2026-12-13 06:23:19
 # Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile.
 # Add items to backups/Miscfile to suppress these warnings.
 
 ## Applications (/Applications)
   .Karabiner-VirtualHIDDevice-Manager
-  AeroSpace
   Annotate
   BetterDiscord
   Disk Inspector

@@ -1,0 +1,10 @@
+{
+  "luau-lsp.platform.type": "standard",
+  "luau-lsp.fflags.enableNewSolver": true,
+  "luau-lsp.fflags.sync": false,
+  "luau-lsp.require.useOriginalRequireByStringSemantics": true,
+  "luau-lsp.types.definitionFiles": {
+    "@omniwm": "/Applications/OmniWM.app/Contents/Resources/OmniWM_OmniWM.bundle/Contents/Resources/omniwm-config.d.luau"
+  },
+  "luau-lsp.ignoreGlobs": ["shell/**", ".backups/**", "omniwm-config.d.luau"]
+}

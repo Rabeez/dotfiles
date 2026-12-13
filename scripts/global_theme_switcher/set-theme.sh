@@ -302,6 +302,15 @@ switch_vivid_cache() {
 	vivid_cache_regenerate "$mode"
 }
 
+switch_omniwm() {
+	local mode="$1" background="${OMNIWM_BACKGROUND_DARK:-}"
+	if [[ "$mode" == "light" ]]; then
+		background="${OMNIWM_BACKGROUND_LIGHT:-}"
+	fi
+	require_cmd python3
+	python3 "$SCRIPT_DIR/omniwm.py" "$mode" "$CFG/omniwm" --wallpaper-background "$background"
+}
+
 switch_sketchybar() {
 	local mode="$1"
 	local colors="$(resolve "$CFG/sketchybar/colors.sh")"
@@ -407,6 +416,7 @@ main() {
 	# Switch everything
 	switch_macos "$target"
 	switch_wallpaper "$target"
+	switch_configured switch_omniwm "$CFG/omniwm/settings.luau" "$target"
 	switch_configured switch_tmux "$CFG/tmux/tmux.conf" "$target"
 	switch_neovim "$target"
 	switch_configured switch_bat "$CFG/bat/config" "$target"

@@ -9,7 +9,7 @@
 	<key>autohide-time-modifier</key>
 	<real>0.0</real>
 	<key>expose-group-apps</key>
-	<true/>
+	<false/>
 	<key>mineffect</key>
 	<string>scale</string>
 	<key>minimize-to-application</key>
@@ -162,13 +162,13 @@
 				<key>file-label</key>
 				<string>Obsidian</string>
 				<key>file-mod-date</key>
-				<integer>274740046215247</integer>
+				<integer>94828166520131</integer>
 				<key>file-type</key>
 				<integer>41</integer>
 				<key>is-beta</key>
 				<false/>
 				<key>parent-mod-date</key>
-				<integer>27607629236037</integer>
+				<integer>42627135353946</integer>
 			</dict>
 			<key>tile-type</key>
 			<string>file-tile</string>
@@ -230,9 +230,9 @@
 	<key>show-recents</key>
 	<false/>
 	<key>showAppExposeGestureEnabled</key>
-	<true/>
+	<false/>
 	<key>showMissionControlGestureEnabled</key>
-	<true/>
+	<false/>
 	<key>size-immutable</key>
 	<true/>
 	<key>springboard-columns</key>

@@ -1,0 +1,9 @@
+{
+  "luau-lsp.platform.type": "standard",
+  "luau-lsp.fflags.enableNewSolver": true,
+  "luau-lsp.fflags.sync": false,
+  "luau-lsp.types.definitionFiles": {
+    "@omniwm-shell": "/Applications/OmniWM.app/Contents/Resources/OmniWM_OmniWM.bundle/Contents/Resources/omniwm.d.luau"
+  },
+  "luau-lsp.ignoreGlobs": ["default/**", "omniwm.d.luau"]
+}

@@ -116,6 +116,41 @@ return {
           },
         },
       })
+      local function luau_settings(root)
+        local path = root and root .. "/.luau-lsp.json"
+        if path and vim.fn.filereadable(path) == 1 then
+          return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+        end
+        return {}
+      end
+
+      vim.lsp.config("luau_lsp", {
+        root_markers = { ".luau-lsp.json", ".luaurc", ".git" },
+        cmd = function(dispatchers, config)
+          local cmd = { "luau-lsp", "lsp" }
+          local flat = luau_settings(config.root_dir)
+          if flat["luau-lsp.fflags.enableNewSolver"] then
+            table.insert(cmd, "--flag:LuauSolverV2=true")
+          end
+          for name, path in pairs(flat["luau-lsp.types.definitionFiles"] or {}) do
+            table.insert(cmd, "--definitions=" .. name .. "=" .. path)
+          end
+          return vim.lsp.rpc.start(cmd, dispatchers)
+        end,
+        on_init = function(client)
+          -- The CLI settings file is flat; workspace/configuration needs nested settings.
+          for key, value in pairs(luau_settings(client.root_dir)) do
+            local keys = vim.split(key, ".", { plain = true })
+            local node = client.settings
+            local leaf = table.remove(keys)
+            for _, part in ipairs(keys) do
+              node[part] = node[part] or {}
+              node = node[part]
+            end
+            node[leaf] = value
+          end
+        end,
+      })
       vim.lsp.config("rust_analyzer", {
         settings = {
           completion = {
@@ -186,6 +221,7 @@ return {
       -- Configure capabilities and server overrides before Mason can start clients.
       local servers = {
         "lua_ls",
+        "luau_lsp",
         "rust_analyzer",
         "gopls",
         "templ",

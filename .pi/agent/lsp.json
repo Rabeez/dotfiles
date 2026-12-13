@@ -81,6 +81,53 @@
       "diagnosticsWaitMs": 5000
     },
     {
+      "id": "luau-lsp",
+      "enabled": true,
+      "include": ["**/init.luau", "**/settings.luau", "**/config/**/*.luau"],
+      "exclude": ["**/shell/**", "**/widgets/**"],
+      "rootMarkers": [".luau-lsp.json"],
+      "bin": "~/.local/share/nvim/mason/bin/luau-lsp",
+      "args": [
+        "lsp",
+        "--flag:LuauSolverV2=true",
+        "--definitions=@omniwm=/Applications/OmniWM.app/Contents/Resources/OmniWM_OmniWM.bundle/Contents/Resources/omniwm-config.d.luau"
+      ],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".luau": "luau" },
+      "settings": {
+        "luau-lsp": {
+          "platform": { "type": "standard" },
+          "require": { "useOriginalRequireByStringSemantics": true },
+          "ignoreGlobs": ["shell/**", ".backups/**", "omniwm-config.d.luau"]
+        }
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    },
+    {
+      "id": "omniwm-shell-luau-lsp",
+      "enabled": true,
+      "include": ["**/shell.luau", "**/widgets/**/*.luau"],
+      "exclude": ["**/default/**"],
+      "rootMarkers": [".luau-lsp.json"],
+      "bin": "~/.local/share/nvim/mason/bin/luau-lsp",
+      "args": [
+        "lsp",
+        "--flag:LuauSolverV2=true",
+        "--definitions=@omniwm-shell=/Applications/OmniWM.app/Contents/Resources/OmniWM_OmniWM.bundle/Contents/Resources/omniwm.d.luau"
+      ],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".luau": "luau" },
+      "settings": {
+        "luau-lsp": {
+          "platform": { "type": "standard" },
+          "ignoreGlobs": ["default/**", "omniwm.d.luau"]
+        }
+      },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 2000
+    },
+    {
       "id": "bash-language-server",
       "enabled": true,
       "include": ["**/*.sh", "**/*.bash", "**/*.zsh"],
