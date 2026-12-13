@@ -267,6 +267,7 @@ return {
                 return count > 0 and tostring(count) or ""
               end,
               icon = " ",
+              on_click = spelling.open_quickfix,
               color = function()
                 return { fg = tb.yellow }
               end,

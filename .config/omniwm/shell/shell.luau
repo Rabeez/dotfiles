@@ -29,6 +29,7 @@ return {
                 "apple-menu",
                 "workspace-indices",
                 "workspace-divider",
+                "keepbusy",
                 "app-menu",
             },
             trailing = {

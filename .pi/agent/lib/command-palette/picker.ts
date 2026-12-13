@@ -7,12 +7,13 @@ const MAX_PICKER_WIDTH = 54;
 const MAX_PREVIEW_WIDTH = 60;
 const PREVIEW_GAP = 1;
 
-export function paletteLayout(columns: number) {
+export function paletteLayout(columns: number, sessionPicker = false) {
   const available = Math.max(1, columns - 2);
-  const sideBySide = available >= 68;
-  const total = Math.min(available, sideBySide ? MAX_PICKER_WIDTH + PREVIEW_GAP + MAX_PREVIEW_WIDTH : MAX_PICKER_WIDTH);
-  // Favor readable command names first, then give extra width to the preview.
-  const pickerWidth = sideBySide ? Math.min(MAX_PICKER_WIDTH, total - PREVIEW_GAP - 31) : total;
+  const maxPickerWidth = sessionPicker ? 90 : MAX_PICKER_WIDTH;
+  const sideBySide = available >= (sessionPicker ? maxPickerWidth + PREVIEW_GAP + 31 : 68);
+  const total = Math.min(available, sideBySide ? maxPickerWidth + PREVIEW_GAP + MAX_PREVIEW_WIDTH : maxPickerWidth);
+  // Favor readable names first, then give extra width to the preview.
+  const pickerWidth = sideBySide ? Math.min(maxPickerWidth, total - PREVIEW_GAP - 31) : total;
   const pickerCol = Math.floor((columns - total) / 2);
   return {
     pickerWidth,

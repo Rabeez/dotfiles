@@ -4,7 +4,7 @@ import { TOAST_ICONS, type Toast } from "./dispatcher.ts";
 export class ToastObserver {
   private servers = new Map<string, string>();
   private pressure = new Map<string, boolean>();
-  private sync = "";
+  private startupSync = "";
   private readonly emit: (toast: Toast) => void;
   constructor(emit: (toast: Toast) => void) { this.emit = emit; }
 
@@ -66,9 +66,11 @@ export class ToastObserver {
 
   footer(event: any): void {
     const value = event?.statuses?.["session-search"] ?? "";
-    if (typeof value !== "string" || value === this.sync) return;
-    this.sync = value;
-    if (/^Sessions(?: synced)?:\s/.test(value)) this.emit({ key: "sync", message: `${TOAST_ICONS.sync} ${value}`, variant: "success" });
+    // Startup uses "Sessions:"; leave periodic "Sessions synced:" updates silent.
+    const startupSync = typeof value === "string" && /^Sessions:\s/.test(value) ? value : "";
+    if (startupSync === this.startupSync) return;
+    this.startupSync = startupSync;
+    if (startupSync) this.emit({ key: "sync", message: `${TOAST_ICONS.sync} ${startupSync}`, variant: "success" });
   }
 
   private threshold(key: string, high: boolean, message: string, variant: "error" | "warning" = "error"): void {

@@ -504,6 +504,15 @@ local settings: OmniWMSettings = {
                 sha256 = "e48cb3d549fec21c89188afaef00a951db2966b6be13b21fbbcf521adb2f49e6",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/workspace-indices",
             },
+            {
+                command = {
+                    "keepbusy-status.py",
+                },
+                denied = false,
+                name = "keepbusy",
+                sha256 = "39a68356554979b9374c021838cc4110f746445fa513143940c24c6fccccf36c",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/keepbusy",
+            },
         },
         services = {
             lyrics = true,

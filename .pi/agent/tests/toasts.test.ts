@@ -75,16 +75,20 @@ test("Codex warns on free quota, announces credit fallback once, then reports ex
   assert.match(items[3].message, /using credits/);
 });
 
-test("only known session-search sync completion entries become sync toasts", () => {
+test("session-search startup sync toasts once; periodic refreshes stay silent", () => {
   const { items, observer } = makeObserver();
-  observer.footer({ statuses: { "other-plugin": "Sessions synced: do not infer producer" } });
+  observer.footer({ statuses: { "other-plugin": "Sessions: do not infer producer" } });
   observer.footer({ statuses: { "session-search": "warming" } });
-  observer.footer({ statuses: { "session-search": "Sessions synced: +2 (20 total)" } });
-  observer.footer({ statuses: { "session-search": "Sessions synced: +2 (20 total)" } });
+  assert.equal(items.length, 0);
+  observer.footer({ statuses: { "session-search": "Sessions: +2 (20 total)" } });
+  observer.footer({ statuses: { "session-search": "Sessions: +2 (20 total)" } });
   assert.equal(items.length, 1);
+  assert.match(items[0].message, /Sessions: \+2/);
   observer.footer({ statuses: {} });
-  observer.footer({ statuses: { "session-search": "Sessions synced: +2 (20 total)" } });
-  assert.equal(items.length, 2);
+  observer.footer({ statuses: { "session-search": "Sessions synced: +1 (21 total)" } });
+  observer.footer({ statuses: {} });
+  observer.footer({ statuses: { "session-search": "Sessions synced: +2 (23 total)" } });
+  assert.equal(items.length, 1);
 });
 
 test("toast text removes ANSI, OSC links, control bytes and line breaks", () => {

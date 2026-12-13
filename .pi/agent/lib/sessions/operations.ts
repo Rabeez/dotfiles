@@ -86,7 +86,7 @@ export async function switchSessionOperation(
   const current = ctx.sessionManager.getSessionFile();
   const items = sessions.map((session: any) => ({
     id: session.path,
-    label: `${session.path === current ? "• " : ""}${session.name || session.firstMessage || "Unnamed session"}`,
+    label: `${session.path === current ? "• " : ""}${(session.name || session.firstMessage || "").replace(/\s+/g, " ").trim() || "Unnamed session"}`,
     description: `${session.messageCount} messages · ${relativeTime(session.modified)}`,
     category: "SESSION",
   }));

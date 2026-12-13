@@ -15,10 +15,21 @@ return {
           solid = false,
         },
         custom_highlights = function(colors)
-          return {
+          local highlights = {
             WinSeparator = { fg = colors.subtext1 },
             ProseSpellingUnderline = { sp = colors.yellow, underdotted = true },
+            MarkdownSolidUnderline = { sp = colors.text, underline = true },
+            ["@markup.italic.markdown_inline"] = { fg = colors.text },
+            ["@markup.strong.markdown_inline"] = { fg = colors.teal, bold = true },
+            ["@markdown.asterisk.markdown_inline"] = { fg = colors.mauve, italic = true },
           }
+          -- render-markdown colors the icons and backgrounds; syntax colors the title text.
+          for level = 1, 6 do
+            local link = "RenderMarkdownH" .. (7 - level)
+            highlights["@markup.heading." .. level .. ".markdown"] = { link = link }
+            highlights["markdownH" .. level] = { link = link }
+          end
+          return highlights
         end,
         no_italic = true,
         integrations = {
@@ -80,6 +91,22 @@ return {
           },
         },
       })
+      local function update_markdown_underline()
+        local normal_mode = vim.api.nvim_get_mode().mode == "n"
+        vim.api.nvim_set_hl(
+          0,
+          "@markdown.underscore.markdown_inline",
+          normal_mode and { link = "MarkdownSolidUnderline" } or {}
+        )
+      end
+      local group = vim.api.nvim_create_augroup("MarkdownUnderline", { clear = true })
+      vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = update_markdown_underline })
+      vim.api.nvim_create_autocmd("ModeChanged", {
+        group = group,
+        pattern = { "n:*", "*:n" },
+        callback = update_markdown_underline,
+      })
+      update_markdown_underline()
       vim.cmd("set laststatus=3")
     end,
   },

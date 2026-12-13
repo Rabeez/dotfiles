@@ -13,7 +13,26 @@ return {
     ---@module 'render-markdown'
     ---@type render.md.UserConfig
     opts = {
-      heading = { width = "block" },
+      heading = {
+        width = "block",
+        -- Reverse Catppuccin's built-in heading colors and keep their matching tints.
+        foregrounds = {
+          "RenderMarkdownH6",
+          "RenderMarkdownH5",
+          "RenderMarkdownH4",
+          "RenderMarkdownH3",
+          "RenderMarkdownH2",
+          "RenderMarkdownH1",
+        },
+        backgrounds = {
+          "RenderMarkdownH6Bg",
+          "RenderMarkdownH5Bg",
+          "RenderMarkdownH4Bg",
+          "RenderMarkdownH3Bg",
+          "RenderMarkdownH2Bg",
+          "RenderMarkdownH1Bg",
+        },
+      },
       -- Keep front matter readable as YAML, including list markers and quoted links.
       yaml = { enabled = false },
     },

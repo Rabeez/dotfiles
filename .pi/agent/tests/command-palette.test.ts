@@ -97,6 +97,48 @@ test("palette centers both popups as a group, with a narrow-screen fallback", ()
   assert.equal(paletteLayout(60).previewWidth, 0);
 });
 
+test("session picker is wider and keeps its preview on screen when resizing", () => {
+  let previousWidth = 0;
+  for (const columns of [40, 85, 100, 123, 124, 140, 180]) {
+    const layout = paletteLayout(columns, true);
+    assert.ok(layout.pickerWidth >= previousWidth);
+    const right = layout.previewWidth ? layout.previewCol + layout.previewWidth : layout.pickerCol + layout.pickerWidth;
+    assert.ok(Math.abs(layout.pickerCol - (columns - right)) <= 1);
+    previousWidth = layout.pickerWidth;
+  }
+  assert.equal(paletteLayout(85, true).pickerWidth, 83);
+  assert.equal(paletteLayout(85, true).previewWidth, 0);
+  assert.equal(paletteLayout(140, true).pickerWidth, 90);
+  assert.ok(paletteLayout(140, true).previewWidth > 0);
+});
+
+test("session picker wraps titles, keeps selection and preview aligned, and respects the row budget", () => {
+  const theme = { fg: (_token: string, text: string) => text, inverse: (text: string) => text, bold: (text: string) => text, bg: (_token: string, text: string) => text };
+  const long = "An unusually long session title with 描述 and a searchable ending";
+  const choices = [
+    { id: "long", label: long, description: "12 messages · just now", category: "SESSION" },
+    { id: "short", label: "Short session", description: "2 messages · 1h ago", category: "SESSION" },
+  ];
+  const selected: unknown[] = [];
+  const picker = new CommandPaletteComponent(choices, theme, { matches: (data: string, key: string) => data === key }, (item) => selected.push(item), "Switch session", true);
+  const rows = picker.render(32, 5);
+  const text = (lines: string[]) => lines.map((line) => line.slice(1, -1).trim().replace(/^› /, "")).filter(Boolean);
+  assert.ok(rows.every((line) => visibleWidth(line) === 32));
+  assert.ok(text(rows.slice(5, -3)).join(" ").includes(long));
+  const preview = text(picker.renderPreview(32)).slice(1, -1);
+  assert.equal(preview.at(-1), choices[0].description);
+  assert.equal(preview.slice(0, -1).join(" "), long);
+  assert.equal(picker.render(32, 1).length, 9);
+  assert.match(picker.render(32, 1)[5], /…/);
+  picker.handleInput("tui.select.down");
+  assert.match(picker.render(32, 5)[picker.selectedRow(5, 32)], /› Short session/);
+  assert.ok(picker.selectedRow(5, 32) > 6);
+  picker.handleInput("tui.select.confirm");
+  picker.handleInput("searchable ending");
+  picker.handleInput("tui.select.confirm");
+  assert.deepEqual(selected, [choices[1], choices[0]]);
+});
+
 test("palette exposes side questions without changing main context", () => {
   const item = PALETTE_ITEMS.find((candidate) => candidate.id === "conversation.btw");
   assert.deepEqual(item, {

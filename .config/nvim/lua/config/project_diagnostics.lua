@@ -1,5 +1,4 @@
 local scope = require("config.project_scope")
-local spelling = require("config.spelling")
 local M = {}
 
 local severity_keys = {
@@ -22,10 +21,6 @@ local function counts(bufnr)
       and scope.contains(vim.api.nvim_buf_get_name(buf), root)
     then
       for severity, count in pairs(vim.diagnostic.count(buf)) do
-        -- Spelling hints have their own statusline component.
-        if severity == vim.diagnostic.severity.HINT then
-          count = count - spelling.count(buf)
-        end
         local key = severity_keys[severity]
         if key then
           result[key] = result[key] + count

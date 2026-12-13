@@ -80,6 +80,8 @@ export class CommandPaletteComponent {
   private readonly keybindings: any;
   private readonly done: (item: PaletteItem | undefined) => void;
   private readonly title: string;
+  private readonly sessionPicker: boolean;
+  private sessionRowsCache?: { width: number; budget: number; selected: number; items: PaletteItem[]; entries: { index: number; lines: string[] }[] };
 
   constructor(
     items: PaletteItem[],
@@ -87,12 +89,14 @@ export class CommandPaletteComponent {
     keybindings: any,
     done: (item: PaletteItem | undefined) => void,
     title = "Command palette",
+    sessionPicker = false,
   ) {
     this.items = items;
     this.theme = theme;
     this.keybindings = keybindings;
     this.done = done;
     this.title = title;
+    this.sessionPicker = sessionPicker;
     this.filtered = items;
   }
 
@@ -155,17 +159,58 @@ export class CommandPaletteComponent {
     return { start, end: Math.min(this.filtered.length, start + limit) };
   }
 
-  selectedRow(limit: number): number {
-    return 5 + this.selected - this.visibleRange(limit).start;
+  private sessionRows(width: number, budget: number) {
+    const cached = this.sessionRowsCache;
+    if (cached?.width === width && cached.budget === budget && cached.selected === this.selected && cached.items === this.filtered) return cached.entries;
+    const entries: { index: number; lines: string[] }[] = [];
+    if (!this.filtered.length || budget < 1) return entries;
+    const labelWidth = Math.max(1, width - 6);
+    const wrap = (index: number) => wrapTextWithAnsi(this.filtered[index].label, labelWidth);
+    const selected = wrap(this.selected);
+    const lines = selected.length > budget
+      ? [...selected.slice(0, budget - 1), truncate(`${selected[budget - 1]}…`, labelWidth)]
+      : selected;
+    entries.push({ index: this.selected, lines });
+    let remaining = budget - lines.length;
+    let before = this.selected - 1;
+    let after = this.selected + 1;
+    while (remaining > 0 && entries.length < MAX_VISIBLE && (before >= 0 || after < this.filtered.length)) {
+      // Keep entries contiguous and favor the side with fewer visible entries.
+      const previous = before >= 0 && (after >= this.filtered.length || this.selected - before < after - this.selected);
+      const index = previous ? before : after;
+      const wrapped = wrap(index);
+      if (wrapped.length > remaining) {
+        if (previous) before = -1;
+        else after = this.filtered.length;
+        continue;
+      }
+      remaining -= wrapped.length;
+      if (previous) { entries.unshift({ index, lines: wrapped }); before--; }
+      else { entries.push({ index, lines: wrapped }); after++; }
+    }
+    this.sessionRowsCache = { width, budget, selected: this.selected, items: this.filtered, entries };
+    return entries;
+  }
+
+  selectedRow(limit: number, width = 54): number {
+    if (!this.sessionPicker) return 5 + this.selected - this.visibleRange(limit).start;
+    let row = 5;
+    for (const entry of this.sessionRows(width, limit)) {
+      if (entry.index === this.selected) break;
+      row += entry.lines.length;
+    }
+    return row;
   }
 
   renderPreview(width: number, maxRows = Infinity): string[] {
     const item = this.filtered[this.selected];
     if (!item?.description || width < 8 || maxRows < 3) return [];
     const { inner, top, bottom, row } = pickerPanel(width, this.theme, UI_COLORS.secondary);
-    const inset = maxRows >= 5 ? [row("")] : [];
+    const inset = !this.sessionPicker && maxRows >= 5 ? [row("")] : [];
     const space = maxRows - 2 - inset.length * 2;
-    const wrapped = wrapTextWithAnsi(item.description, inner - 4);
+    const wrapped = this.sessionPicker
+      ? [...wrapTextWithAnsi(item.label, inner - 4), ...wrapTextWithAnsi(item.description, inner - 4)]
+      : wrapTextWithAnsi(item.description, inner - 4);
     const body = wrapped.length > space ? [...wrapped.slice(0, space - 1), "…"] : wrapped;
     return [top, ...inset,
       ...body.map((line) => row(`  ${this.theme.fg(UI_COLORS.text, line)}`)),
@@ -175,7 +220,7 @@ export class CommandPaletteComponent {
   render(width: number, limit = MAX_VISIBLE, inlinePreviewRows = 0): string[] {
     if (width < 6) return [];
     const { inner, top, bottom, row } = pickerPanel(width, this.theme, UI_COLORS.primary);
-    const queryText = this.query || "Type to search commands";
+    const queryText = this.query || (this.sessionPicker ? "Type to search sessions" : "Type to search commands");
     const queryColor = this.query ? UI_COLORS.text : UI_COLORS.subtle;
     const lines = [top,
       row(` ${this.theme.bold(this.theme.fg(UI_COLORS.primary, truncate(this.title, inner - 2)))}`),
@@ -185,7 +230,17 @@ export class CommandPaletteComponent {
     ];
 
     if (this.filtered.length === 0) {
-      lines.push(row(` ${this.theme.fg(UI_COLORS.warning, "No matching commands")}`));
+      lines.push(row(` ${this.theme.fg(UI_COLORS.warning, this.sessionPicker ? "No matching sessions" : "No matching commands")}`));
+    } else if (this.sessionPicker) {
+      for (const entry of this.sessionRows(width, limit)) {
+        const active = entry.index === this.selected;
+        for (const [lineIndex, line] of entry.lines.entries()) {
+          const marker = active && lineIndex === 0 ? this.theme.fg(UI_COLORS.primary, "›") : " ";
+          const content = ` ${marker} ${this.theme.fg(active ? UI_COLORS.text : UI_COLORS.secondary, line)}`;
+          lines.push(row(active ? (this.theme.bg?.(UI_BACKGROUNDS.selection, pad(content, inner)) ??
+            this.theme.style(pad(content, inner), { bg: UI_BACKGROUNDS.selection })) : content));
+        }
+      }
     } else {
       const { start, end } = this.visibleRange(limit);
       const categoryWidth = Math.min(Math.max(0, Math.floor((inner - 5) / 3)), Math.max(...this.items.map((item) => visibleWidth(item.category))));
@@ -363,6 +418,7 @@ async function showPalette(
   items: PaletteItem[],
   title?: string,
   onOpen?: (tui: PaletteTui) => void,
+  sessionPicker = false,
 ): Promise<PaletteItem | undefined> {
   if (ctx.mode !== "tui") {
     ctx.ui.notify("The command palette requires interactive mode", "error");
@@ -377,12 +433,15 @@ async function showPalette(
       done: (item: PaletteItem | undefined) => void,
     ) => {
       onOpen?.(tui);
-      const component = new CommandPaletteComponent(items, theme, keybindings, done, title);
+      const component = new CommandPaletteComponent(items, theme, keybindings, done, title, sessionPicker);
       const layoutFor = (cols: number, rows: number) => {
-        const layout = paletteLayout(cols);
+        const layout = paletteLayout(cols, sessionPicker);
         const inlineRows = layout.previewWidth === 0 && rows >= 16 ? Math.min(8, rows - PICKER_CHROME_ROWS - 4) : 0;
-        const limit = pickerLimit(rows, inlineRows);
-        const top = Math.max(0, Math.floor((rows - PICKER_CHROME_ROWS - Math.min(limit, items.length) - inlineRows) / 2));
+        const limit = sessionPicker ? Math.max(1, Math.min(MAX_VISIBLE * 2, rows - PICKER_CHROME_ROWS - inlineRows - 2)) : pickerLimit(rows, inlineRows);
+        const height = sessionPicker
+          ? component.render(layout.pickerWidth, limit, inlineRows).length
+          : PICKER_CHROME_ROWS + Math.min(limit, items.length) + inlineRows;
+        const top = Math.max(0, Math.floor((rows - height) / 2));
         return { ...layout, inlineRows, limit, top };
       };
       // Pi consults visibility before laying out each overlay. Update the
@@ -403,7 +462,7 @@ async function showPalette(
           Object.assign(previewOptions, {
             width: layout.previewWidth,
             col: layout.previewCol,
-            row: Math.max(0, Math.min(layout.top + component.selectedRow(layout.limit), maxHeight - height)),
+            row: Math.max(0, Math.min(layout.top + component.selectedRow(layout.limit, layout.pickerWidth), maxHeight - height)),
             maxHeight,
           });
           return true;
@@ -485,7 +544,7 @@ async function selectSessionSplit(ctx: any): Promise<SplitSessionAction | undefi
 }
 
 export async function switchSession(ctx: any, providedSessions?: any[]): Promise<void> {
-  await switchSessionOperation(ctx, showPalette, providedSessions);
+  await switchSessionOperation(ctx, (context, items, title) => showPalette(context, items, title, undefined, true), providedSessions);
 }
 
 async function selectSubagentRole(
