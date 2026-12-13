@@ -1,0 +1,52 @@
+# Local Vicinae extensions
+
+## Set up or rebuild
+
+With Vicinae, Node.js/npm, and the Xcode Command Line Tools installed:
+
+```sh
+cd ~/dotfiles/.config/vicinae/local-extensions
+npm ci
+npm run check
+npm run build
+```
+
+`vici build` compiles the source into Vicinae’s local extension directory. It does not install anything from either store. Quit and reopen Vicinae after the first build so it discovers the three local command groups. The launcher settings are in [`settings.json`](settings.json). If you choose a different author in a manifest, update its `@author/name` settings key too.
+
+## Use
+
+- **⌥V** opens Clipboard History. Return copies. To convert a color from history, copy it first, then run **Convert Color** (`cc`). Vicinae doesn’t let a local extension add an action to the built-in Clipboard History menu.
+- **⌥S** opens Vicinae’s built-in screenshot picker. With the native patch below, Return copies without pasting; the right-side preview stays unchanged.
+- **Search Catppuccin Palette** searches the four palettes. Return copies HEX; the actions menu offers other formats. **Pick Color** samples the display with the macOS eyedropper and opens the formats list.
+- The **OmniWM** group moves the focused window to the adjacent display’s active workspace, or toggles floating. Next/previous wrap in left-to-right order, then top-to-bottom for displays with the same horizontal origin.
+
+## Develop
+
+```sh
+cd ~/dotfiles/.config/vicinae/local-extensions
+npm run dev --workspace=colors
+```
+
+Replace `colors` with `keyboard` or `omniwm` to work on another group. Each group has a `tsconfig.json` and a Vicinae manifest. Re-run development or the build after changing a native helper. The keyboard helper talks to macOS’s private CoreBrightness framework; a macOS update may break that interface. If a helper fails to build on a new machine, check `xcode-select -p`.
+
+The global theme switcher already changes macOS appearance. Vicinae selects Latte or Mocha from that signal, so it does not need its own switcher hook.
+
+## Build the native picker patch
+
+This is an app patch, not a TypeScript extension. It adds Quick Look file cards, link cards, and color swatches to the built-in clipboard preview. It also makes Copy the primary screenshot and recording action; Paste is still available in the actions menu.
+
+On Apple Silicon, with Xcode Command Line Tools and Homebrew:
+
+```sh
+brew install cmake ninja pkg-config qt extra-cmake-modules dylibbundler
+mkdir -p ~/.cache/vicinae-source
+cd ~/.cache/vicinae-source
+git clone --depth 1 --branch v0.31.0 https://github.com/vicinaehq/vicinae.git v0.31.0
+cd v0.31.0
+git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-native-picker-previews.patch
+cmake --preset macos-release -DLTO=OFF -DQT_DIR="$(brew --prefix qt)"
+cmake --build --preset macos-release --parallel 8
+PATH="$(brew --prefix qt)/bin:$PATH" make mac-bundle
+```
+
+The patched app is `build/bin/Vicinae.app`. Stop the running Vicinae before testing it; both builds use the same config and data. Keep the official app as a fallback. A normal Homebrew upgrade does not carry the patch forward.

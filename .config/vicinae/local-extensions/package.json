@@ -1,0 +1,21 @@
+{
+  "name": "dotfiles-vicinae-extensions",
+  "private": true,
+  "workspaces": [
+    "colors",
+    "keyboard",
+    "omniwm"
+  ],
+  "scripts": {
+    "check": "npm run check --workspaces",
+    "build": "npm run build --workspaces",
+    "installLocal": "npm run build",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.3"
+  }
+}

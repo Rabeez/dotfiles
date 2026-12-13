@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/tags/v0.31.0/extra/schemas/extension.json",
+  "name": "local-colors",
+  "version": "1.0.0",
+  "title": "Colors",
+  "description": "Pick, search, and convert colors.",
+  "icon": "icon.svg",
+  "author": "rabeezriaz",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "catppuccin",
+      "title": "Search Catppuccin Palette",
+      "description": "Search Catppuccin Palette",
+      "mode": "view",
+      "icon": "catppuccin.png"
+    },
+    {
+      "name": "pick",
+      "title": "Pick Color",
+      "description": "Sample a screen pixel and open the available copy formats.",
+      "mode": "no-view"
+    },
+    {
+      "name": "convert",
+      "title": "Convert Color",
+      "description": "Convert Color",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "native": "/usr/bin/clang -fobjc-arc -mmacosx-version-min=14.4 -framework AppKit native/picker.m -o assets/picker",
+    "prebuild": "npm run native",
+    "predev": "npm run native",
+    "build": "vici build",
+    "dev": "vici develop",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.31.0",
+    "@catppuccin/palette": "1.8.0",
+    "culori": "4.0.2"
+  }
+}

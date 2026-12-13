@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/tags/v0.31.0/extra/schemas/extension.json",
+  "name": "local-omniwm",
+  "version": "1.0.0",
+  "title": "OmniWM",
+  "description": "Window actions backed by omniwmctl.",
+  "icon": "icon.svg",
+  "author": "rabeezriaz",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "next-display",
+      "title": "Move Window to Next Display",
+      "description": "Move Window to Next Display",
+      "mode": "no-view"
+    },
+    {
+      "name": "previous-display",
+      "title": "Move Window to Previous Display",
+      "description": "Move Window to Previous Display",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-floating",
+      "title": "Toggle Floating for Focused Window",
+      "description": "Toggle Floating for Focused Window",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.31.0"
+  }
+}

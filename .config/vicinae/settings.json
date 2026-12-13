@@ -1,0 +1,235 @@
+// This configuration is merged with the default vicinae configuration file, which you can obtain by running the `vicinae config default` command.
+// Every item defined in this file takes precedence over the values defined in the default config or any other imported file.
+//
+// You can make manual edits to this file, however you should keep in mind that this file may be written to by vicinae when a configuration change is made through the GUI.
+// When that happens, any custom comments or formatting will be lost.
+//
+// If you want to maintain a configuration file with your own comments and formatting, you should create a separate file and add it to the 'imports' array.
+//
+// Learn more about configuration at https://docs.vicinae.com/config
+
+{
+   "$schema": "https://vicinae.com/schemas/config.json",
+   "close_on_focus_loss": false,
+   "pop_to_root_on_close": true,
+   "activate_on_single_click": true,
+   "wrap_navigation": true,
+   "escape_key_behavior": "close_window",
+   "global_shortcuts": {
+      "toggle": "control+SPACE"
+   },
+   "font": {
+      "normal": {
+         "family": "Maple Mono NF"
+      }
+   },
+   "theme": {
+      "light": {
+         "name": "catppuccin-latte"
+      },
+      "dark": {
+         "name": "catppuccin-mocha"
+      }
+   },
+   "telemetry": {
+      "system_info": false
+   },
+   "launcher_window": {
+      "rounding": 16,
+      "compact_mode": {
+         "enabled": true
+      },
+      "material": "liquid_glass"
+   },
+   "providers": {
+      "@rabeezriaz/local-keyboard": {
+         "entrypoints": {
+            "toggle": {
+               "alias": "kl"
+            }
+         }
+      },
+      "@rabeezriaz/local-omniwm": {
+         "entrypoints": {
+            "next-display": {
+               "alias": "dn"
+            },
+            "previous-display": {
+               "alias": "dp"
+            },
+            "toggle-floating": {
+               "alias": "df"
+            }
+         }
+      },
+      "ai": {
+         "enabled": false
+      },
+      "apple-shortcuts": {
+         "enabled": false
+      },
+      "applications": {
+         "entrypoints": {
+            "com.apple.AboutThisMacLauncher": {
+               "enabled": false
+            },
+            "com.apple.DVDPlayer": {
+               "enabled": false
+            },
+            "com.apple.FolderActionsSetup": {
+               "enabled": true
+            },
+            "com.apple.Stickies": {
+               "enabled": false
+            },
+            "com.apple.apps.launcher": {
+               "enabled": false
+            },
+            "com.apple.finder": {
+               "alias": "ff"
+            },
+            "com.apple.finder.Open-Computer": {
+               "enabled": false
+            },
+            "com.apple.helpviewer": {
+               "enabled": false
+            },
+            "com.superlogical.rex": {
+               "alias": "tt"
+            },
+            "org.pqrs.Karabiner-VirtualHIDDevice-Manager": {
+               "enabled": false
+            }
+         }
+      },
+      "browser-extension": {
+         "enabled": false
+      },
+      "calculator": {
+         "preferences": {
+            "backend": "soulver-core"
+         }
+      },
+      "clipboard": {
+         "preferences": {
+            "monitoring": true,
+            "preserveTagged": true,
+            "ignoredApps": [
+               "com.1password.1password",
+               "com.1password.safari"
+            ],
+            "evictionThreshold": "never",
+            "eraseOnStartup": false,
+            "imageTaggingModel": "none"
+         },
+         "entrypoints": {
+            "history": {
+               "shortcut": "alt+V",
+               "preferences": {
+                  "defaultAction": "copy"
+               }
+            }
+         },
+         "tools": {
+            "read_entry": {
+               "policy": "allow"
+            },
+            "search_history": {
+               "policy": "allow"
+            }
+         }
+      },
+      "core": {
+         "entrypoints": {
+            "search-emojis": {
+               "alias": "ee"
+            },
+            "search-menu-bar": {
+               "alias": "mn"
+            }
+         },
+         "tools": {
+            "read_config": {
+               "policy": "allow"
+            },
+            "write_config": {
+               "policy": "allow"
+            }
+         }
+      },
+      "dictation": {
+         "enabled": false
+      },
+      "files": {
+         "entrypoints": {
+            "search": {
+               "alias": "'"
+            }
+         },
+         "tools": {
+            "read": {
+               "policy": "allow"
+            },
+            "search": {
+               "policy": "allow"
+            }
+         }
+      },
+      "font": {
+         "enabled": false
+      },
+      "macos-settings": {
+         "enabled": false,
+         "entrypoints": {
+            "com.apple.Classroom-Settings.extension": {
+               "enabled": true
+            },
+            "com.apple.Lock-Screen-Settings.extension": {
+               "alias": "ll",
+               "enabled": true
+            },
+            "com.apple.Transfer-Reset-Settings.extension": {
+               "enabled": true
+            }
+         }
+      },
+      "media": {
+         "enabled": false
+      },
+      "notes": {
+         "tools": {
+            "read": {
+               "policy": "allow"
+            },
+            "search": {
+               "policy": "allow"
+            },
+            "write": {
+               "policy": "allow"
+            }
+         }
+      },
+      "power": {
+         "enabled": false
+      },
+      "raycast-compat": {
+         "enabled": false
+      },
+      "screenshots": {
+         "entrypoints": {
+            "browse": {
+               "shortcut": "alt+S"
+            }
+         }
+      },
+      "system": {
+         "enabled": false
+      },
+      "theme": {
+         "enabled": false
+      },
+      "wm": {
+         "enabled": false
+      }
+   }
+}
