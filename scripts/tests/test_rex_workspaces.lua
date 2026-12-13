@@ -1,8 +1,10 @@
 -- Run from the repository root: lua scripts/tests/test_rex_workspaces.lua
-local current_process, records, session_rows
+local current_process, records, session_rows, clients
 rex = {
-  call = function(method)
-    if method == "session.attach_all" then
+  call = function(method, args)
+    if method == "client.list" then
+      return { clients = clients or {} }
+    elseif method == "session.attach_all" then
       return { sessions = {{ session_id = "s1", label = "project" }} }
     elseif method == "session.list_blocks" then
       return { blocks = {{
@@ -11,7 +13,7 @@ rex = {
     elseif method == "com.superlogical.terminal.process" then
       return current_process
     elseif method == "com.superlogical.terminal.program_status" then
-      return { records = records }
+      return { records = args.session_id == "s1" and records or {} }
     end
     error("Unexpected method: " .. method)
   end,
@@ -33,6 +35,17 @@ records = {{
 items = workspaces.agent_items()
 assert(items[1].detail == "pi · blocked (permission)")
 assert(items[1].title == "project · Approve command?")
+clients = {
+  { info = { kind = "app" }, principal = { pid = 12, transport = "unix" }, connection_state = "connected", session_ids = { "s1" } },
+  { info = { kind = "app" }, principal = { pid = 13, transport = "unix" }, connection_state = "connected", session_ids = { "s2" } },
+  { info = { kind = "cli" }, principal = { pid = 14, transport = "unix" }, connection_state = "connected", session_ids = { "s1" } },
+}
+assert(workspaces.attention_pids() == "12", "only local app clients attached to an affected session count")
+records[1].state = "working"
+assert(workspaces.attention_pids() == "", "working agents don't demand attention")
+records[1].state = "error"
+assert(workspaces.attention_pids() == "12", "errors demand attention")
+records[1].state = "blocked"
 
 current_process.ancestors = { current_process.foreground }
 current_process.foreground = { pid = 11, name = "bash", path = "/bin/bash", cwd = "/project" }
@@ -41,6 +54,7 @@ assert(workspaces.agent_items()[1].detail == "pi · blocked (permission)",
 
 current_process.ancestors = nil
 assert(#workspaces.agent_items() == 0, "Sticky status must not resurrect an exited agent")
+assert(workspaces.attention_pids() == "", "stale records must not badge a workspace")
 current_process.foreground = { pid = 20, name = "opencode", path = "/opt/opencode" }
 records = {
   { state = "done", app = "opencode", title = "Stale", owner = { pid = 19, name = "opencode" } },

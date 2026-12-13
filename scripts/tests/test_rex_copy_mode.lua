@@ -36,4 +36,24 @@ end
 assert(bindings["cmd+l"].action == "last_workspace", "Cmd-L must use the same last-session toggle as the tmux alias")
 assert(bindings["ctrl+s"].action == "client.tab_style.toggle", "toolbar shortcut must remain intact")
 assert(bindings["ctrl+h"].action == "nav_left_or_nvim", "Neovim pass-through must remain intact")
-print("PASS Rex copy config: direct native entry, no generic popup/mode, unrelated bindings preserved")
+local selected
+mock.call = function(method, args)
+  assert(method == "session.view" and args.session_id == "current")
+  return { active_window_id = "two", windows = {
+    { window_id = "one" }, { window_id = "two" }, { window_id = "three" },
+  } }
+end
+mock.client = { queue = function(method, args)
+  assert(method == "session.select" and args.session_id == "current")
+  selected = args.window_id
+end }
+local function step(key, active)
+  local binding = bindings[key]
+  selected = nil
+  actions[binding.action].run({ session_id = "current", window_id = active }, binding.args)
+  return selected
+end
+assert(step("cmd+[", nil) == "one")
+assert(step("cmd+]", "two") == "three")
+assert(step("cmd+[", "one") == nil and step("cmd+]", "three") == nil, "tab stepping must not wrap")
+print("PASS Rex copy config and session-local tab bindings")

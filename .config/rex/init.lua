@@ -59,8 +59,6 @@ local forwarded_defaults = {
   "alt+cmd+right",
   "alt+cmd+up",
   "alt+cmd+down",
-  "cmd+]",
-  "cmd+[",
   "alt+cmd+[",
   "alt+cmd+]",
   "alt+shift+cmd+left",
@@ -433,6 +431,33 @@ rex.action({
 for index = 1, 9 do
   rex.bind("cmd+" .. index, "session_tab_goto", { index = index })
 end
+rex.action({
+  name = "session_tab_step",
+  title = "Step Tab in Current Session",
+  args = { offset = "integer" },
+  run = function(ctx, args)
+    if not ctx.session_id or (args.offset ~= -1 and args.offset ~= 1) then
+      return
+    end
+    local view, err = rex.call("session.view", { session_id = ctx.session_id })
+    if not view then
+      error(err or "Could not read current session tabs", 0)
+    end
+    local tabs = view.windows or {}
+    local active = ctx.window_id or view.active_window_id
+    for index, tab in ipairs(tabs) do
+      if tab.window_id == active then
+        local target = tabs[index + args.offset]
+        if target then
+          rex.client.queue("session.select", { session_id = ctx.session_id, window_id = target.window_id })
+        end
+        return
+      end
+    end
+  end,
+})
+rex.bind("cmd+[", "session_tab_step", { offset = -1 })
+rex.bind("cmd+]", "session_tab_step", { offset = 1 })
 rex.bind("cmd+t", "client.tab.new")
 rex.bind("cmd+w", "pane.close")
 rex.bind("cmd+z", "pane.zoom")

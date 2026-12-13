@@ -70,15 +70,18 @@ local function agent_of(proc)
   end
 end
 
-local function agent_status(session_id, block_id, agent, proc)
+local function program_records(session_id, block_id)
   local ok, result = pcall(rex.call, "com.superlogical.terminal.program_status", {
     session_id = session_id, block_id = block_id, args = {},
   })
-  if not ok or not result then return nil end
+  return ok and result and result.records or {}
+end
+
+local function agent_status(records, agent, proc)
   local live = {}
   if proc.foreground then live[proc.foreground.pid] = proc.foreground.name end
   for _, p in ipairs(proc.ancestors or {}) do live[p.pid] = p.name end
-  for _, record in ipairs(result.records or {}) do
+  for _, record in ipairs(records) do
     -- Ignore child tasks and sticky completion reports from exited processes.
     local owner = record.owner
     if not record.id and (record.app or record.effective_app) == agent
@@ -116,6 +119,53 @@ end
 
 function M.blocks(session_id)
   return call("session.list_blocks", { session_id = session_id }).blocks or {}
+end
+
+-- Map live blocked/error agents to local Rex app processes, not CLI clients.
+-- Rex exposes session attachments per client, not per native macOS window.
+function M.attention_pids()
+  local clients = call("client.list").clients or {}
+  local checked_sessions, pids = {}, {}
+  local attached = false
+  for _, client in ipairs(clients) do
+    local info, principal = client.info, client.principal
+    local pid = principal and principal.pid
+    if info and info.kind == "app" and pid and principal.transport == "unix"
+      and client.connection_state == "connected" then
+      for _, session_id in ipairs(client.session_ids or {}) do
+        if checked_sessions[session_id] == nil then
+          if not attached then
+            M.sessions() -- Subscribe before making cross-session block queries.
+            attached = true
+          end
+          checked_sessions[session_id] = false
+          for _, block in ipairs(M.blocks(session_id)) do
+            if block.placement == "placed" then
+              local records = program_records(session_id, block.block_id)
+              for _, record in ipairs(records) do
+                if not record.id and (record.state == "blocked" or record.state == "error") then
+                  local proc = process(session_id, block.block_id)
+                  local agent = agent_of(proc)
+                  local status = agent and agent_status(records, agent, proc)
+                  checked_sessions[session_id] = not not (status and (status.state == "blocked" or status.state == "error"))
+                  break
+                end
+              end
+              if checked_sessions[session_id] then break end
+            end
+          end
+        end
+        if checked_sessions[session_id] then
+          pids[pid] = true
+          break
+        end
+      end
+    end
+  end
+  local result = {}
+  for pid in pairs(pids) do result[#result + 1] = pid end
+  table.sort(result)
+  return table.concat(result, ",")
 end
 
 function M.session_items(ctx)
@@ -222,7 +272,7 @@ function M.agent_items()
         local proc = process(session.session_id, block.block_id)
         local agent = agent_of(proc)
         if agent then
-          local status = agent_status(session.session_id, block.block_id, agent, proc)
+          local status = agent_status(program_records(session.session_id, block.block_id), agent, proc)
           local detail = agent
           if status then
             detail = detail .. " · " .. status.state

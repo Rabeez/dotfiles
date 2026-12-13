@@ -6,6 +6,11 @@ function render(ctx: Context): Element
         fullscreen[name] = true
     end
 
+    local attention: { [string]: boolean } = {}
+    for name in string.gmatch(ctx.data.vars["rex-attention-workspaces"] or "", "[^,]+") do
+        attention[name] = true
+    end
+
     local strip: Props = { gap = 3 }
     -- Use OmniWM’s filtered display-local list so Hide Empty Workspaces applies.
     for _, workspace in ctx.data.bar.workspaces do
@@ -24,12 +29,16 @@ function render(ctx: Context): Element
                 fill = if selected then "accent" else nil,
                 hover = "foreground/0.15",
                 onClick = "switch-workspace " .. workspace.id,
-                help = "Focus workspace " .. name,
+                help = "Focus workspace " .. name .. (if attention[name] then " — Rex agent needs attention" else ""),
                 ui.box({ w = 5, h = 1 }),
                 ui.text(label),
             }
             if fullscreen[name] then
                 local icon = { text = "󰋲", font = "CaskaydiaCove Nerd Font", size = 12, color = color } :: TextProps
+                pill[#pill + 1] = ui.text(icon)
+            end
+            if attention[name] then
+                local icon = { text = "󰚩", font = "CaskaydiaCove Nerd Font", size = 12, color = color } :: TextProps
                 pill[#pill + 1] = ui.text(icon)
             end
             pill[#pill + 1] = ui.box({ w = 5, h = 1 })
