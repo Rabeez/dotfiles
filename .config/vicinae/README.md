@@ -33,7 +33,7 @@ The global theme switcher already changes macOS appearance. Vicinae selects Latt
 
 ## Build the native picker patch
 
-This is an app patch, not a TypeScript extension. It adds Quick Look file cards, link cards, and color swatches to the built-in clipboard preview. It also makes Copy the primary screenshot and recording action; Paste is still available in the actions menu.
+This is an app patch, not a TypeScript extension. It adds Quick Look file cards, link cards, and color swatches to the built-in clipboard preview. It also makes Copy the primary screenshot and recording action; Paste is still available in the actions menu. Copied calculator results, including time and currency conversions, appear in Clipboard History.
 
 On Apple Silicon, with Xcode Command Line Tools and Homebrew:
 

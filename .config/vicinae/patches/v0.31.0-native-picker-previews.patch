@@ -510,3 +510,25 @@ index 6afb49b..a3c3e0e 100644
                  visible: active
                  sourceComponent: EmptyView {
                      title: root.host.detailType
+diff --git a/src/server/src/actions/calculator-actions.hpp b/src/server/src/actions/calculator-actions.hpp
+index 57590bd..dc69c1d 100644
+--- a/src/server/src/actions/calculator-actions.hpp
++++ b/src/server/src/actions/calculator-actions.hpp
+@@ -25,7 +25,7 @@ class CopyCalculatorAnswerAction : public AbstractAction {
+
+     if (m_addToHistory) { calculator->addRecord(m_item); }
+
+-    if (clip->copyText(m_item.answer.text)) {
++    if (clip->copyText(m_item.answer.text, {.concealed = false})) {
+       ctx->navigation->showHud(tr("Answer copied to clipboard"),
+                                ImageURL::builtin(BuiltinIcon::CopyClipboard));
+     } else {
+@@ -53,7 +53,7 @@ class CopyCalculatorQuestionAndAnswerAction : public AbstractAction {
+
+     if (m_addToHistory) { calculator->addRecord(m_item); }
+
+-    if (clip->copyText(result)) {
++    if (clip->copyText(result, {.concealed = false})) {
+       ctx->navigation->showHud(tr("Answer copied to clipboard"),
+                                ImageURL::builtin(BuiltinIcon::CopyClipboard));
+     } else {

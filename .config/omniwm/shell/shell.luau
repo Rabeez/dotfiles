@@ -34,7 +34,6 @@ return {
             },
             trailing = {
                 "hidden-apps-button",
-                "media",
                 "compact-stats",
                 "bluetooth",
                 "volume-wifi",
