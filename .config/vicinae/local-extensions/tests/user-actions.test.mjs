@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { toggleTheme } from '../user-actions/src/theme-toggle.ts';
+
+test('User actions exposes Lock Screen as an immediate macOS command', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../user-actions/package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(manifest.platforms, ['macOS']);
+  const command = manifest.commands.find(({ name }) => name === 'lock-screen');
+  assert.equal(command?.title, 'Lock Screen');
+  assert.equal(command?.mode, 'no-view');
+});
 
 const home = '/Users/Fixture';
 const unavailable = Object.assign(new Error('not running'), { code: 1 });

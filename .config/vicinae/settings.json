@@ -71,7 +71,17 @@
             }
          }
       },
+      "@rabeezriaz/local-user-actions": {
+         "entrypoints": {
+            "lock-screen": {
+               "alias": "ll"
+            }
+         }
+      },
       "ai": {
+         "enabled": false
+      },
+      "ai-commands": {
          "enabled": false
       },
       "apple-shortcuts": {
@@ -132,6 +142,12 @@
             "imageTaggingModel": "none"
          },
          "entrypoints": {
+            "clear": {
+               "enabled": false
+            },
+            "clear-history": {
+               "enabled": false
+            },
             "history": {
                "shortcut": "alt+V",
                "preferences": {
@@ -149,8 +165,41 @@
          }
       },
       "core": {
-         "enabled": false,
+         "enabled": true,
          "entrypoints": {
+            "forget-telemetry": {
+               "enabled": false
+            },
+            "inspect-local-storage": {
+               "enabled": false
+            },
+            "list-extensions": {
+               "enabled": false
+            },
+            "manage-fallback": {
+               "enabled": false
+            },
+            "oauth-token-store": {
+               "enabled": false
+            },
+            "open-config-file": {
+               "enabled": false
+            },
+            "open-default-config": {
+               "enabled": false
+            },
+            "refresh-apps": {
+               "enabled": true
+            },
+            "reload-scripts": {
+               "enabled": false
+            },
+            "report-bug": {
+               "enabled": false
+            },
+            "search-builtin-icons": {
+               "enabled": false
+            },
             "search-emojis": {
                "alias": "ee",
                "enabled": true
@@ -158,6 +207,18 @@
             "search-menu-bar": {
                "alias": "mn",
                "enabled": true
+            },
+            "settings": {
+               "enabled": false
+            },
+            "show-logs": {
+               "enabled": false
+            },
+            "sponsor": {
+               "enabled": false
+            },
+            "store": {
+               "enabled": false
             }
          },
          "tools": {
@@ -193,17 +254,166 @@
       "macos-settings": {
          "enabled": false,
          "entrypoints": {
+            "com.apple.Accessibility-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.AirDrop-Handoff-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Appearance-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Battery-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.BluetoothSettings": {
+               "enabled": false
+            },
+            "com.apple.CD-DVD-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.ClassKit-Settings.extension": {
+               "enabled": false
+            },
             "com.apple.Classroom-Settings.extension": {
-               "enabled": true
+               "enabled": false
+            },
+            "com.apple.ControlCenter-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Coverage-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Date-Time-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Desktop-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Displays-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Family-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Focus-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.FollowUpSettings.FollowUpSettingsExtension": {
+               "enabled": false
+            },
+            "com.apple.Game-Center-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Game-Controller-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.HeadphoneSettings": {
+               "enabled": false
+            },
+            "com.apple.Home.PrivacySettingsExtension": {
+               "enabled": false
+            },
+            "com.apple.Internet-Accounts-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Keyboard-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Localization-Settings.extension": {
+               "enabled": false
             },
             "com.apple.Lock-Screen-Settings.extension": {
-               "alias": "ll",
                "enabled": true
             },
+            "com.apple.LoginItems-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Mouse-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Network-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.NetworkExtensionSettingsUI.NESettingsUIExtension": {
+               "enabled": false
+            },
+            "com.apple.Notifications-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Print-Scan-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Profiles-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Screen-Time-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.SecurityImprovements-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Sharing-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Siri-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Software-Update-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Sound-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Spotlight-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Startup-Disk-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.SystemProfiler.AboutExtension": {
+               "enabled": false
+            },
+            "com.apple.Time-Machine-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Touch-ID-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.Trackpad-Settings.extension": {
+               "enabled": false
+            },
             "com.apple.Transfer-Reset-Settings.extension": {
-               "enabled": true
+               "enabled": false
+            },
+            "com.apple.Users-Groups-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.WalletSettingsExtension": {
+               "enabled": false
+            },
+            "com.apple.Wallpaper-Settings.extension": {
+               "enabled": false
+            },
+            "com.apple.settings.PrivacySecurity.extension": {
+               "enabled": false
+            },
+            "com.apple.settings.Storage": {
+               "enabled": false
+            },
+            "com.apple.systempreferences.AppleIDSettings": {
+               "enabled": false
+            },
+            "com.apple.systempreferences.GeneralSettings": {
+               "enabled": false
+            },
+            "com.apple.wifi-settings-extension": {
+               "enabled": false
             }
          }
+      },
+      "manage-shortcuts": {
+         "enabled": false
       },
       "media": {
          "enabled": false
@@ -231,8 +441,20 @@
          "entrypoints": {
             "browse": {
                "shortcut": "alt+S"
+            },
+            "paste-last": {
+               "enabled": false
             }
          }
+      },
+      "scripts": {
+         "enabled": false
+      },
+      "shortcuts": {
+         "enabled": false
+      },
+      "snippets": {
+         "enabled": false
       },
       "system": {
          "enabled": false

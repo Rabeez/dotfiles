@@ -14,9 +14,18 @@
       "title": "Global Theme Toggle",
       "description": "Switch between Latte and Mocha using Rex or the tmux theme switcher.",
       "mode": "no-view"
+    },
+    {
+      "name": "lock-screen",
+      "title": "Lock Screen",
+      "description": "Lock the current macOS session.",
+      "mode": "no-view"
     }
   ],
   "scripts": {
+    "native": "/usr/bin/clang -mmacosx-version-min=14.4 -F/System/Library/PrivateFrameworks -framework login native/lock-screen.c -o assets/lock-screen",
+    "prebuild": "npm run native",
+    "predev": "npm run native",
     "build": "vici build",
     "dev": "vici develop",
     "check": "tsc"
