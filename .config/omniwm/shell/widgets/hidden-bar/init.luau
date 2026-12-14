@@ -8,9 +8,9 @@ local SCALE = 1.25
 local ICON_SIZE = 22
 local ITEM_WIDTH = 24 * SCALE
 local EDGE_PADDING = 2 * SCALE
-local NATIVE_PRESS_COMMANDS: { [string]: string } = {
-
+local APP_MENU_COMMANDS: { [string]: string } = {
     ["org.pqrs.Karabiner-Console-User-Server#0"] = "Open Karabiner Menu",
+    ["pro.betterdisplay.BetterDisplay#0"] = "Open BetterDisplay Menu",
 }
 
 function render(_ctx: Context): Element
@@ -83,10 +83,10 @@ function popout(ctx: Context)
             local width = vertical and column or widths[index]
             local activate = if item.id == ownMenuID then "shell menu" else "hidden-bar activate " .. item.id
             local onClick: string | InputHandler = activate
-            local nativeCommand = NATIVE_PRESS_COMMANDS[item.id]
-            if nativeCommand then
+            local appMenuCommand = APP_MENU_COMMANDS[item.id]
+            if appMenuCommand then
                 onClick = function()
-                    omniwm.invokeFlexCommand(nativeCommand)
+                    omniwm.invokeFlexCommand(appMenuCommand)
                 end
             end
             line[#line + 1] = ui.stack({

@@ -51,4 +51,10 @@ return function(wm: typeof(omniwm))
         end, { fromWidgets = true })
     end
     registerApp("Open Karabiner Menu", "org.pqrs.Karabiner-Console-User-Server")
+
+    -- Standard presentation follows the concealed icon off-screen. BetterDisplay
+    -- must use Sidebar presentation with its CLI integration enabled.
+    wm.command("Open BetterDisplay Menu", function()
+        wm.launch({ "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay", "set", "-appMenu=on" })
+    end, { fromWidgets = true })
 end
