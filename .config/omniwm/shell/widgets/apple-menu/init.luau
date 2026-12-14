@@ -14,7 +14,7 @@ function render(ctx: Context): Element
     return ui.row({
         h = height,
         onClick = "menu apple",
-        help = omniwm.l10n("Apple Menu"),
+        help = "Apple Menu",
         hover = "foreground/0.12",
         radius = if style.transparent and style.backgrounds then height / 2 else 4,
         ui.box({ w = padding, h = 1 }),

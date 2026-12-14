@@ -8,6 +8,7 @@ import { decorateCodemodeRenderer, decorateToolResultRenderer, createCompactTool
 import { createDiagnosticNoticeRenderer, diagnosticHeading, diagnosticSummary, diagnosticText } from "../lib/visual-polish/diagnostics.ts";
 
 import { installSkillCards } from "../lib/visual-polish/transcript.ts";
+import { renderTodoList } from "../lib/todo/rendering.ts";
 
 const { initTheme, loadThemeFromPath, setThemeInstance } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/theme/theme.js")).href);
 const { ToolExecutionComponent } = await import(pathToFileURL(join(getPackageDir(), "dist/modes/interactive/components/tool-execution.js")).href);
@@ -204,16 +205,59 @@ test("LSP summary names the server and counts errors/warnings without emoji", ()
   assert.match(row, /.*typescript-language-server.*1 error.*2 warnings.*unversioned snapshot/);
   assert.doesNotMatch(row, /\p{Extended_Pictographic}/u);
   assert.doesNotMatch(diagnosticText(diagnostics), /⚠|✅|ℹ/);
+  const colored = diagnosticHeading(diagnostics.replace("Broken", "symbol unavailable"), theme, false);
+  assert.ok(colored.includes(theme.fg("error", "1 error")));
+  assert.ok(colored.includes(theme.fg("warning", "2 warnings")));
+  assert.doesNotMatch(stripTerminalSequences(colored), /unavailable|✓/);
 });
 
-test("unknown diagnostics are unavailable, never reported as zero or clean", () => {
-  const row = stripTerminalSequences(diagnosticHeading("LSP diagnostics unavailable: no matching enabled/trusted server", theme, false));
+const luaEmpty = "LSP diagnostics:\n\nℹ️ lua-language-server: no diagnostics reported in the current snapshot";
+const luaSilent = "LSP diagnostics:\n\nℹ️ lua-language-server: no diagnostic report received\nlua-language-server: LuaLS did not publish a report; clean files may be silent. This does not certify completed analysis.";
+
+test("only a missing matching LSP renders unavailable", () => {
+  const row = stripTerminalSequences(diagnosticHeading("⚠️ LSP diagnostics unavailable: no matching enabled/trusted server for README.md", theme, false));
   assert.match(row, /LSP.*unavailable/);
-  assert.doesNotMatch(row, /— errors|— warnings|0 errors|0 warnings/);
-  assert.doesNotMatch(row, /0 errors|clean/);
-  const cached = stripTerminalSequences(diagnosticHeading("✅ lua_ls: no diagnostics reported in the current snapshot\nlua_ls: Cached snapshot for unchanged file contents", theme, false));
-  assert.match(cached, /lua_ls.*cached snapshot/);
-  assert.doesNotMatch(cached, /0 errors|0 warnings/);
+  assert.doesNotMatch(row, /0 errors|0 warnings|✓/);
+  for (const text of [luaSilent, "⚠️ lua-language-server: diagnostics unavailable: no server snapshot for document version 1", ""]) {
+    const heading = stripTerminalSequences(diagnosticHeading(text, theme, false));
+    assert.match(heading, /no report/);
+    assert.doesNotMatch(heading, /unavailable|0 errors|✓/);
+  }
+});
+
+test("confirmed empty LSP snapshots use the same green check as Todos", () => {
+  for (const mode of ["latte", "mocha"]) {
+    const palette = loadThemeFromPath(new URL(`../themes/catppuccin-neutral-${mode}.json`, import.meta.url).pathname, "truecolor");
+    const check = palette.fg("success", "✓");
+    const todos = renderTodoList([{ id: "1", content: "Verified", status: "completed" }], palette);
+    assert.ok(todos.render(80).some((line: string) => line.includes(check)));
+    for (const note of ["Server snapshot for document version 2.", "Pull snapshot; background analysis may still update it.", "Unversioned server snapshot (best effort, not version-certified)."]) {
+      const renderer = createCompactToolRenderers("lsp_diagnostics");
+      const card = renderer.renderResult(result(`${luaEmpty}\nlua-language-server: ${note}`), {}, palette, context({ path: "./init.lua" }));
+      for (const width of [45, 100]) {
+        const [heading] = card.render(width);
+        assert.ok(heading.includes(check), `${mode}/${width}: ${heading}`);
+        assert.ok(visibleWidth(heading) <= width);
+        assert.doesNotMatch(stripTerminalSequences(heading), /0 errors|0 warnings|unavailable/);
+      }
+    }
+  }
+});
+
+test("ambiguous, skipped or partial LSP snapshots never show a clean check", () => {
+  for (const [suffix, label] of [
+    ["lua-language-server: Cached snapshot for unchanged file contents", /cached snapshot/],
+    ["lua-language-server: Unversioned snapshot after close/open; may be a transient teardown clear.", /unversioned snapshot/],
+    ["lua-language-server: Stale snapshot", /stale/],
+    ["other-ls: no diagnostic report received", /no report/],
+    ["other-ls: skipped file.lua; file exceeds maxFileSizeBytes (2048)", /skipped/],
+    ["other-ls: unavailable (server exited); retry after a delay", /no report/],
+    ["… 1 more diagnostics", /partial list/],
+  ] as const) {
+    const row = stripTerminalSequences(diagnosticHeading(`${luaEmpty}\n${suffix}`, theme, false));
+    assert.match(row, label);
+    assert.doesNotMatch(row, /unavailable|0 errors|0 warnings|✓/);
+  }
 });
 
 test("truncated diagnostic lists expose lower bounds rather than invented totals", () => {
@@ -301,10 +345,10 @@ test("a broken detail renderer degrades to full raw output, not an empty card", 
   assert.match(rows, /retain me/); assert.match(rows, /raw output follows/); assert.match(rows, /first/); assert.match(rows, /last/);
 });
 
-test("an LSP execution failure is explicitly failed/unavailable", () => {
+test("an LSP execution failure is distinct from an unavailable filetype", () => {
   const rows = plain(createCompactToolRenderers("lsp_diagnostics").renderResult(result("Error: server disconnected"), {}, theme, { ...context(), isError: true })).join("\n");
-  assert.match(rows, /failed.*unavailable/);
-  assert.doesNotMatch(rows, /0 errors/);
+  assert.match(rows, /failed/);
+  assert.doesNotMatch(rows, /unavailable|0 errors|✓/);
 });
 
 test("skill reads and slash invocations use blue clickable tool summaries", () => {

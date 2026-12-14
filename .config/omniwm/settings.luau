@@ -284,9 +284,9 @@ local settings: OmniWMSettings = {
         defaultSplitRatio = 1,
         moveToRootStable = true,
         singleWindowFit = "fill",
-        -- Prefer side-by-side splits, even in moderately narrow tiles.
+        -- Split a landscape display left/right, then stack windows in a half-width tile.
         smartSplit = false,
-        splitWidthMultiplier = 0.5,
+        splitWidthMultiplier = 1.2,
         useGlobalGaps = true,
     },
     focus = {
@@ -294,12 +294,12 @@ local settings: OmniWMSettings = {
         crossesMonitorAtEdge = false,
         edgeNavigationEnabled = true,
         edgeNavigationInterval = 1.5,
-        followsMouse = false,
+        followsMouse = true,
         followsMouseOnlyFullyVisible = false,
-        followsWindowToMonitor = false,
+        followsWindowToMonitor = true,
         lockModifier = "off",
-        moveCrossesMonitorAtEdge = false,
-        moveMouseToFocusedWindow = false,
+        moveCrossesMonitorAtEdge = true,
+        moveMouseToFocusedWindow = true,
         parkingEdgeMasksEnabled = true,
         raiseOnMouseFocus = false,
     },
@@ -357,31 +357,24 @@ local settings: OmniWMSettings = {
     hiddenBar = {
         enabled = true,
         -- Apps already registered in macOS Menu Bar settings; OmniWM 0.9 has no wildcard.
-        -- Leave out OmniWM itself and Thaw, which should not manage these icons concurrently.
+        -- Leave out Thaw, which should not manage these icons concurrently.
         hiddenBundleIDs = {
-            "app.harbor",
-            "app.seanime.denshi",
-            "app.zen-browser.zen",
             "com.1password.1password",
             "com.ameba.TRex",
             "com.apphousekitchen.aldente-pro",
-            "com.apple.ScriptMonitor",
             "com.epilande.Annotate",
             "com.if.Amphetamine",
             "com.knollsoft.Middle",
-            "com.mowglii.ItsycalApp",
-            "com.raycast.macos",
             "com.superduper.superwhisper",
-            "com.superlogical.rex",
             "com.utmapp.UTM",
-            "com.westbridge.stremio5-mac",
+            "com.vicinaehq.Vicinae",
             "com.windscribe.client",
-            "eu.exelban.Stats",
             "me.damir.dropover-mac",
-            "org.pqrs.Karabiner-Console-User-Server",
             "pl.maketheweb.TopNotch",
             "pro.betterdisplay.BetterDisplay",
         },
+        -- These apps use native popovers rather than readable AX menus.
+        nativeMenuBundleIDs = { "com.apphousekitchen.aldente-pro", "pl.maketheweb.TopNotch" },
         rehideIntervalSeconds = 5,
     },
     -- Window-management chords are in config/keybindings.luau. Keep OmniWM's
@@ -487,14 +480,39 @@ local settings: OmniWMSettings = {
         widthPercent = 50,
     },
     routing = {
-        arrangements = {},
-        mode = "macOS",
+        arrangements = {
+            {
+                id = "1AF08055-F2ED-44D6-B0F2-5AF53B6F13B4",
+                monitors = {
+                    {
+                        gridColumn = 1,
+                        gridRow = 0,
+                        monitorDisplayUUID = "51F81E87-E6E2-43C3-898F-78B7E7E9A306",
+                        monitorName = "LS27B61x",
+                    },
+                    {
+                        gridColumn = 0,
+                        gridRow = 0,
+                        monitorDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+                        monitorName = "Built-in Retina Display",
+                    },
+                },
+            },
+        },
+        mode = "custom",
     },
     scratchpads = {
         labels = {},
     },
     shellPermissions = {
         programs = {
+            {
+                command = { "wifi-signal.py" },
+                denied = false,
+                name = "volume-wifi",
+                sha256 = "a1cbddbcbcad18e05918d172596b14a983a0fef3875a308f691f1a13b59bb511",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/volume-wifi",
+            },
             {
                 command = {
                     "rex-attention.py",
@@ -513,6 +531,15 @@ local settings: OmniWMSettings = {
                 sha256 = "39a68356554979b9374c021838cc4110f746445fa513143940c24c6fccccf36c",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/keepbusy",
             },
+            {
+                command = {
+                    "status-indicator.py",
+                },
+                denied = false,
+                name = "status-indicator",
+                sha256 = "362cd241999d2c1be9290bc8f2bca7b3faac7a64193d24210f5143b23ba9ddff",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/status-indicator",
+            },
         },
         services = {
             lyrics = true,
@@ -521,6 +548,7 @@ local settings: OmniWMSettings = {
         widgets = {},
     },
     statusBar = {
+        -- The Hidden Bar drawer opens the same controls via its OmniWM tile.
         enabled = false,
         showAppNames = false,
         showIcon = false,
@@ -593,7 +621,11 @@ local settings: OmniWMSettings = {
             id = "1A56C2F0-B084-44D8-BF90-67EA5F2C4D13",
             layoutType = "default",
             monitorAssignment = {
-                type = "main",
+                type = "specificDisplay",
+                output = {
+                    displayUUID = "51F81E87-E6E2-43C3-898F-78B7E7E9A306",
+                    name = "LS27B61x",
+                },
             },
             name = "2", -- Coding
         },

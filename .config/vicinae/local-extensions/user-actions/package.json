@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/tags/v0.31.0/extra/schemas/extension.json",
+  "name": "local-user-actions",
+  "version": "1.0.0",
+  "title": "User actions",
+  "description": "Personal desktop actions.",
+  "icon": "icon.svg",
+  "author": "rabeezriaz",
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "commands": [
+    {
+      "name": "global-theme-toggle",
+      "title": "Global Theme Toggle",
+      "description": "Switch between Latte and Mocha using Rex or the tmux theme switcher.",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@vicinae/api": "0.31.0"
+  }
+}

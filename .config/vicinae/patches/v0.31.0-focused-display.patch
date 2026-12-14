@@ -1,0 +1,114 @@
+diff --git a/src/server/src/ui/windows/launcher-window.cpp b/src/server/src/ui/windows/launcher-window.cpp
+index 34c053e..3fa9cb9 100644
+--- a/src/server/src/ui/windows/launcher-window.cpp
++++ b/src/server/src/ui/windows/launcher-window.cpp
+@@ -36,6 +36,7 @@
+ #include "services/update/update-service.hpp"
+ #include "config/config.hpp"
+ #include "service-registry.hpp"
++#include "services/window-manager/window-manager.hpp"
+ #include "services/app-service/app-service.hpp"
+ #include "services/file-chooser/file-chooser-service.hpp"
+ #include "environment.hpp"
+@@ -44,6 +45,9 @@
+ #include "ui/views/base-view.hpp"
+ #include "ui/action-panel/action-panel-state.hpp"
+ #include <QCursor>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QProcess>
+ #include <QGuiApplication>
+ #include <QQmlContext>
+ #include <QQuickWindow>
+@@ -789,6 +793,10 @@ void LauncherWindow::positionOnCursorScreen() {
+   if (!m_window || !canPositionWindow()) return;
+   auto *screen = QGuiApplication::screenAt(QCursor::pos());
+   if (!screen) screen = QGuiApplication::primaryScreen();
++  positionOnScreen(screen);
++}
++
++void LauncherWindow::positionOnScreen(QScreen *screen) {
+   if (!screen) return;
+ 
+   // place as if fully expanded so compact mode keeps the same top edge
+@@ -799,7 +807,9 @@ void LauncherWindow::positionOnCursorScreen() {
+                         avail.top() + (avail.height() - refHeight) / 3);
+ }
+ 
+-bool LauncherWindow::restoreWindowPosition() {
++bool LauncherWindow::restoreWindowPosition() { return restoreWindowPositionOnScreen(nullptr); }
++
++bool LauncherWindow::restoreWindowPositionOnScreen(const QScreen *screen) {
+   if (!m_window || !canPositionWindow()) return false;
+ 
+   SavedWindowPosition saved;
+@@ -808,7 +818,7 @@ bool LauncherWindow::restoreWindowPosition() {
+ 
+   const auto screens = QGuiApplication::screens();
+   auto it = std::ranges::find(screens, QString::fromStdString(saved.screen), &QScreen::name);
+-  if (it == screens.end()) return false;
++  if (it == screens.end() || (screen && *it != screen)) return false;
+ 
+   // exact restore, deliberately unclamped: partial-offscreen placements are legitimate
+   const QPoint pos = (*it)->geometry().topLeft() + QPoint(saved.x, saved.y);
+@@ -821,7 +831,47 @@ bool LauncherWindow::restoreWindowPosition() {
+ }
+ 
+ void LauncherWindow::applyShowPlacement() {
++#ifdef Q_OS_MACOS
++  if (!m_window || !canPositionWindow()) return;
++  QScreen *target = nullptr;
++  // Prefer OmniWM’s focus, which is available even if this build has not
++  // yet been granted Accessibility access by macOS.
++  QProcess wm;
++  wm.start("/Applications/OmniWM.app/Contents/MacOS/omniwmctl", {"query", "focused-monitor", "--json"});
++  if (wm.waitForFinished(150) && wm.exitStatus() == QProcess::NormalExit && wm.exitCode() == 0) {
++    const auto reply = QJsonDocument::fromJson(wm.readAllStandardOutput()).object();
++    const auto name = reply.value("result").toObject().value("payload").toObject()
++                          .value("display").toObject().value("name").toString();
++    const auto screens = QGuiApplication::screens();
++    if (!name.isEmpty() && std::ranges::count(screens, name, &QScreen::name) == 1) {
++      target = *std::ranges::find(screens, name, &QScreen::name);
++    }
++  } else if (wm.state() != QProcess::NotRunning) {
++    wm.kill();
++    wm.waitForFinished(50);
++  }
++  // Outside OmniWM, sample the focused foreign window before showing.
++  if (auto focused = target ? nullptr : m_ctx.services->windowManager()->getFocusedWindow()) {
++    if (auto bounds = focused->bounds(); bounds && bounds->width > 0 && bounds->height > 0) {
++      const QRect frame(bounds->x, bounds->y, bounds->width, bounds->height);
++      qint64 bestArea = 0;
++      for (auto *screen : QGuiApplication::screens()) {
++        const QRect overlap = frame.intersected(screen->geometry());
++        const qint64 area = qint64(overlap.width()) * overlap.height();
++        if (area > bestArea) {
++          bestArea = area;
++          target = screen;
++        }
++      }
++    }
++  }
++  if (!target) target = QGuiApplication::screenAt(QCursor::pos());
++  if (!target) target = QGuiApplication::primaryScreen();
++  // A position dragged on a different display must not override focus.
++  if (target && !restoreWindowPositionOnScreen(target)) positionOnScreen(target);
++#else
+   if (!restoreWindowPosition()) positionOnCursorScreen();
++#endif
+ }
+ 
+ void LauncherWindow::prepareShow() {
+diff --git a/src/server/src/ui/windows/launcher-window.hpp b/src/server/src/ui/windows/launcher-window.hpp
+index 109c548..e20f455 100644
+--- a/src/server/src/ui/windows/launcher-window.hpp
++++ b/src/server/src/ui/windows/launcher-window.hpp
+@@ -202,6 +202,8 @@ private:
+   void tryCompaction();
+   void applyWindowConfig();
+   void applyShowPlacement();
++  void positionOnScreen(QScreen *screen);
++  bool restoreWindowPositionOnScreen(const QScreen *screen);
+   void saveWindowPosition();
+   void computeDragAnchors(QScreen *screen);
+   void updateActiveDragAnchor(QPoint windowPos);

@@ -22,7 +22,7 @@ function render(ctx: Context): Element
         help = app.name,
         hover = "foreground/0.12",
         radius = if style.transparent and style.backgrounds then height / 2 else 4,
-        ui.box({ w = 4, h = 1 }),
+        ui.box({ w = 1, h = 1 }),
         ui.row({ gap = 5, ui.icon(icon), ui.text(label) } :: Props),
         ui.box({ w = 4, h = 1 }),
     }

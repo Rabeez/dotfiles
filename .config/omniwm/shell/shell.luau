@@ -29,11 +29,11 @@ return {
                 "apple-menu",
                 "workspace-indices",
                 "workspace-divider",
-                "keepbusy",
                 "app-menu",
             },
             trailing = {
                 "hidden-apps-button",
+                "status-indicator",
                 "compact-stats",
                 "bluetooth",
                 "volume-wifi",

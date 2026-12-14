@@ -1,0 +1,79 @@
+diff --git a/src/server/src/services/root-item-manager/root-item-manager.cpp b/src/server/src/services/root-item-manager/root-item-manager.cpp
+index 2d0296c..6f4a54d 100644
+--- a/src/server/src/services/root-item-manager/root-item-manager.cpp
++++ b/src/server/src/services/root-item-manager/root-item-manager.cpp
+@@ -1,4 +1,5 @@
+ #include <iterator>
++#include <tuple>
+ #include <qjsonvalue.h>
+ #include <ranges>
+ #include <algorithm>
+@@ -170,6 +171,7 @@ void RootItemManager::search(const QString &query, std::vector<ScoredItem> &resu
+                              const RootItemPrefixSearchOptions &opts) {
+   std::string pattern = query.toStdString();
+   fuzzy::Query const fuzzyQuery{pattern};
++  auto const foldedQuery = query.trimmed().toCaseFolded();
+ 
+   results.clear();
+   results.reserve(m_items.size());
+@@ -182,22 +184,34 @@ void RootItemManager::search(const QString &query, std::vector<ScoredItem> &resu
+ 
+     if (!fuzzyScore) { continue; }
+ 
+-    results.emplace_back(ScoredItem{.meta = item.meta, .score = fuzzyScore, .item = item.item});
+-  }
+-
+-  // we need stable sort to avoid flickering when updating quickly
+-  std::ranges::stable_sort(results, [&](const auto &a, const auto &b) {
+-    if (opts.prioritizeAliased) {
+-      bool const aa = !a.meta->alias.value_or("").empty() && a.meta->alias->starts_with(pattern);
+-      bool const ab = !b.meta->alias.value_or("").empty() && b.meta->alias->starts_with(pattern);
+-      // always prioritize matching aliases over score
+-      if (aa != ab) { return aa > ab; }
+-      if (aa && ab && a.meta->alias->size() != b.meta->alias->size()) {
+-        return a.meta->alias->size() < b.meta->alias->size();
++    int aliasMatch = 0;
++    if (opts.prioritizeAliased && !foldedQuery.isEmpty() && item.meta->alias && !item.meta->alias->empty()) {
++      auto const &alias = *item.meta->alias;
++      auto const foldedAlias = QString::fromStdString(alias).toCaseFolded();
++      if (foldedAlias == foldedQuery) {
++        aliasMatch = 3;
++      } else if (foldedAlias.startsWith(foldedQuery)) {
++        aliasMatch = 2;
++      } else if (fuzzy::scoreWeighted({{alias, 1.0}}, fuzzyQuery).accepted()) {
++        aliasMatch = 1;
+       }
+     }
+ 
+-    return a.score > b.score;
++    // Give apps one tier of head start, not an absolute provider lock. Recent or
++    // frequent commands can earn enough frecency to tie or pass an app.
++    constexpr double usageTiers = 5.0;
++    int const usageTier = static_cast<int>(item.frecency() * usageTiers) +
++                          (item.meta->providerId == "applications" ? 1 : 0);
++    results.emplace_back(ScoredItem{.meta = item.meta,
++                                    .score = fuzzyScore,
++                                    .aliasMatch = aliasMatch,
++                                    .usageTier = usageTier,
++                                    .item = item.item});
++  }
++
++  // Preserve stable ordering within identical ranks while typing.
++  std::ranges::stable_sort(results, [](const auto &a, const auto &b) {
++    return std::tie(a.aliasMatch, a.usageTier, a.score) > std::tie(b.aliasMatch, b.usageTier, b.score);
+   });
+ }
+ 
+diff --git a/src/server/src/services/root-item-manager/root-item-manager.hpp b/src/server/src/services/root-item-manager/root-item-manager.hpp
+index 50fd949..15ab1cb 100644
+--- a/src/server/src/services/root-item-manager/root-item-manager.hpp
++++ b/src/server/src/services/root-item-manager/root-item-manager.hpp
+@@ -260,6 +260,8 @@ public:
+   struct ScoredItem {
+     RootItemMetadata *meta = nullptr;
+     double score = 0;
++    int aliasMatch = 0;
++    int usageTier = 0;
+     // we return the shared ptr so that callers can keep a ref to it if needed,
+     // but we don't want to increment the ref count as part of the search process.
+     std::reference_wrapper<ItemPtr> item;

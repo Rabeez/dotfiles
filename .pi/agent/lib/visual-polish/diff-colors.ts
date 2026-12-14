@@ -1,5 +1,4 @@
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { dispatchMouseEvent } from "@earendil-works/pi-tui/dist/tui.js";
+import { MouseRegion, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { UI_COLORS } from "./colors.ts";
 
 export function diffCountText(text: string, theme: any): string {
@@ -14,6 +13,7 @@ export function diffHeadingColors(inner: any, details: any, theme: any): any {
     if (index < 0 || /\d/.test(line[index + token.length] ?? "")) return line;
     return line.slice(0, index) + theme.fg(color, token) + line.slice(index + token.length);
   };
+  const mouse = new MouseRegion(inner, () => undefined);
   return {
     render(width: number): string[] {
       const lines = inner.render(width);
@@ -28,7 +28,7 @@ export function diffHeadingColors(inner: any, details: any, theme: any): any {
         return colored;
       });
     },
-    handleMouse(event: any) { return dispatchMouseEvent(inner, event); },
+    handleMouse(event: any) { return mouse.handleMouse(event); },
     handleInput(data: string) { return inner.handleInput?.(data); },
     invalidate() { inner.invalidate?.(); },
   };

@@ -2,5 +2,5 @@
 return {
     views = { "bar" },
     capabilities = { provider = true },
-    provider = { command = { "keepbusy-status.py" } },
+    provider = { command = { "status-indicator.py" } },
 }

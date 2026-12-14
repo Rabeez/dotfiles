@@ -24,7 +24,7 @@ import {
 import todo from "../extensions/todo.ts";
 import { renderSidebarLayout, DEFAULT_SECTIONS, FOLDER_ICON } from "../lib/sidebar/rendering.ts";
 import { EVENTS } from "../lib/contracts/events.ts";
-import { Container, ScrollView, stripTerminalSequences, TuiAltScreen, type Terminal, visibleWidth, VStack } from "@earendil-works/pi-tui";
+import { Container, getCapabilities, renderImage, ScrollView, setCapabilities, stripTerminalSequences, TuiAltScreen, type Terminal, visibleWidth, VStack } from "@earendil-works/pi-tui";
 
 test("auto visibility follows the OpenCode width threshold", () => {
   assert.equal(shouldShowSidebar(120, "auto"), false);
@@ -317,6 +317,85 @@ test("fullscreen drag copies only the prompt or transcript, even across the side
   } finally {
     compositor.dispose();
     tui.stop({ preserveScreen: true });
+  }
+});
+
+test("fullscreen Kitty image rows keep the separator and sidebar text on redraw and resize", () => {
+  const capabilities = getCapabilities();
+  setCapabilities({ ...capabilities, images: "kitty" });
+  let output = "";
+  const terminal = {
+    columns: 140, rows: 10,
+    start() {}, stop() {}, write(data: string) { output += data; }, hideCursor() {}, showCursor() {},
+  };
+  const tui = new TuiAltScreen(terminal as unknown as Terminal, false);
+  let sidebarText = "SIDEBAR ORIGINAL";
+  // The large encoded payload exercises contiguous Kitty chunks and the
+  // registered image ID exercises placement-only redraws.
+  const image = renderImage("A".repeat(8192), { widthPx: 80, heightPx: 72 }, {
+    imageId: 12345, maxWidthCells: 8, maxHeightCells: 4, moveCursor: false,
+  });
+  assert.ok(image);
+  assert.ok(image.rows > 1);
+  const chat = { render: () => ["chat", `  ${image.sequence}`, ...Array(image.rows + 9).fill("")], invalidate() {} };
+  const transcript = new ScrollView(chat, { primary: true, follow: "none", scrollbar: "auto" });
+  tui.setLayoutRoot(transcript);
+  const compositor = new ResponsiveSidebarCompositor(tui, () => Array(6).fill(sidebarText), () => [],
+    (width) => shouldShowSidebar(width, "auto"));
+  compositor.install();
+  tui.start();
+  try {
+    output = "";
+    tui.renderNow(true);
+    const check = (expected: string, visible = true) => {
+      const rows = tui.getScreenLines();
+      const index = rows.findIndex((row) => row.includes("\x1b_G"));
+      assert.equal(index, 1);
+      const anchor = rows[index].replace(/\x1b_G[^\x1b]*\x1b\\/g, "");
+      const row = stripTerminalSequences(anchor);
+      if (visible) {
+        assert.equal(row.indexOf(expected), terminal.columns - 42);
+        assert.equal(row[terminal.columns - 43], "│");
+        const placementAt = output.lastIndexOf(`\x1b[${index + 1};4H\x1b_G`);
+        assert.ok(output.indexOf(expected) >= 0 && output.indexOf(expected) < placementAt);
+      } else {
+        assert.doesNotMatch(row, /SIDEBAR/);
+        assert.doesNotMatch(output, /SIDEBAR/);
+      }
+      assert.match(output, new RegExp(`\\x1b\\[${index + 1};4H\\x1b_G`));
+    };
+    check(sidebarText);
+    assert.ok(output.includes("m=1;"));
+    sidebarText = "SIDEBAR UPDATED";
+    output = "";
+    tui.renderNow(true);
+    check(sidebarText);
+    assert.ok(output.includes("\x1b_Ga=p,"));
+    for (const columns of [100, 160]) {
+      terminal.columns = columns;
+      output = "";
+      tui.renderNow(true);
+      check(sidebarText, columns >= 121);
+    }
+    transcript.scrollTo(1);
+    output = "";
+    tui.renderNow(true);
+    const anchorWithScrollbar = tui.getScreenLines()[0].replace(/\x1b_G[^\x1b]*\x1b\\/g, "");
+    const rowWithScrollbar = stripTerminalSequences(anchorWithScrollbar);
+    assert.match(rowWithScrollbar.slice(terminal.columns - 44, terminal.columns - 42), /^[│┃█]│$/,
+      "the transient chat scrollbar and sidebar divider both paint on the Kitty row");
+    assert.match(stripTerminalSequences(output.replace(/\x1b_G[^\x1b]*\x1b\\/g, "")), /[│┃█]│/);
+    transcript.scrollTo(2);
+    output = "";
+    tui.renderNow(true);
+    const top = tui.getScreenLines()[0];
+    assert.ok(top.includes(`r=${image.rows - 1};`), "partially visible image is cropped at the top");
+    assert.ok(top.includes("│"));
+    assert.ok(output.includes("\x1b[1;4H\x1b_G"));
+  } finally {
+    compositor.dispose();
+    tui.stop({ preserveScreen: false });
+    setCapabilities(capabilities);
   }
 });
 

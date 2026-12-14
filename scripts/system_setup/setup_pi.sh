@@ -22,7 +22,6 @@ esac
 agent_dir="${PI_CODING_AGENT_DIR:-${PI_AGENT_DIR:-$HOME/.pi/agent}}"
 export PI_CODING_AGENT_DIR="$agent_dir"
 npm_dir="$agent_dir/npm"
-pi_diff_dir="$npm_dir/node_modules/@heyhuynhgiabuu/pi-diff"
 settings_file="$agent_dir/settings.json"
 settings_template="$agent_dir/settings.template.json"
 
@@ -45,12 +44,12 @@ if ! node -e 'if (!require("node:zlib").createZstdDecompress) process.exit(1)' 2
 	}
 fi
 # Refuse an unsupported Homebrew update before modifying user configuration.
-pi_real=$(realpath "$(command -v pi)")
-host_paths=$(node "$SCRIPT_DIR/../lib/pi_host_modules.cjs" "$pi_real")
+host_paths=$(node "$SCRIPT_DIR/../lib/pi_host_modules.cjs" "$(command -v pi)" "${HOMEBREW_PREFIX:-}/opt/pi-coding-agent")
 host_agent_dir=$(printf '%s\n' "$host_paths" | sed -n '1p')
 host_tui_dir=$(printf '%s\n' "$host_paths" | sed -n '2p')
 host_codemode_dir=$(printf '%s\n' "$host_paths" | sed -n '3p')
 python3 "$SCRIPT_DIR/../lib/patch_pi_mcp.py" --check "$host_agent_dir"
+python3 "$SCRIPT_DIR/../lib/patch_pi_kitty_rows.py" --check "$host_agent_dir"
 if $check_only; then exit 0; fi
 # Refresh the shared launch fields before deploying Pi's tracked config.
 python3 "$REPO/custom_agent_stuff/sync_config.py" mcp
@@ -89,17 +88,15 @@ if (!spec) process.exit(1);
 process.stdout.write(spec.slice(4));
 ' "$settings_file")"
 npm install --prefix "$npm_dir" --save-exact --package-lock=true --legacy-peer-deps "$pi_diff_spec"
-pi_version="$(pi --version)"
-npm install --prefix "$pi_diff_dir" --no-save --package-lock=false --legacy-peer-deps \
-	"@earendil-works/pi-coding-agent@$pi_version" \
-	"@earendil-works/pi-codemode@$pi_version" \
-	"@earendil-works/pi-tui@$pi_version"
 
 # Reapply pinned package patches after installs, before Pi loads them.
 python3 "$SCRIPT_DIR/../lib/patch_pi_lsp.py" "$npm_dir/node_modules/pi-lsp"
 python3 "$SCRIPT_DIR/../lib/patch_pi_fleet.py" "$npm_dir/node_modules/pi-subagents"
 
 python3 "$SCRIPT_DIR/../lib/patch_pi_mcp.py" "$host_agent_dir"
+python3 "$SCRIPT_DIR/../lib/patch_pi_kitty_rows.py" "$host_agent_dir"
+# Both repo extensions and pi-diff's native import() resolve against this
+# ancestor node_modules. Don't install a second SDK inside the plugin.
 local_host_modules="$agent_dir/node_modules/@earendil-works"
 mkdir -p "$local_host_modules"
 ln -sfn "$host_agent_dir" "$local_host_modules/pi-coding-agent"
@@ -111,7 +108,14 @@ if [[ "$source_agent_dir" != "$(cd "$agent_dir" && pwd)" && ! -e "$source_agent_
 	ln -s "$agent_dir/node_modules" "$source_agent_dir/node_modules"
 fi
 npm run --prefix "$agent_dir" typecheck
-pi --help >/dev/null
+# Pi can print loader errors while still exiting successfully for --help.
+startup_stderr=''
+if ! startup_stderr=$(PI_OFFLINE=1 pi --help 2>&1 >/dev/null) ||
+	printf '%s\n' "$startup_stderr" | grep -qi 'failed to load'; then
+	printf 'Pi startup smoke test failed.\n%s\n' "$startup_stderr" >&2
+	exit 1
+fi
+if [[ -n "$startup_stderr" ]]; then printf '%s\n' "$startup_stderr" >&2; fi
 if $auth; then
 	bash "$SCRIPT_DIR/pi_auth.sh"
 fi

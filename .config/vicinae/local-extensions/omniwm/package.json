@@ -2,8 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/tags/v0.31.0/extra/schemas/extension.json",
   "name": "local-omniwm",
   "version": "1.0.0",
-  "title": "OmniWM",
-  "description": "Window actions backed by omniwmctl.",
+  "title": "Window Management",
+  "description": "Manage macOS windows and OmniWM workspaces locally.",
   "icon": "icon.svg",
   "author": "rabeezriaz",
   "license": "MIT",
@@ -28,9 +28,48 @@
       "title": "Toggle Floating for Focused Window",
       "description": "Toggle Floating for Focused Window",
       "mode": "no-view"
+    },
+    {
+      "name": "maximize",
+      "title": "Maximize",
+      "description": "Maximize the focused OmniWM tile.",
+      "mode": "no-view"
+    },
+    {
+      "name": "restore",
+      "title": "Restore",
+      "description": "Restore the focused OmniWM tile to its previous layout.",
+      "mode": "no-view"
+    },
+    {
+      "name": "minimize",
+      "title": "Minimize",
+      "description": "Minimize the focused macOS window.",
+      "mode": "no-view"
+    },
+    {
+      "name": "peek-desktop",
+      "title": "Toggle Peek Desktop",
+      "description": "Toggle macOS Show Desktop.",
+      "mode": "no-view"
+    },
+    {
+      "name": "workspace-next-display",
+      "title": "Move Workspace to Next Display",
+      "description": "Move the active OmniWM workspace to the next display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "workspace-previous-display",
+      "title": "Move Workspace to Previous Display",
+      "description": "Move the active OmniWM workspace to the previous display.",
+      "mode": "no-view"
     }
   ],
   "scripts": {
+    "native": "/usr/bin/clang -Wall -Wextra -fobjc-arc -mmacosx-version-min=14.4 -framework Foundation -framework ApplicationServices native/windows.m -o assets/windows",
+    "prebuild": "npm run native",
+    "predev": "npm run native",
     "build": "vici build",
     "dev": "vici develop",
     "check": "tsc"

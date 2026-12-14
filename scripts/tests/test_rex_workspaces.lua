@@ -285,14 +285,26 @@ assert(toggle("alpha", "reuse-client").session_id == "zulu")
 assert(history_calls == before_flows)
 current_process.foreground.cwd = nil
 
--- A native selection outside the known pair seeds a fresh two-session pair.
+-- Reproduce the sidebar click after a warm toggle: Alpha -> Middle, then
+-- click a tab in Zulu. Rex's focus rewind can report the older Alpha, but
+-- Middle was actually visible immediately before the click.
 history = { { reversed = true, session_id = "middle" } }
 assert(toggle("alpha", "native-client").session_id == "middle")
-history = { { reversed = true, session_id = "alpha" } }
-assert(toggle("zulu", "native-client").session_id == "alpha")
-local after_native = history_calls
-assert(toggle("alpha", "native-client").session_id == "zulu")
-assert(history_calls == after_native, "a new pair must also toggle without further rewinds")
+local before_click = history_calls
+history = { { reversed = true, session_id = "alpha", window_id = "stale-alpha-tab" } }
+assert(toggle("zulu", "native-client").session_id == "middle",
+  "a click in a third session must pair it with the last shown session, not rewind into an older one")
+assert(queued[#queued].args.window_id == nil, "a click must not force an old history tab")
+assert(toggle("middle", "native-client").session_id == "zulu")
+assert(toggle("zulu", "native-client").session_id == "middle")
+assert(history_calls == before_click, "a warm toggle must not reseed on a sidebar click")
+
+-- A native tab click can also go back to one of the pair: it should toggle
+-- to the other session and keep the tab that was actually clicked.
+assert(toggle("zulu", "native-client").session_id == "middle")
+assert(toggle("middle", "native-client").session_id == "zulu")
+assert(queued[#queued].args.window_id == nil)
+assert(history_calls == before_click)
 
 -- Closed sessions cannot remain a cached toggle target.
 session_rows = { { session_id = "alpha", label = "Alpha" }, { session_id = "zulu", label = "Zulu" } }

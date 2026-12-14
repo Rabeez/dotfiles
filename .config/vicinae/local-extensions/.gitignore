@@ -2,3 +2,4 @@ node_modules/
 vicinae-env.d.ts
 colors/assets/picker
 keyboard/assets/backlight
+omniwm/assets/windows

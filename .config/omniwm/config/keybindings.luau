@@ -1,4 +1,6 @@
 --!strict
+local routing = require("../settings").routing
+
 return function(wm: typeof(omniwm))
     local bind, cmd = wm.keymap.set, wm.cmd
     local directions: { [string]: "left" | "down" | "up" | "right" } = {
@@ -29,7 +31,7 @@ return function(wm: typeof(omniwm))
     bind("Control+Option+B", cmd.toggleWorkspaceBar())
     bind("Control+Tab", cmd.switchWorkspace("back-and-forth"))
 
-    -- OmniWM exposes directional moves; use the display frames to wrap on two displays.
+    -- Use OmniWM's configured grid before falling back to physical display positions.
     bind("Control+Shift+Tab", function(ctx: ConfigContext)
         local monitors, workspace = ctx.monitors, ctx.workspace
         if not workspace or not monitors or #monitors ~= 2 or (ctx.truncated and ctx.truncated.monitors) then
@@ -41,6 +43,28 @@ return function(wm: typeof(omniwm))
         end
         local current = if first.current then first else second
         local other = if first.current then second else first
+        if routing and routing.mode == "custom" and routing.arrangements and current.uuid and other.uuid then
+            for _, arrangement in routing.arrangements do
+                local source, target = nil, nil
+                for _, monitor in arrangement.monitors do
+                    if monitor.monitorDisplayUUID == current.uuid then
+                        source = monitor
+                    end
+                    if monitor.monitorDisplayUUID == other.uuid then
+                        target = monitor
+                    end
+                end
+                if source and target then
+                    local dc = target.gridColumn - source.gridColumn
+                    local dr = target.gridRow - source.gridRow
+                    local direction = if math.abs(dc) >= math.abs(dr)
+                        then (if dc < 0 then "left" else "right")
+                        else (if dr < 0 then "up" else "down")
+                    wm.dispatch("workspace", "move-to-monitor", workspace, direction, { force = true })
+                    return
+                end
+            end
+        end
         local from, to = current.frame, other.frame
         if not from or not to then
             return

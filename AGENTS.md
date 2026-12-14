@@ -1,6 +1,6 @@
 # Editing these dotfiles
 
-Before doing anything else, check for `~/dotfiles/INSTRUCTIONS_FOR_WORK.md`. If present, read it in full and follow its machine-specific rules. Otherwise use personal defaults. Never copy work instructions, credentials, or runtime state into the repo.
+Use personal defaults unless local work rules are already loaded. Do not probe for work instructions in chat. Never commit work rules, credentials, or runtime state.
 
 - For guides and READMEs, use the [personal-docs skill](custom_agent_stuff/skills/personal-docs/SKILL.md). Keep inventories in executable configs and manifests; document reasons and constraints, not line numbers. Keep generated images and their source under `docs/`; for Graphviz, use the [diagramming skill](custom_agent_stuff/skills/diagramming/SKILL.md) and match [the Mac setup diagram](docs/setup-new-mac.dot).
 - Never install packages into system Python. Add third-party dependencies through the project's managed environment (Pixi or uv).

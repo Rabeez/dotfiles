@@ -16,7 +16,7 @@ function packageRoot(entry, name) {
   }
 }
 
-function hostModules(entry) {
+function hostModules(entry, brewPrefix) {
   // Homebrew's outer bin/pi is a shell wrapper, not the JS package entry.
   const real = fs.realpathSync(entry);
   const brewEntry = path.resolve(path.dirname(real), "../libexec/bin/pi");
@@ -29,13 +29,24 @@ function hostModules(entry) {
     .map((dir) => path.join(dir, "@earendil-works/pi-codemode"))
     .find((dir) => fs.existsSync(path.join(dir, "package.json")));
   if (!codemode) throw new Error("Cannot locate host pi-codemode");
-  return [agent, tui, codemode];
+  const roots = [agent, tui, codemode];
+  // Keep links under Homebrew's stable opt prefix, but only if it points at
+  // the same keg as the selected executable (not an alternate Pi on PATH).
+  if (!brewPrefix) return roots;
+  const brewBin = path.join(brewPrefix, "bin/pi");
+  if (!fs.existsSync(brewBin) || fs.realpathSync(brewBin) !== real) return roots;
+  const keg = fs.realpathSync(brewPrefix);
+  return roots.map((root) => {
+    const relative = path.relative(keg, root);
+    if (relative === ".." || relative.startsWith(`..${path.sep}`)) return root;
+    return path.join(brewPrefix, relative);
+  });
 }
 
 module.exports = { packageRoot, hostModules };
 if (require.main === module) {
   try {
-    process.stdout.write(hostModules(process.argv[2]).join("\n") + "\n");
+    process.stdout.write(hostModules(process.argv[2], process.argv[3]).join("\n") + "\n");
   } catch (error) {
     console.error(`Pi SDK resolution failed: ${error.message}`);
     process.exitCode = 1;

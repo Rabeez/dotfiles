@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Publish KeepBusy's live-session state to OmniBar."""
+"""Publish local, read-only app and session state to OmniShell."""
 
 import json
 import os
@@ -9,10 +9,13 @@ import time
 from pathlib import Path
 
 STATUS_DIR = Path.home() / "Library/Caches/keepbusy/active"
-POLL_SECONDS = 30
+POLL_SECONDS = 3
+WIND_SCRIBE = Path("/Applications/Windscribe.app/Contents/MacOS/windscribe-cli")
+APP_PROBE = Path(__file__).with_name("app-state.js")
+FLAGS = ("annotate", "overlay", "windscribe", "connected", "keepbusy")
 
 
-def is_active():
+def keepbusy_active() -> bool:
     try:
         markers = list(STATUS_DIR.iterdir())
     except OSError:
@@ -51,13 +54,37 @@ def is_active():
     return False
 
 
-def main():
-    last = None
+def local_output(argv: list[str]) -> str:
+    try:
+        result = subprocess.run(  # noqa: S603 — only fixed local commands below
+            argv, capture_output=True, text=True, timeout=2, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def read_flags() -> dict[str, bool]:
+    try:
+        apps = json.loads(local_output(["/usr/bin/osascript", "-l", "JavaScript", str(APP_PROBE)]))
+    except ValueError:
+        apps = {}
+    flags = {name: apps.get(name) is True for name in FLAGS}
+    if flags["windscribe"]:
+        status = local_output([str(WIND_SCRIBE), "status"])
+        flags["connected"] = bool(re.search(r"^Connection:\s*Connected to ", status, re.MULTILINE))
+    flags["keepbusy"] = keepbusy_active()
+    return flags
+
+
+def main() -> None:
+    last: dict[str, bool] = {}
     while True:
-        active = is_active()
-        if active != last:
-            print(json.dumps(["state", "active", "yes" if active else "no"]), flush=True)
-            last = active
+        flags = read_flags()
+        for name, value in flags.items():
+            if last.get(name) != value:
+                print(json.dumps(["state", name, "yes" if value else "no"]), flush=True)
+        last = flags
         time.sleep(POLL_SECONDS)
 
 

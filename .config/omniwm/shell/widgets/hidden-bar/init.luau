@@ -8,6 +8,10 @@ local SCALE = 1.25
 local ICON_SIZE = 22
 local ITEM_WIDTH = 24 * SCALE
 local EDGE_PADDING = 2 * SCALE
+local NATIVE_PRESS_COMMANDS: { [string]: string } = {
+
+    ["org.pqrs.Karabiner-Console-User-Server#0"] = "Open Karabiner Menu",
+}
 
 function render(_ctx: Context): Element
     return ui.row({})
@@ -49,18 +53,21 @@ end
 function popout(ctx: Context)
     local hidden = ctx.data.hiddenBar
     local cell = (if hidden then hidden.cell else 20) * SCALE
-    if not hidden or #hidden.items == 0 then
+    if not hidden then
         return ui.stack({
             w = 140,
             h = cell + 2 * EDGE_PADDING,
-            ui.text(
-                { text = omniwm.l10n("No hidden items"), style = "small", color = "secondaryForeground" } :: TextProps
-            ),
+            ui.text({ text = "No hidden items", style = "small", color = "secondaryForeground" } :: TextProps),
         })
     end
+    -- OmniWM protects its own status item from concealment. Use its built-in
+    -- shell menu action to open the same controls directly from the drawer.
+    local ownMenuID = "com.barut.OmniWM#0"
+    local items = table.clone(hidden.items)
+    table.insert(items, { id = ownMenuID, name = "OmniWM", w = ICON_SIZE, h = ICON_SIZE })
     local vertical = hidden.vertical
     local widths = {}
-    for index = 1, #hidden.items do
+    for index = 1, #items do
         widths[index] = ITEM_WIDTH
     end
     local lines: Props = { gap = EDGE_PADDING, center = not vertical }
@@ -72,16 +79,28 @@ function popout(ctx: Context)
         local edge = if vertical then ui.box({ w = 1, h = EDGE_PADDING }) else ui.box({ w = EDGE_PADDING, h = 1 })
         local line: Props = { gap = 0, edge }
         for index = range[1], range[2] do
-            local item = hidden.items[index]
+            local item = items[index]
             local width = vertical and column or widths[index]
+            local activate = if item.id == ownMenuID then "shell menu" else "hidden-bar activate " .. item.id
+            local onClick: string | InputHandler = activate
+            local nativeCommand = NATIVE_PRESS_COMMANDS[item.id]
+            if nativeCommand then
+                onClick = function()
+                    omniwm.invokeFlexCommand(nativeCommand)
+                end
+            end
             line[#line + 1] = ui.stack({
                 key = item.id,
                 w = width,
                 h = cell,
                 help = item.name,
-                onClick = "hidden-bar activate " .. item.id,
-                ui.box({ w = width - 4, h = cell - 4, radius = 6, hover = "foreground/0.15" }),
-                glyph(item),
+                -- Paint hover on the same cell that receives clicks.
+                cursor = "pointer",
+                radius = 6,
+                hover = "foreground/0.15",
+                onClick = onClick,
+                onRightClick = if item.id ~= ownMenuID then activate else nil,
+                ui.stack({ decorative = true, glyph(item) }),
             })
         end
         line[#line + 1] = edge

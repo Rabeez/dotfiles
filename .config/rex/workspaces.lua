@@ -2,10 +2,9 @@
 local M = {}
 local home = os.getenv("HOME")
 
--- A last-session toggle is a two-slot register, not an undo-history cursor.
--- Keep each app client independent; a config reload seeds from history again.
--- Configured pickers record selections. Rex has no UI-selection event, so a
--- native visit-and-return entirely between these actions isn't observable.
+-- Remember the last selected session and its predecessor per app client.
+-- Rex exposes no UI-selection event: a sidebar click is visible to this code
+-- as a changed ctx.session_id on the next action, not as a history entry.
 local session_pairs = {}
 
 local function checked(result, err)
@@ -297,7 +296,7 @@ end
 
 local function select_session(id, window_id, ctx)
   if ctx and ctx.client_id and ctx.session_id and ctx.session_id ~= id then
-    session_pairs[ctx.client_id] = { ctx.session_id, id }
+    session_pairs[ctx.client_id] = { current = id, previous = ctx.session_id }
   end
   rex.client.queue("session.select", { session_id = id, window_id = window_id })
 end
@@ -309,23 +308,23 @@ function M.last_workspace(ctx)
     alive[session.session_id] = true
     count = count + 1
   end
+  if not alive[ctx.session_id] then return { reversed = false } end
+
   local pair = session_pairs[ctx.client_id]
-  local target
-  if pair and alive[pair[1]] and alive[pair[2]] then
-    if ctx.session_id == pair[1] then target = pair[2] end
-    if ctx.session_id == pair[2] then target = pair[1] end
-  end
-  if target then
-    -- Let the app restore that session normally, not an old history window
-    -- that may have since been closed or superseded by another tab.
-    select_session(target, nil, ctx)
-    return { reversed = true, session_id = target }
+  if pair then
+    -- A native click changed the session without updating our pair. Go back
+    -- to the last session we selected, not an unrelated entry from the pane
+    -- focus history. Then the clicked session becomes the other half.
+    local target = ctx.session_id == pair.current and pair.previous or pair.current
+    if alive[target] then
+      select_session(target, nil, ctx)
+      return { reversed = true, session_id = target }
+    end
   end
 
   session_pairs[ctx.client_id] = nil
-  if count < 2 or not alive[ctx.session_id] then return { reversed = false } end
-  -- Only seed a new pair from history: first use after reload, a closed pair
-  -- member, or a session selected outside our configured picker actions.
+  if count < 2 then return { reversed = false } end
+  -- Only consult pane history to bootstrap after reload or a closed target.
   local result = call("focus_history.reverse", { not_session_id = ctx.session_id })
   if result.reversed and result.session_id ~= ctx.session_id and alive[result.session_id] then
     select_session(result.session_id, result.window_id, ctx)

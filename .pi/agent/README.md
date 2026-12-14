@@ -20,7 +20,13 @@ Setup deploys local config, installs packages, applies compatibility patches, an
 | Load a patched native MCP bridge or new Pi executable | Fully restart Pi; `/reload` can't replace the native factory. |
 | Check native MCP patch support without deploying | `./scripts/system_setup/setup_pi.sh --check` from the repo root |
 
-If an upgrade fails patch verification, check the [MCP patcher](../../scripts/lib/patch_pi_mcp.py) or [LSP patcher](../../scripts/lib/patch_pi_lsp.py) and use a supported build. Don't bypass source or version checks. Inline images keep their aspect ratio and fit the transcript even with the local 240-column cap.
+Homebrew installs keep SDK links under the stable `opt/pi-coding-agent` prefix, so local extensions and `pi-diff` use the same SDK after Homebrew removes an old keg. After upgrading, run `pi --offline --help` to check that your extensions load without starting a session.
+
+If an upgrade fails patch verification, check the [MCP patcher](../../scripts/lib/patch_pi_mcp.py) or [LSP patcher](../../scripts/lib/patch_pi_lsp.py) and use a supported build. An unpatched Pi can still load extensions; the native MCP status bridge requires a reviewed build. Don't bypass source or version checks. Inline images keep their aspect ratio and fit the transcript even with the local 240-column cap.
+
+## Work-only instructions
+
+Keep `INSTRUCTIONS_FOR_WORK.md` local and gitignored in `~/dotfiles_WORK` or `~/dotfiles`. Pi loads it when starting or reloading a session in that checkout or a subdirectory. The transcript shows a yellow notice if the rules loaded, nothing if the file is absent, or an error if Pi could not read it. Run `/reload` after changing the file.
 
 ## Where to change behavior
 

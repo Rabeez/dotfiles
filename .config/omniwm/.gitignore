@@ -7,3 +7,6 @@
 # Local backups and installation scratch files.
 /.backups/
 /.install-*
+
+# Local copies of installed fonts used by the OmniShell font loader.
+/shell/fonts/

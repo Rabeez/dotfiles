@@ -63,6 +63,31 @@ class PatchTest(unittest.TestCase):
         self.assertEqual(patch.patch_package(self.package), 1)
         self.assertEqual(patch.patch_package(self.package), 0)
 
+    def test_luals_completion_patch_is_exact_and_idempotent(self):
+        installed = Path.home() / ".local/share/nvim/mason/packages/lua-language-server"
+        if not installed.is_dir():
+            self.skipTest("Mason LuaLS not installed")
+        package = Path(self.tmp.name) / "lua-language-server"
+        originals = {}
+        for name, (expected, edits) in patch.LUALS_PATCHES.items():
+            text = (installed / name).read_text()
+            if patch.digest(text) != expected:
+                text = patch.transform(text, edits, reverse=True)
+            self.assertEqual(patch.digest(text), expected)
+            originals[name] = text
+            target = package / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+        last = next(reversed(originals))
+        (package / last).write_text("-- unknown provider source\n")
+        with self.assertRaises(ValueError):
+            patch.patch_luals(package)
+        first = next(iter(originals))
+        self.assertEqual((package / first).read_text(), originals[first])
+        (package / last).write_text(originals[last])
+        self.assertEqual(patch.patch_luals(package), len(originals))
+        self.assertEqual(patch.patch_luals(package), 0)
+
     def test_wrong_version_and_source_fail_without_partial_writes(self):
         metadata = json.loads((self.package / "package.json").read_text())
         metadata["version"] = "0.1.8"

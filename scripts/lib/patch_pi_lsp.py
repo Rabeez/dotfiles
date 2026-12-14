@@ -454,13 +454,112 @@ LIFECYCLE_FIXES = [
   });"""),
     ('  pi.on("session_shutdown", async () => {\n    await manager.shutdownAll();', '  pi.on("session_shutdown", async () => {\n    statusActive = false;\n    statusOff?.();\n    statusOff = undefined;\n    await manager.shutdownAll();'),
 ]
-PATCHES = {name: edits + (LIFECYCLE_FIXES if name == "extensions/pi-lsp/index.ts" else []) for name, edits in PRE_LIFECYCLE_PATCHES.items()}
+PRE_LUALS_PATCHES = {name: edits + (LIFECYCLE_FIXES if name == "extensions/pi-lsp/index.ts" else []) for name, edits in PRE_LIFECYCLE_PATCHES.items()}
+LUALS_CLIENT_INFO = ('      processId: process.pid,\n      rootUri,',
+                     '      processId: process.pid,\n      clientInfo: { name: "Pi (pi-lsp)" },\n      rootUri,')
+PRE_LUALS_PULL_PATCHES = {
+    name: edits + ([LUALS_CLIENT_INFO] if name == "extensions/pi-lsp/index.ts" else [])
+    for name, edits in PRE_LUALS_PATCHES.items()
+}
+PATCHES = {
+    name: edits + ([(
+        "    if (this.capabilities?.diagnosticProvider) {\n      const provider = this.capabilities.diagnosticProvider;",
+        """    // An opt-in LuaLS extension returns a real full result, even for
+    // initially clean files that deliberately produce no push diagnostics.
+    if (this.silentCleanPush && this.capabilities?.experimental?.piFileDiagnostics === 1) {
+      const report = await withTimeout(this.connection!.sendRequest("pi/fileDiagnostics", {
+        uri: doc.uri, version: doc.version,
+      }), waitMs, `${this.server.id}: document diagnostics (no response)`) as { version?: number; items?: Diagnostic[] } | null;
+      validate();
+      if (!report || report.version !== doc.version || !Array.isArray(report.items)) {
+        return { diagnostics: [], received: false, note: "LuaLS did not complete diagnostics for this document version (it may be skipped or superseded)." };
+      }
+      return { diagnostics: report.items, note: `Server snapshot for document version ${doc.version}.` };
+    }
+    if (this.capabilities?.diagnosticProvider) {
+      const provider = this.capabilities.diagnosticProvider;""",
+    )] if name == "extensions/pi-lsp/index.ts" else [])
+    for name, edits in PRE_LUALS_PULL_PATCHES.items()
+}
+
+# LuaLS 3.19.2 suppresses nil -> nil in its push provider. The preview
+# textDocument/diagnostic only triggers pushes and unconditionally replies
+# "unchanged". Add an explicit, versioned request for Pi, leaving other
+# clients and the server's normal push/pull caches untouched.
+LUALS_PATCHES = {
+    "libexec/script/provider/diagnostic.lua": (
+        "22526b4c85eac5130f3589beedbc09e5164511ab15d14440f82f5a9e5ef75ef3",
+        [(
+            "---@param uri uri\nfunction m.resendDiagnostic(uri)",
+            """---@async
+function m.piFileDiagnostics(uri, version)
+    if not files.isOpen(uri) or not isValid(uri) or files.getVersion(uri) ~= version then
+        return nil
+    end
+    local state = files.getState(uri)
+    if not state then
+        return nil
+    end
+    local syntax = m.syntaxErrors(uri, state)
+    local diags = {}
+    local completed = xpcall(core, log.error, uri, false, function (result)
+        diags[#diags+1] = buildDiagnostic(uri, result)
+    end)
+    if not completed or not files.isOpen(uri) or files.getVersion(uri) ~= version then
+        return nil
+    end
+    return { version = version, items = mergeDiags(syntax, diags) or {} }
+end
+
+---@param uri uri
+function m.resendDiagnostic(uri)""",
+        )],
+    ),
+    "libexec/script/provider/provider.lua": (
+        "ed11bdc28f06a7a9469b99cafdc25b782e3b69cd1cc0258a0a3b228dfdae82fc",
+        [
+            ("        log.debug('Server init', inspect(response))", """        if client.client() == 'Pi (pi-lsp)' then
+            response.capabilities.experimental = { piFileDiagnostics = 1 }
+        end
+        log.debug('Server init', inspect(response))"""),
+            ("m.register 'textDocument/diagnostic' {", """m.register 'pi/fileDiagnostics' {
+    ---@async
+    function (params)
+        if client.client() ~= 'Pi (pi-lsp)' then
+            return nil
+        end
+        local uri = files.getRealUri(params.uri)
+        workspace.awaitReady(uri)
+        return require('provider.diagnostic').piFileDiagnostics(uri, params.version)
+    end
+}
+
+m.register 'textDocument/diagnostic' {"""),
+        ],
+    ),
+}
+
+
+def patch_luals(package):
+    pending = {}
+    for name, (expected, edits) in LUALS_PATCHES.items():
+        source = Path(package) / name
+        text = source.read_text()
+        if digest(text) == expected:
+            pending[source] = transform(text, edits)
+        else:
+            original = transform(text, edits, reverse=True)
+            if digest(original) != expected:
+                raise ValueError(f"Unsupported LuaLS source: {name}")
+    for source, text in pending.items():
+        source.write_text(text)
+    return len(pending)
 
 
 def upstream_source(name, text):
     if digest(text) == HASHES[name]:
         return text
-    for edits in (PATCHES[name], PRE_LIFECYCLE_PATCHES[name], PRE_REFRESH_PATCHES[name], LEGACY_PATCHES[name]):
+    for edits in (PATCHES[name], PRE_LUALS_PULL_PATCHES[name], PRE_LUALS_PATCHES[name], PRE_LIFECYCLE_PATCHES[name], PRE_REFRESH_PATCHES[name], LEGACY_PATCHES[name]):
         try:
             original = transform(text, edits, reverse=True)
         except ValueError:
@@ -492,7 +591,7 @@ def patch_package(package):
     pending = {}
     for name, edits in PATCHES.items():
         text = (package / name).read_text()
-        # Accept exact upstream, v1/v2/v3 only; verify all inputs before writes.
+        # Accept only exact upstream or known patches; verify all inputs before writes.
         original = upstream_source(name, text)
         patched = transform(original, edits)
         if patched != text:
@@ -506,5 +605,12 @@ if __name__ == "__main__":
     try:
         count = patch_package(sys.argv[1])
         print(f"pi-lsp@0.1.7 compatibility patch: {count} files updated")
+        try:
+            luals = Path.home() / ".local/share/nvim/mason/packages/lua-language-server"
+            if luals.is_dir():
+                print(f"LuaLS for Pi: {patch_luals(luals)} files updated")
+        except (ValueError, OSError) as error:
+            # A new LuaLS must not break Pi setup or be patched blindly.
+            print(f"LuaLS completion patch not applied: {error}", file=sys.stderr)
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

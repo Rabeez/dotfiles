@@ -23,6 +23,7 @@ export const UI_BACKGROUNDS = {
   selection: "selectedBg",
 } as const;
 
+export const SUCCESS_CHECK = "✓";
 export const INTERACTION_COLOR = UI_COLORS.secondary;
 export type UIColorRole = keyof typeof UI_COLORS;
 export type UIBackgroundRole = keyof typeof UI_BACKGROUNDS;

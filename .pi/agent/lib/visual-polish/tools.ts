@@ -122,7 +122,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         }
         let output: any;
         if (toolName === "read") output = numberedReadResult(result, theme, detailContext, false);
-        if (toolName === "lsp_diagnostics") output = new Text(theme.fg(UI_COLORS.output, diagnosticText(rawResultText(result)) || "Diagnostic snapshot unavailable"), 0, 0);
+        if (toolName === "lsp_diagnostics") output = new Text(theme.fg(UI_COLORS.output, diagnosticText(rawResultText(result)) || "No diagnostic report received"), 0, 0);
         const applied = result?.details?.result?.applied;
         const onlyNewFiles = toolName !== "apply_patch" || (Array.isArray(applied) && applied.length > 0 && applied.every((file: any) => file.action === "add"));
         if (["write", "apply_patch"].includes(toolName) && !context.isError && onlyNewFiles) {

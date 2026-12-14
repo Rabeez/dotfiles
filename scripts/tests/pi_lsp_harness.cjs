@@ -129,7 +129,7 @@ async function main() {
     process.env.PI_CODING_AGENT_DIR = agentDir;
     const configPath = path.join(agentDir, "lsp.json");
     const runtimePath = path.join(agentDir, "lsp.runtime.json");
-    const config = (server) => fs.writeFile(configPath, JSON.stringify({ version: 1, servers: [server] }));
+    const config = (server) => fs.writeFile(configPath, JSON.stringify({ version: 1, servers: [server].flat() }));
     const fake = (mode) => ({
       id: "fixture", bin: process.execPath, args: [__filename, "--server", mode],
       diagnosticsWaitMs: 200, startupTimeoutMs: 2000,
@@ -261,54 +261,112 @@ async function main() {
     // Exercise the same installed Mason binaries as the real configuration.
     const configured = JSON.parse(await fs.readFile(path.join(process.argv[3], "lsp.json"), "utf8"));
     await fs.mkdir(path.join(cwd, ".git"));
-    for (const [id, extension, bad, good, diagnosticPattern] of [
-      ["json-language-server", ".json", '{"broken": }', '{"fixed": true}', /Value expected/],
+    await fs.writeFile(path.join(cwd, "pyrefly.toml"), "");
+    await fs.writeFile(path.join(cwd, "go.mod"), "module example.com/pi-lsp-probe\n\ngo 1.23\n");
+    await fs.writeFile(path.join(cwd, "Cargo.toml"), '[package]\nname = "pi-lsp-probe"\nversion = "0.1.0"\nedition = "2021"\n');
+    await fs.mkdir(path.join(cwd, "src"));
+    await fs.writeFile(path.join(cwd, ".luau-lsp.json"), "{}\n");
+    const fixtures = [
+      ["pyrefly", ".py", 'value: int = "wrong"\n', 'value: int = 1\n', /not assignable|bad-assignment/i],
       ["ruff", ".py", "import os\n", 'print("clean")\n', /F401|imported but unused/],
+      ["bash-language-server", ".sh", "#!/bin/bash\nif then\n", "#!/bin/bash\nprintf '%s\\n' clean\n", /parse|expected|then/i],
+      ["json-language-server", ".json", '{"broken": }', '{"fixed": true}', /Value expected/],
       ["lua-language-server", ".lua", "local value = missing_global\nreturn value\n", "local value = 1\nreturn value\n", /missing_global/],
       ["clangd", ".cpp", 'int main() { int x = "wrong"; return x; }\n', "int main() { return 0; }\n", /cannot initialize|incompatible/i],
+      ["gopls", ".go", 'package probe\nvar value int = "wrong"\n', "package probe\nvar value int = 1\n", /cannot use|cannot convert/i],
+      ["rust-analyzer", ".rs", 'pub fn f() -> i32 { "wrong" }\n', "pub fn f() -> i32 { 1 }\n", /expected i32|mismatched types|type mismatch/i, "src/lib.rs"],
+      ["luau-lsp", ".luau", '--!strict\nlocal value: number = "wrong"\nreturn value\n', "--!strict\nlocal value: number = 1\nreturn value\n", /could not be converted|type mismatch|not compatible|cannot be converted|expected this to be/i, "init.luau"],
+      ["omniwm-shell-luau-lsp", ".luau", '--!strict\nlocal value: number = "wrong"\nreturn value\n', "--!strict\nlocal value: number = 1\nreturn value\n", /could not be converted|type mismatch|not compatible|cannot be converted|expected this to be/i, "shell.luau"],
       ["typescript-language-server", ".ts", 'export const value: number = "wrong";\n', "export const value: number = 1;\n", /not assignable/],
       ["yaml-language-server", ".yaml", "value: [\n", "value: 1\n", /flow (?:sequence|collection)|end of the stream|expected/i],
       ["taplo", ".toml", "value = [\n", "value = 1\n", /unexpected EOF|expected/],
-      ["bash-language-server", ".sh", "#!/bin/bash\nif then\n", "#!/bin/bash\nprintf '%s\\n' clean\n", /parse|expected|then/i],
-    ]) {
+    ];
+    assert.deepEqual(fixtures.map(([id]) => id).sort(), configured.servers.filter((server) => server.enabled !== false).map((server) => server.id).sort());
+    const failures = [];
+    const primary = new Set(["lua-language-server", "typescript-language-server", "pyrefly", "ruff", "bash-language-server"]);
+    for (const [id, extension, bad, good, diagnosticPattern, filename] of fixtures) {
       const server = configured.servers.find((server) => server.id === id);
       assert.ok(server, `Missing real server configuration: ${id}`);
       const executable = resolveExecutable(server.bin, cwd);
       if (!existsSync(executable)) { console.log(`SKIP ${id}: Mason binary missing`); continue; }
-      file = path.join(cwd, `example${extension}`);
-      await runServer({ ...server, diagnosticsWaitMs: Math.max(5000, server.diagnosticsWaitMs ?? 0) }, async (check) => {
-        await fs.writeFile(file, bad);
-        const initial = await check();
-        assert.match(initial, diagnosticPattern);
-        assert.doesNotMatch(initial, /unavailable|no response|timed out/);
-        const repeated = await check();
-        assert.match(repeated, diagnosticPattern);
-        assert.doesNotMatch(repeated, /unavailable|timed out/);
-        await fs.writeFile(file, bad + "\n");
-        const whitespace = await check();
-        assert.match(whitespace, diagnosticPattern);
-        assert.doesNotMatch(whitespace, /unavailable|timed out/);
-        execFileSync("/bin/sh", ["-c", 'printf "%s" "$2" > "$1"', "sh", file, good]);
-        assert.match(await check(), new RegExp(`ℹ️ ${id}: no diagnostics reported in the current snapshot`));
-        if (id === "typescript-language-server") {
-          await fs.writeFile(file, good + "\n");
-          const cleanAgain = await check();
-          assert.match(cleanAgain, /no diagnostics reported in the current snapshot/);
-          assert.doesNotMatch(cleanAgain, /unavailable|timed out|transient teardown/);
-        }
-        await fs.writeFile(file, bad);
-        const again = await check();
-        assert.match(again, diagnosticPattern);
-        assert.doesNotMatch(again, /unavailable|no fresh response|timed out/);
-      });
-      console.log(`PASS real configured ${id}: bad → repeated → whitespace → external shell clean → bad`);
+      file = path.join(cwd, filename ?? `example${extension}`);
+      try {
+        await runServer(server, async (check) => {
+          if (primary.has(id)) {
+            await fs.writeFile(file, good);
+            const coldClean = await check();
+            assert.match(coldClean, /no diagnostics reported in the current snapshot/);
+            if (id === "lua-language-server") assert.match(coldClean, /Server snapshot for document version/);
+          }
+          await fs.writeFile(file, bad);
+          let initial = await check();
+          // Rust Analyzer initializes RPC before it finishes loading Cargo.
+          // Exercise the real project's diagnostics after startup settles.
+          if (id === "rust-analyzer") {
+            const deadline = Date.now() + 15_000;
+            while (!diagnosticPattern.test(initial) && Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 300));
+              initial = await check();
+            }
+          }
+          assert.match(initial, diagnosticPattern);
+          assert.doesNotMatch(initial, /unavailable|no response|timed out/);
+          const repeated = await check();
+          assert.match(repeated, diagnosticPattern);
+          assert.doesNotMatch(repeated, /unavailable|timed out/);
+          await fs.writeFile(file, bad + "\n");
+          const whitespace = await check();
+          assert.match(whitespace, diagnosticPattern);
+          assert.doesNotMatch(whitespace, /unavailable|timed out/);
+          execFileSync("/bin/sh", ["-c", 'printf "%s" "$2" > "$1"', "sh", file, good]);
+          assert.match(await check(), new RegExp(`ℹ️ ${id}: no diagnostics reported in the current snapshot`));
+          if (primary.has(id)) {
+            await fs.writeFile(file, good + "\n");
+            const cleanAgain = await check();
+            assert.match(cleanAgain, /no diagnostics reported in the current snapshot/);
+            assert.doesNotMatch(cleanAgain, /unavailable|timed out|transient teardown/);
+          }
+          await fs.writeFile(file, bad);
+          const again = await check();
+          assert.match(again, diagnosticPattern);
+          assert.doesNotMatch(again, /unavailable|no fresh response|timed out/);
+        });
+        console.log(`PASS real configured ${id}: bad → repeated → whitespace → external shell clean → bad`);
+      } catch (error) {
+        failures.push(id);
+        console.error(`FAIL ${id}: ${error.message}`);
+      } finally {
+        await fs.rm(file, { force: true });
+      }
     }
+    file = path.join(cwd, "paired.py");
+    const python = configured.servers.filter(({ id }) => ["pyrefly", "ruff"].includes(id));
+    await runServer(python, async (check) => {
+      await fs.writeFile(file, 'import os\nvalue: int = "wrong"\n');
+      const broken = await check();
+      assert.match(broken, /F401|imported but unused/);
+      assert.match(broken, /bad-assignment|not assignable/);
+      await fs.writeFile(file, "value: int = 1\n");
+      const clean = await check();
+      for (const { id } of python) assert.match(clean, new RegExp(`${id}: no diagnostics reported`));
+    });
+    console.log("PASS Python with both registered servers on one file");
+    file = path.join(cwd, "disabled.lua");
+    await fs.writeFile(path.join(cwd, ".luarc.json"), '{"diagnostics.enable":false}');
+    await fs.writeFile(file, "return 1\n");
+    await runServer(configured.servers.find((s) => s.id === "lua-language-server"), async (check) => {
+      const result = await check();
+      assert.match(result, /no diagnostic report received/);
+      assert.doesNotMatch(result, /no diagnostics reported in the current snapshot/);
+    });
+    console.log("PASS LuaLS does not certify a file when diagnostics are disabled");
+    assert.deepEqual(failures, [], "one or more configured server fixtures failed");
     file = path.resolve(__dirname, "../../.config/rex/init.lua");
     await runServer(configured.servers.find((s) => s.id === "lua-language-server"), async (check) => {
       for (let i = 0; i < 2; i++) {
         const result = await check();
         assert.doesNotMatch(result, /redundant-parameter|This function expects|unavailable|timed out/);
-        assert.match(result, /no diagnostics reported in the current snapshot|no diagnostic report received/);
+        assert.match(result, /no diagnostics reported in the current snapshot/);
       }
     });
     const rexLog = path.join(directory, "rex-luals-check");

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formats } from '../colors/src/formats.ts';
 import { nextLevel } from '../keyboard/src/level.ts';
-import { adjacentDisplay } from '../omniwm/src/displays.ts';
+import { adjacentDisplay, monitorDirection } from '../omniwm/src/displays.ts';
 
 test('color formats preserve alpha and reject non-colors', () => {
   assert.deepEqual(formats('some clipboard text'), []);
@@ -26,4 +26,13 @@ test('next/previous display uses window display, cycles, and falls back to curre
   assert.equal(adjacentDisplay(displays, 'c', 'next').id, 'a');
   assert.equal(adjacentDisplay(displays, 'a', 'previous').id, 'c');
   assert.equal(adjacentDisplay(displays, undefined, 'next').id, 'c');
+});
+
+test('workspace routing respects OmniWM directions and rejects non-neighbor wraps', () => {
+  const display = (id, x, y) => ({ id, name: id, isCurrent: id === 'left', frame: { x, y, width: 1000, height: 800 } });
+  const displays = [display('left', 0, 0), display('center', 1000, 0), display('right', 2000, 0), display('top', 0, 800)];
+  assert.equal(monitorDirection(displays, 'left', 'center'), 'right');
+  assert.equal(monitorDirection(displays, 'left', 'top'), 'up');
+  assert.equal(monitorDirection(displays, 'center', 'left'), 'left');
+  assert.equal(monitorDirection(displays, 'right', 'left'), undefined);
 });

@@ -54,11 +54,20 @@
             "next-display": {
                "alias": "dn"
             },
+            "peek-desktop": {
+               "alias": "dd"
+            },
             "previous-display": {
                "alias": "dp"
             },
             "toggle-floating": {
                "alias": "df"
+            },
+            "workspace-next-display": {
+               "alias": "wn"
+            },
+            "workspace-previous-display": {
+               "alias": "wp"
             }
          }
       },
@@ -140,12 +149,15 @@
          }
       },
       "core": {
+         "enabled": false,
          "entrypoints": {
             "search-emojis": {
-               "alias": "ee"
+               "alias": "ee",
+               "enabled": true
             },
             "search-menu-bar": {
-               "alias": "mn"
+               "alias": "mn",
+               "enabled": true
             }
          },
          "tools": {
