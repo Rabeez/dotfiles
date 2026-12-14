@@ -510,7 +510,7 @@ local settings: OmniWMSettings = {
                 command = { "wifi-signal.py" },
                 denied = false,
                 name = "volume-wifi",
-                sha256 = "a1cbddbcbcad18e05918d172596b14a983a0fef3875a308f691f1a13b59bb511",
+                sha256 = "27d262200daf955e2a6813bbac6542cbd149b23572036e1c71899fe334de987a",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/volume-wifi",
             },
             {

@@ -14,11 +14,51 @@ local bands = {
     "M3.0 11.9 C8.0 6.9 16.0 6.9 21.0 11.9 L19.9 13.0 C15.5 8.6 8.5 8.6 4.1 13.0 Z",
 }
 
+local lastSSID: string? = nil
+local lastRSSI: number? = nil
+local lastProviderSample: string? = nil
+
+local function wifiSignal(ctx: Context, data: WiFi?): (number?, boolean)
+    if not data then
+        return lastRSSI, true
+    end
+    if not data.power or not data.connected then
+        lastSSID, lastRSSI = nil, nil
+        return nil, false
+    end
+    if data.ssid and lastSSID and data.ssid ~= lastSSID then
+        lastRSSI = nil
+    end
+    lastSSID = data.ssid or lastSSID
+    local provider = ctx.instance and ctx.instance.provider
+    local sample = provider and provider.status == "running" and provider.state.rssi
+    local changed = type(sample) == "string" and sample ~= lastProviderSample
+    if type(sample) == "string" then
+        lastProviderSample = sample
+    end
+    local rssi = data.rssi
+    if rssi and rssi < 0 then
+        lastRSSI = rssi
+        return rssi, false
+    end
+    if type(sample) == "string" and (changed or not lastRSSI) then
+        local value, name = string.match(sample, "^(-%d+)\n(.*)$")
+        if value and (not lastSSID or name == lastSSID) then
+            lastRSSI = tonumber(value)
+            if name ~= "" then
+                lastSSID = name
+            end
+        end
+    end
+    return lastRSSI, true
+end
+
 local function wifiBar(ctx: Context): Element
     local data = ctx.data.wifi
     local connection = ctx.data.connection
     local wired = connection ~= nil and connection.kind == "ethernet"
-    if not data and not wired then
+    local rssi, cached = wifiSignal(ctx, data)
+    if not data and not wired and not rssi then
         return ui.box({ w = 0, h = 0 })
     end
     local size = 14 * look.scale(ctx)
@@ -31,12 +71,7 @@ local function wifiBar(ctx: Context): Element
         glyph = look.barGlyph(ctx, { name = "wifi.slash", size = size, color = "secondaryForeground" })
         help = "Wi-Fi: Off"
     else
-        local connected = data ~= nil and data.connected
-        local rssi = if connected and data then data.rssi else nil
-        local provider = ctx.instance and ctx.instance.provider
-        if connected and (not rssi or rssi >= 0) and provider and provider.status == "running" then
-            rssi = tonumber(provider.state.rssi)
-        end
+        local connected = if data then data.connected else rssi ~= nil
         -- Negative dBm is a measurement; the bands are an estimate, not an
         -- Apple signal percentage. Missing/invalid data never means weak.
         local count = if not rssi or rssi >= 0
@@ -62,7 +97,12 @@ local function wifiBar(ctx: Context): Element
         glyph = ui.stack(path)
         help = if not connected
             then "Wi-Fi: Not connected"
-            elseif rssi and count > 0 then string.format("%s · %d dBm", (data and data.ssid) or "Wi-Fi", rssi)
+            elseif rssi and count > 0 then string.format(
+                "%s · %d dBm%s",
+                (data and data.ssid) or "Wi-Fi",
+                rssi,
+                if cached then " (last known)" else ""
+            )
             else "Wi-Fi: Connected · Signal unavailable"
     end
     return look.bar(ctx, {
