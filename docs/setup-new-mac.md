@@ -4,58 +4,50 @@ Work as the macOS login user, not root. Clone the repo to `~/dotfiles`. For a pr
 
 ## Capture on the old Mac
 
-If you're migrating, preview both [backup targets](../scripts/backup_system/README.md) from Zsh on the old Mac:
+If you're migrating, preview both [backup targets](../dotbackup/README.md) from Zsh on the old Mac:
 
 ```sh
-backup external_tools
-backup mac_system
+dotbackup backup external_tools
+dotbackup backup mac_system
 ```
 
-Review the previews, quit apps that need to flush their preferences (such as Helium), then run the same commands with `--apply`. Review the package changes, portable app settings, and macOS snapshots before carrying them to the new checkout. The [App settings section](../scripts/backup_system/external_tools/README.md#app-settings-from-outside-dotfiles) covers selected settings stored outside dotfiles, not whole app profiles.
+Review the previews, quit apps that need to flush their preferences (such as Helium), then run the same commands with `--apply`. Review the package changes, portable app settings, and macOS snapshots before carrying them to the new checkout. The [App settings section](../dotbackup/docs/external-tools.md) covers selected settings stored outside dotfiles, not whole app profiles.
 
-## Preview and run
+## Run the three steps
+
+![Setup proceeds from Step 0 Globals to Step 1 Configure to Step 2 Recovery](setup-new-mac.png)
+
+From macOS Terminal, run each step from `~/dotfiles`. Without `--apply`, the scripts print a plan. Steps 1 and 2 require the installed CLI.
 
 ```sh
 cd ~/dotfiles
-./scripts/system_setup/setup_new_mac.sh
+./scripts/system_setup/step0-globals.sh --apply
+./scripts/system_setup/step1-configure.sh --apply
+./scripts/system_setup/step2-recovery.sh --apply
 ```
 
-![Three phases: bootstrap tools and packages, deploy configs and plugins, then restore macOS preferences.](setup-new-mac.png)
+1. **Globals:** Check Apple Command Line Tools, install Homebrew and the base tools, then build, check, and install `dotbackup` and its Zsh completion.
+2. **Configure:** Restore package groups and eligible settings, then deploy dotfiles and configure Neovim, shell plugins, and Pi. Homebrew failures don't suppress independent package groups and settings checks.
+3. **Recovery:** Save macOS rollback inputs, apply eligible preferences, and offer Programming and bookmark recovery. Confirm each remote transfer separately. Neither writes into live data.
 
-Run all three phases in order with:
-
-```sh
-./scripts/system_setup/setup_new_mac.sh --apply
-```
-
-Or run one phase at a time from `~/dotfiles`. Open Ghostty after bootstrap if you want to use it for the rest. Omit `--apply` to preview a phase.
-
-| Phase | Command | Result |
-|---|---|---|
-| Bootstrap | `./scripts/system_setup/setup_new_mac.sh --phase bootstrap --apply` | Homebrew, Ghostty, GNU tools, Node 24 and pnpm via fnm, then saved packages, setup hooks, and eligible app settings |
-| Configure | `./scripts/system_setup/setup_new_mac.sh --phase configure --apply` | Check Pi compatibility, Stow files, install plugins, build Neovim, and deploy Pi |
-| Preferences | `./scripts/system_setup/setup_new_mac.sh --phase preferences --apply` | Save rollback inputs, apply curated defaults, and merge saved preferences |
-
-After Homebrew installs apps, bootstrap applies the [saved quarantine exceptions](../scripts/backup_system/external_tools/README.md#first-launch-on-macos) only to exact matching builds. It does not change Gatekeeper settings.
+Step 2 summarizes the saved results from all steps. An incomplete run exits nonzero and prints retry commands. For local-only setup, decline the transfers or run `dotbackup restore mac_system --apply` separately.
 
 ## Finish manually
 
 - Install Rex separately while it is in closed beta, then [apply the saved Rex preferences](../.config/rex/README.md#sync-rex-settings).
-- Bootstrap installs Sublime Text from Brewfile, but leaves its settings alone. Install its required packages and [restore the saved settings](../.config/sublime-text/README.md#set-up-or-restore) separately.
+- After setup restores Sublime Text’s package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if it isn’t installed.
 - For automatic Catppuccin in Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after saved app settings are applied.
 - Start a new interactive Zsh after setup; see [Zsh startup](../.config/zsh/README.md) if it reports a missing tool or pin.
 - Sign into the Mac App Store before restoring `mas` apps. Pi setup can open browser sign-in for OpenAI Codex and checks OpenCode Zen/Go; follow [Pi sign-in](../.pi/agent/README.md#install-and-sign-in). Accounts, API keys, and other credentials are not restored from Git.
-- Check the [manual install list](../scripts/backup_system/external_tools/backups/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
+- Check the [manual install list](../backups/external_tools/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
 
 ## Recover or rerun
 
 | Problem | Next step |
 |---|---|
-| Command Line Tools installer opened | Finish installation, then rerun bootstrap. |
-| Stow reports a conflict | Back up or move the conflicting file, then rerun configure. Don't use `stow --adopt` to bypass the check. |
+| Command Line Tools installer opened | Finish installation, then rerun Step 0. |
+| Stow reports a conflict | Back up or move the conflicting file, then retry Step 1. Don't use `stow --adopt` to bypass the check. |
 | A phase failed midway | Fix the reported dependency or approval, then rerun that phase. Completed writes aren't rolled back. |
-| A single app needs repair | Use [maintenance commands](../scripts/system_setup/README.md), not a full reinstall. |
+| A single app needs repair | Use [standalone app settings recovery](../dotbackup/docs/external-tools.md), not a full reinstall. |
 
-Backblaze recovery for [Programming](../scripts/backup_system/programming_data/README.md) and [browser bookmarks](../scripts/backup_system/bookmarks/README.md) is separate and never runs here. There is no one-shot uninstall or machine rollback.
-
-Glow displays the guide text but not the diagram in Yazi. To view the image itself on macOS, run `open docs/setup-new-mac.png` from the repo root.
+For remote prerequisites, see the [Programming](../dotbackup/docs/programming.md) and [bookmark](../dotbackup/docs/bookmarks.md) guides. Credentials are not restored from Git. There is no one-shot uninstall or whole-machine rollback.

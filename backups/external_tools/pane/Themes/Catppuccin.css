@@ -1,0 +1,16 @@
+/* Pane puts its accent inline; override it with the active Catppuccin Mauve. */
+:root {
+  --font-ui: "Maple Mono NF", -apple-system, sans-serif;
+  --font-mono: "Maple Mono NF", ui-monospace, monospace;
+  --accent: #8839ef !important; /* Latte */
+}
+
+:root[data-appearance="dark"] {
+  --accent: #cba6f7 !important; /* Mocha */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance="light"]) {
+    --accent: #cba6f7 !important; /* Mocha */
+  }
+}

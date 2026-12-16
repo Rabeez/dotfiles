@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "id": "programming_b2",
+      "driver": "rclone-b2",
+      "boundary": "Programming"
+    },
+    {
+      "id": "bookmarks_b2",
+      "driver": "b2-native",
+      "boundary": "Bookmarks/live/helium.xbel"
+    }
+  ],
+  "targets": [
+    {
+      "id": "external_tools",
+      "label": "Packages and portable app settings",
+      "adapter": "packages",
+      "operations": [
+        "backup",
+        "restore"
+      ],
+      "source": "backups/external_tools",
+      "exclusions": [],
+      "service": "",
+      "requires": [],
+      "confirmation": "none",
+      "verification": "backend",
+      "groups": [
+        {
+          "id": "homebrew",
+          "inventory": "Brewfile",
+          "tool": "brew"
+        },
+        {
+          "id": "hooks",
+          "inventory": "",
+          "tool": ""
+        },
+        {
+          "id": "app_settings",
+          "inventory": "",
+          "tool": ""
+        },
+        {
+          "id": "cargo",
+          "inventory": "Cargofile",
+          "tool": "cargo"
+        },
+        {
+          "id": "go",
+          "inventory": "Gofile",
+          "tool": "go"
+        },
+        {
+          "id": "uv",
+          "inventory": "UVfile",
+          "tool": "uv"
+        },
+        {
+          "id": "npm",
+          "inventory": "NPMfile",
+          "tool": "npm"
+        },
+        {
+          "id": "pnpm",
+          "inventory": "PNPMfile",
+          "tool": "pnpm"
+        },
+        {
+          "id": "yarn",
+          "inventory": "Yarnfile",
+          "tool": "yarn"
+        },
+        {
+          "id": "bun",
+          "inventory": "Bunfile",
+          "tool": "bun"
+        }
+      ]
+    },
+    {
+      "id": "mac_system",
+      "label": "macOS preferences",
+      "adapter": "preferences",
+      "operations": [
+        "backup",
+        "restore"
+      ],
+      "source": "backups/mac_system",
+      "exclusions": [],
+      "service": "",
+      "requires": [
+        "defaults"
+      ],
+      "confirmation": "none",
+      "verification": "rollback",
+      "groups": []
+    },
+    {
+      "id": "programming_data",
+      "label": "Programming latest remote copy",
+      "adapter": "programming",
+      "operations": [
+        "backup",
+        "restore"
+      ],
+      "source": "~/Programming",
+      "exclusions": [
+        "node_modules/**",
+        ".pixi/**"
+      ],
+      "service": "programming_b2",
+      "requires": [
+        "rclone"
+      ],
+      "confirmation": "transfer",
+      "verification": "download-check",
+      "groups": []
+    },
+    {
+      "id": "bookmarks",
+      "label": "Encrypted browser bookmarks",
+      "adapter": "bookmarks",
+      "operations": [
+        "backup",
+        "restore"
+      ],
+      "source": "~/Library/Application Support",
+      "exclusions": [],
+      "service": "bookmarks_b2",
+      "requires": [],
+      "confirmation": "transfer",
+      "verification": "pinned-version",
+      "groups": []
+    }
+  ]
+}

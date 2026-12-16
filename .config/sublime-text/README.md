@@ -6,20 +6,14 @@ Sublime follows macOS appearance: Catppuccin Latte in light mode, Mocha in dark 
 
 ## Set up or restore
 
-Install Sublime Text and use Package Control to install **Catppuccin color schemes** and **NeoVintageous**. From `~/dotfiles`, preview the files to install:
+Install Sublime Text, then quit it and run:
 
 ```sh
-python3 .config/sublime-text/sync_settings.py restore
+dotbackup restore external_tools --group app_settings --apply
 ```
 
-Quit Sublime Text, then run:
-
-```sh
-python3 .config/sublime-text/sync_settings.py restore --apply
-```
-
-Reopen Sublime Text. The restore replaces only the listed files under `~/Library/Application Support/Sublime Text/Packages/User/`. Save a copy of your existing versions first if you have changes to keep. It does not touch sessions, projects, other packages, licenses, or Package Control's state.
+Reopen Sublime. If Package Control isn't installed yet, choose **Install Package Control** from the command palette. It uses the restored package list to install missing packages, including Catppuccin and NeoVintageous. No packages, licenses, sessions, or package caches are copied from the old machine.
 
 ## Capture changes
 
-`backup external_tools --apply` refreshes the portable Sublime snapshot alongside Rex's. It skips missing Sublime files rather than deleting the saved copies. To capture only Sublime settings, run `python3 .config/sublime-text/sync_settings.py capture --apply` from `~/dotfiles`. Review the diff before committing.
+Run `dotbackup backup external_tools --group app_settings --apply` and review the changes under [`backups/external_tools/sublime-text`](../../backups/external_tools/sublime-text/). Missing live files don't delete saved copies.

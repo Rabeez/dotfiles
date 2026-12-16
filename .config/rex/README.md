@@ -25,18 +25,15 @@ When you create a session from a saved entry, Rex uses its name and runs the sta
 
 ## Sync Rex settings
 
-Rex writes Settings changes to macOS preferences, not `init.lua`. [preferences.json](preferences.json) is the portable snapshot, including custom themes, transparency, blur, and Developer Mode. Python 3 is required; no packages are needed.
+Rex writes Settings changes to macOS preferences, not `init.lua`. The [portable plist](../../backups/external_tools/com.superlogical.rex.plist) includes custom themes, transparency, blur, and Developer Mode.
 
-After editing settings in Rex, run `backup external_tools` to preview and `backup external_tools --apply` to refresh the snapshot along with the tool inventories. To capture only Rex, run `python3 .config/rex/preferences.py capture --apply` from `~/dotfiles`.
-
-On another Mac, install Rex and deploy the dotfiles as usual. Preview the settings install:
+After editing settings in Rex, run `dotbackup backup external_tools --group app_settings --apply`. On another Mac, install Rex and deploy the dotfiles. Quit Rex, then run from another terminal:
 
 ```sh
-cd ~/dotfiles
-./scripts/system_setup/setup_rex.sh
+dotbackup restore external_tools --group app_settings --apply
 ```
 
-Quit Rex, then run `./scripts/system_setup/setup_rex.sh --apply` from another terminal in `~/dotfiles` and reopen Rex. The installer merges the saved keys without replacing session history, window positions, connection state, or machine-local permissions. It does not reset keys absent from the snapshot. Keep shared shortcuts in `init.lua`. Running **Apply Ghostty Visual Settings** afterward can override overlapping preferences.
+Reopen Rex afterward. The installer merges the saved keys without replacing session history, window positions, connection state, or machine-local permissions. It does not reset keys absent from the snapshot. Keep shared shortcuts in `init.lua`. Running **Apply Ghostty Visual Settings** afterward can override overlapping preferences.
 
 ## Maintainer notes
 

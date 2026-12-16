@@ -60,7 +60,6 @@ TODO.md
 /.config/tmux/plugins/tmux-scout/
 
 # Opaque Finder bookmarks are machine-specific; keep portable plists tracked.
-/scripts/backup_system/mac_system/backups/finder-favorites.plist
 
 # Homebrew runtime
 /.config/homebrew/
@@ -101,3 +100,6 @@ TODO.md
 # Python bytecode and cache directories at any depth.
 __pycache__/
 *.py[cod]
+
+/backups/mac_system/finder-favorites.plist
+/dotbackup/dotbackup

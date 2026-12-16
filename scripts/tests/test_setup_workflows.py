@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-BACKUP = SCRIPTS / "backup_system"
 
 
 class SetupWorkflows(unittest.TestCase):
@@ -22,9 +21,7 @@ class SetupWorkflows(unittest.TestCase):
                 stub.chmod(0o755)
             env = dict(os.environ, HOME=root, PATH=f"{bin_dir}:/usr/bin:/bin", CALLS=str(log), HOMEBREW_PREFIX=root)
             scripts = [SCRIPTS / "system_setup" / name for name in
-                       ("setup_new_mac.sh", "install_nvim.sh", "setup_zsh_plugins.sh")]
-            scripts += [BACKUP / kind / op for kind in ("mac_system", "external_tools")
-                        for op in ("backup.sh", "restore.sh")]
+                       ("step0-globals.sh", "install_nvim.sh", "setup_zsh_plugins.sh")]
             for script in scripts:
                 with self.subTest(script=script):
                     run = subprocess.run([script], env=env, capture_output=True, text=True, check=True)
@@ -34,17 +31,16 @@ class SetupWorkflows(unittest.TestCase):
             self.assertFalse(log.exists())
             self.assertFalse((Path(root) / ".local").exists())
 
-    def test_setup_phase_previews_are_isolated(self):
-        setup = SCRIPTS / "system_setup" / "setup_new_mac.sh"
-        phases = {"bootstrap": "external_tools/restore.sh", "configure": "setup_pi.sh",
-                  "preferences": "mac_system/restore.sh"}
-        for phase, text in phases.items():
-            run = subprocess.run([setup, "--phase", phase], capture_output=True, text=True, check=True)
-            assert text in run.stdout
-            self.assertEqual("setup_zsh_plugins.sh" in run.stdout, phase == "configure")
-            assert all(marker not in run.stdout for name, marker in phases.items() if name != phase)
-        both = subprocess.run([setup, "--preview", "--apply"], capture_output=True, check=False)
-        assert both.returncode == 2
+    def test_recovery_wrappers_forward_to_dotbackup(self):
+        with tempfile.TemporaryDirectory() as root:
+            stub = Path(root) / "dotbackup"
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 7\n')
+            stub.chmod(0o755)
+            for operation in ("backup", "restore"):
+                run = subprocess.run([SCRIPTS / "utilities" / operation, "bookmarks", "--browser", "chrome/Profile 1"],
+                                     env=dict(os.environ, PATH=root), capture_output=True, text=True)
+                self.assertEqual(run.returncode, 7)
+                self.assertEqual(run.stdout.splitlines(), [operation, "bookmarks", "--browser", "chrome/Profile 1"])
 
     @unittest.skipUnless(shutil.which("stow"), "GNU Stow not installed")
     def test_stow_does_not_deploy_retained_zsh_plugins(self):

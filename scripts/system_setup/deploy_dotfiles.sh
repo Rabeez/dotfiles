@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Internal, write-capable setup step; called after setup_new_mac.sh --apply.
+# Internal, write-capable setup step; called by dotbackup setup 1 --apply.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

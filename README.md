@@ -9,8 +9,9 @@ Personal macOS configuration. [Set up a new Mac](docs/setup-new-mac.md), or find
 |-- custom_agent_stuff/ Shared agent manifests, skills, and helpers
 |-- scripts/
 |   |-- system_setup/   Install and deploy
-|   |-- backup_system/  Capture and restore selected state
 |   `-- utilities/      Public commands on the shell PATH
+|-- dotbackup/          Backup and recovery CLI
+|-- backups/            Saved inventories and portable snapshots
 `-- docs/               Guides and diagram sources
 ```
 
@@ -20,7 +21,7 @@ Personal macOS configuration. [Set up a new Mac](docs/setup-new-mac.md), or find
 |---|---|
 | Install or migrate a Mac | [New Mac setup](docs/setup-new-mac.md) |
 | Refresh plugins, Neovim, or Pi | [Maintenance commands](scripts/system_setup/README.md) |
-| Back up or restore packages, preferences, or projects | [Backup and restore](scripts/backup_system/README.md) |
+| Back up or restore packages, preferences, or projects | [Backup and restore](dotbackup/README.md) |
 | Open projects or switch panes | [Rex and tmux](.config/rex/README.md) |
 | Change shell startup or fix a missing pin | [Zsh](.config/zsh/README.md) |
 | Change appearance | [Theme switcher](scripts/global_theme_switcher/README.md) and [SketchyBar](.config/sketchybar/README.md) |

@@ -3,8 +3,34 @@ dotfiles_completion() {
     zstyle ':completion:*' use-cache on
     zstyle ':completion:*' cache-path ~/.zsh/cache
     zstyle ':completion:*' menu select
+    local dotbackup_completions="$HOME/.local/share/zsh/site-functions"
+    [[ ! -d "$dotbackup_completions" ]] || fpath=("$dotbackup_completions" "${fpath[@]}")
     autoload -Uz compinit
     compinit -C
+    if (( $+commands[dotbackup] )); then
+        if [[ -r "$dotbackup_completions/_dotbackup" ]]; then
+            autoload -Uz _dotbackup
+        fi
+        compdef _dotfiles_dotbackup_complete dotbackup
+        compdef _dotfiles_backup_complete backup restore
+    fi
+}
+
+_dotfiles_dotbackup_complete() {
+    # A Makefile install only links the binary. Load its completion on first use.
+    if (( ! $+functions[_dotbackup] )); then
+        local completion_script
+        completion_script=$(command dotbackup completion zsh) || return 1
+        eval "$completion_script" || return 1
+    fi
+    _dotbackup "$@"
+}
+
+_dotfiles_backup_complete() {
+    local operation="${words[1]:t}"
+    local -a words=(dotbackup "$operation" "${(@)words[2,-1]}")
+    local -i CURRENT=$(( CURRENT + 1 ))
+    _dotfiles_dotbackup_complete "$@"
 }
 
 dotfiles_vi_settings() {

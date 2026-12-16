@@ -30,3 +30,6 @@ TODO.md
 
 # Repo-only documentation and its assets.
 ^/docs
+
+^/dotbackup
+^/backups

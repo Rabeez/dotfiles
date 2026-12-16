@@ -1,0 +1,30 @@
+" Shared muscle memory from .config/nvim/lua/config/keymaps.lua.
+let mapleader='<space>'
+let maplocalleader='<space>'
+
+nnoremap x "_x
+nnoremap U <C-r>
+nnoremap <C-u> <C-u>zz
+nnoremap <C-d> <C-d>zz
+nnoremap G Gzz
+nnoremap <C-p> o<Esc>p
+nnoremap <Leader>ua ggVG
+vnoremap <lt> <lt>gv
+vnoremap > >gv
+
+nnoremap [t :bprevious<CR>
+nnoremap ]t :bnext<CR>
+nnoremap <Leader>wv :split<CR>
+nnoremap <Leader>wh :vsplit<CR>
+nnoremap <C-h> <C-w>h
+nnoremap <C-j> <C-w>j
+nnoremap <C-k> <C-w>k
+nnoremap <C-l> <C-w>l
+
+" Native Sublime equivalents for the Neovim pickers and tree.
+nnoremap <Leader>ff <D-p>
+nnoremap <Leader>fp <D-p>
+nnoremap <Leader>fg <D-F>
+nnoremap <Leader>lo <C-f12>
+nnoremap <Leader>ls <C-f12>
+nnoremap <Leader>et <C-k><C-b>

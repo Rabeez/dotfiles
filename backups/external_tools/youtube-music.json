@@ -1,0 +1,21 @@
+{
+  "options": {
+    "alwaysOnTop": false,
+    "hideMenu": false,
+    "likeButtons": "",
+    "themes": [
+      "catppuccin-mocha.css"
+    ],
+    "tray": false,
+    "trayClickPlayPause": false,
+    "usePodcastParticipantAsArtist": false
+  },
+  "plugins": {
+    "synced-lyrics": {
+      "enabled": true
+    },
+    "visualizer": {
+      "enabled": false
+    }
+  }
+}

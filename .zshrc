@@ -1,4 +1,4 @@
-# Personal macOS recipe. Run setup_new_mac.sh --apply before opening this shell.
+# Personal macOS recipe. See docs/setup-new-mac.md before opening this shell on a new Mac.
 # Keep per-pane environment here: tmux starts non-login shells.
 source "$HOME/.config/zsh/core.zsh"
 dotfiles_shell_env
