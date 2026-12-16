@@ -33,3 +33,6 @@ TODO.md
 
 ^/dotbackup
 ^/backups
+
+# Machine-local Swift Package Manager state and symlinks.
+^/\.config/swiftpm(/|$)

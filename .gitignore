@@ -103,3 +103,6 @@ __pycache__/
 
 /backups/mac_system/finder-favorites.plist
 /dotbackup/dotbackup
+
+# Machine-local Swift Package Manager state and symlinks.
+/.config/swiftpm/
