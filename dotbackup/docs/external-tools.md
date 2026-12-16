@@ -16,6 +16,8 @@ Export or import additional extension settings in the extension itself. Only rev
 
 The Homebrew group installs Obsidian; the hooks group enables its official CLI without copying vault settings. Open the synced vault and run `obsidian help`. For the separate local retrieval package, run `sh scripts/integrations/obsidian-knowledge-cli/install.sh` from the repo root, then `obsidian-note-search --setup-model` and `obsidian-knowledge-graph index` from the vault root. Vault data, credentials, models, and indexes aren't captured.
 
+The npm group installs QMD (`@tobilu/qmd`; Node 22 or newer). After the live iCloud vault has synced, run `obsidian-semantic-search refresh` to create the private local index and fetch the public embedding model. Search with `obsidian-semantic-search 'your question'`. The wrapper generates its scoped configuration from the vault exclusions; there is no settings snapshot. `youtube-history-shortlist`, also in `scripts/utilities/`, uses Node alone to read a manually exported Google Takeout `watch-history.json`. History exports and shortlists are not dotbackup inputs.
+
 ## Check recovery when adding a tool
 
 1. **Identify the install path.** Check which manifest or manual step installs the tool. On a fresh Mac, distinguish what the installer provides from what the tool needs to behave as intended.

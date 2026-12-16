@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const { createHash } = require('node:crypto');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const usage = `Usage: obsidian-semantic-search refresh
+       obsidian-semantic-search status
+       obsidian-semantic-search [--keyword | --deep] [--json | --pick] [--limit N] "question"
+
+Search the local Obsidian vault using QMD. Default: semantic passages.
+--keyword uses lexical search; --deep adds local query expansion and reranking.
+--pick lets you choose a result with fzf and open it in Obsidian on macOS.
+Set OBSIDIAN_VAULT to override the default iCloud vault path.`;
+
+function filters(root) {
+  const { userIgnoreFilters } = JSON.parse(fs.readFileSync(path.join(root, '.obsidian', 'app.json'), 'utf8'));
+  if (!Array.isArray(userIgnoreFilters)) throw Error('Missing Obsidian search exclusions; refusing to index.');
+  const literal = text => /^[\p{L}\p{N} _.'/-]+$/u.test(text);
+  return userIgnoreFilters.flatMap(rule => {
+    const match = typeof rule === 'string' && /^\/\^\(\?:([^()]+)\)\\\.md\$\/$/.exec(rule);
+    if (match) {
+      const names = match[1].split('|');
+      if (names.every(literal)) return names.map(n => [`${n.toLowerCase()}.md`, true]);
+    }
+    if (typeof rule === 'string' && literal(rule) && !rule.startsWith('/')) return [[rule.toLowerCase(), false]];
+    throw Error('An Obsidian exclusion uses unsupported syntax. No search or indexing ran; use obsidian-note-search until the wrapper is updated.');
+  });
+}
+
+function run() {
+  const args = process.argv.slice(2);
+  if (!args.length || args.includes('--help')) { console.log(usage); return; }
+  const command = args.length === 1 && ['refresh', 'status'].includes(args[0]) ? args[0] : 'search';
+  let mode = 'semantic', json = false, pick = false, limit = 8, phrase;
+  if (command === 'search') {
+    while (args.length > 1) {
+      const arg = args.shift();
+      if (arg === '--json') json = true;
+      else if (arg === '--pick') pick = true;
+      else if (arg === '--keyword') mode = 'search';
+      else if (arg === '--deep') mode = 'query';
+      else if (arg === '--limit') { limit = Number(args.shift()); if (!Number.isInteger(limit) || limit < 1 || limit > 40) throw Error('--limit must be 1–40.'); }
+      else throw Error(`Unknown option: ${arg}`);
+    }
+    if (pick && (json || process.platform !== 'darwin' || !process.stdout.isTTY)) throw Error('--pick needs an interactive Mac terminal and cannot be combined with --json.');
+    phrase = args[0]?.trim();
+    if (!phrase || phrase.startsWith('-')) throw Error('Pass a single quoted search phrase.');
+  }
+  const home = os.homedir();
+  const root = fs.realpathSync(process.env.OBSIDIAN_VAULT || path.join(home, 'Library/Mobile Documents/iCloud~md~obsidian/Documents/Obsidian Main'));
+  const state = path.join(home, '.cache', 'obsidian-qmd');
+  const configDir = path.join(state, 'config');
+  const configFile = path.join(configDir, 'index.yml');
+  const prefixes = filters(root);
+  const ignore = new Set(['AGENTS.md', 'README.md']);
+  // Reify the current case-insensitive exclusions as exact file globs. Do not copy notes.
+  const books = path.join(root, 'books');
+  const candidates = fs.readdirSync(root, { withFileTypes: true }).map(d => [d, d.name]);
+  if (fs.existsSync(books)) {
+    if (fs.lstatSync(books).isSymbolicLink()) throw Error('The books directory is a symlink; refusing to index.');
+    candidates.push(...fs.readdirSync(books, { withFileTypes: true }).map(d => [d, `books/${d.name}`]));
+  }
+  for (const [item, name] of candidates) {
+    if (!/\.md$/i.test(name) || (!item.isSymbolicLink() && !prefixes.some(([p, exact]) => exact ? name.toLowerCase() === p : name.toLowerCase().startsWith(p)))) continue;
+    if (!/^[\p{L}\p{N} _.'/-]+$/u.test(name)) throw Error('An excluded path contains unsupported glob characters; refusing to index.');
+    ignore.add(name);
+  }
+  // JSON is valid YAML. Pin the collection and local model config, never inherit global QMD config.
+  const config = JSON.stringify({ collections: { knowledge: { path: root, pattern: '*.md,books/*.md', ignore: [...ignore].sort() } } }, null, 2) + '\n';
+  const ready = path.join(state, 'ready');
+  const configDigest = () => createHash('sha256').update(fs.readFileSync(configFile)).digest('hex');
+  const marker = () => configDigest() + '\n' + config;
+  const valid = fs.existsSync(configFile) && fs.existsSync(ready) && fs.readFileSync(ready, 'utf8') === marker();
+  if (command !== 'refresh' && !valid) throw Error('Index configuration is new or changed. Run obsidian-semantic-search refresh first.');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('QMD_')));
+  Object.assign(env, { PATH: `/opt/homebrew/bin:/usr/local/bin:${env.PATH || ''}`, QMD_CONFIG_DIR: configDir, XDG_CACHE_HOME: state });
+  delete env.INDEX_PATH;
+  function qmd(argv, capture = false) {
+    const result = spawnSync('qmd', argv, { env, stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit', encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+    if (result.error) throw Error(`Could not run QMD: ${result.error.message}`);
+    if (result.status !== 0) process.exit(result.status ?? 1);
+    return result.stdout;
+  }
+  if (command === 'refresh') {
+    fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    fs.chmodSync(state, 0o700);
+    fs.rmSync(ready, { force: true });
+    fs.writeFileSync(configFile, config, { mode: 0o600 });
+    qmd(['update']);
+    fs.writeFileSync(ready, marker(), { mode: 0o600 });
+    qmd(['embed']);
+  } else {
+    if (command === 'status') qmd(['status']);
+    else {
+      // Raw vsearch can auto-expand on a weak match and pull a second model.
+      // A typed vector query keeps the default bounded to the existing embedding model.
+      const intent = phrase.replace(/\s+/g, ' ');
+      const request = mode === 'semantic' ? ['query', `vec: ${intent}`, '--no-rerank'] : [mode, intent];
+      const search = [...request, '-c', 'knowledge', '-n', String(limit), ...(json || pick ? ['--json'] : [])];
+      if (!pick) qmd(search);
+      else {
+        const matches = JSON.parse(qmd(search, true));
+        if (!matches.length) { console.error('No matching notes.'); return; }
+        const clean = s => String(s ?? '').replace(/[\x00-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
+        const input = matches.map((m, i) => `${i}\t${clean(m.title || m.file)}  —  ${clean(m.snippet).slice(0, 180)}`).join('\n');
+        const choice = spawnSync('fzf', ['--delimiter=\t', '--with-nth=2..', '--header=Enter: open in Obsidian · Esc: cancel'], {
+          env: { ...env, FZF_DEFAULT_OPTS: '', FZF_DEFAULT_OPTS_FILE: '' }, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'],
+        });
+        if (choice.error) throw Error('Install fzf (brew install fzf) to use --pick.');
+        if ([1, 130].includes(choice.status)) return;
+        if (choice.status !== 0) throw Error('The note picker did not complete.');
+        const relative = matches[Number(choice.stdout.split('\t')[0])]?.file?.match(/^qmd:\/\/knowledge\/(.+)$/)?.[1];
+        if (!relative) throw Error('QMD did not return a vault-relative path.');
+        const raw = path.join(root, relative);
+        const target = fs.realpathSync(fs.existsSync(raw) ? raw : path.join(root, decodeURI(relative)));
+        if (!target.startsWith(`${root}${path.sep}`) || !/\.md$/i.test(target)) throw Error('The result is outside the vault.');
+        const opened = spawnSync('/usr/bin/open', [`obsidian://open?path=${encodeURIComponent(target)}`], { stdio: 'inherit' });
+        if (opened.status !== 0) throw Error('Could not open the note in Obsidian.');
+      }
+    }
+  }
+}
+
+try { run(); } catch (error) { console.error(error.message); process.exitCode = 1; }

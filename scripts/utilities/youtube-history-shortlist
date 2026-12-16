@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('node:fs');
+const usage = `Usage: youtube-history-shortlist [--json | --markdown] [--limit N] watch-history.json [term ...]
+
+Read an extracted Google Takeout YouTube watch-history.json locally. Terms use OR;
+quote multi-word phrases. Without terms, list recent videos. Default limit: 25.
+Prints to stdout; never contacts Google or edits the vault.`;
+
+function field(value) {
+  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '';
+}
+function videoId(raw) {
+  try {
+    const url = new URL(raw);
+    if (!['https:', 'http:'].includes(url.protocol)) return;
+    const host = url.hostname.toLowerCase();
+    const id = host === 'youtu.be' ? url.pathname.slice(1)
+      : ['www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube.com'].includes(host)
+        ? url.pathname === '/watch' ? url.searchParams.get('v') : /^\/(?:shorts|live)\/([^/]+)\/?$/.exec(url.pathname)?.[1]
+        : undefined;
+    if (/^[\w-]{11}$/.test(id || '')) return id;
+  } catch { /* malformed or missing URL */ }
+}
+function md(value) { return value.replace(/[\\`*_{}\[\]<>()!|]/g, '\\$&'); }
+
+function run() {
+  const args = process.argv.slice(2);
+  if (!args.length || args.includes('--help')) { console.log(usage); return; }
+  let format = 'text', limit = 25;
+  while (args[0]?.startsWith('--')) {
+    const arg = args.shift();
+    if (arg === '--json') format = 'json';
+    else if (arg === '--markdown') format = 'markdown';
+    else if (arg === '--limit') { limit = Number(args.shift()); if (!Number.isInteger(limit) || limit < 1 || limit > 10000) throw Error('--limit must be 1–10000.'); }
+    else throw Error(`Unknown option: ${arg}`);
+  }
+  const input = args.shift();
+  if (!input) throw Error('Pass the extracted watch-history.json file.');
+  const terms = args.map(term => term.trim().toLowerCase()).filter(Boolean);
+  const data = JSON.parse(fs.readFileSync(input, 'utf8').replace(/^\uFEFF/, ''));
+  if (!Array.isArray(data)) throw Error('Expected a Google Takeout watch history JSON array.');
+  const videos = new Map();
+  let skipped = 0;
+  for (const row of data) {
+    const id = videoId(row?.titleUrl);
+    if (!id) { skipped++; continue; }
+    const url = `https://www.youtube.com/watch?v=${id}`;
+    const rawTitle = field(row.title).replace(/^Watched\s+/i, '');
+    const title = /^https?:\/\//i.test(rawTitle) || !rawTitle ? '' : rawTitle;
+    const channel = field(Array.isArray(row.subtitles) ? row.subtitles.find(s => s?.name)?.name : '');
+    const time = Date.parse(row.time);
+    const previous = videos.get(id);
+    const newer = !previous || (Number.isFinite(time) && (!Number.isFinite(previous.time) || time > previous.time));
+    videos.set(id, {
+      title: newer ? title || previous?.title || '' : previous.title || title,
+      channel: newer ? channel || previous?.channel || '' : previous.channel || channel,
+      url, time: newer ? time : previous.time, viewsInExport: (previous?.viewsInExport || 0) + 1,
+    });
+  }
+  const results = [...videos.values()].map(({ time, ...v }) => ({
+    ...v, lastWatched: Number.isFinite(time) ? new Date(time).toISOString() : null,
+    rank: terms.filter(term => `${v.title}\n${v.channel}`.toLowerCase().includes(term)).length,
+  })).filter(v => !terms.length || v.rank > 0).sort((a, b) => b.rank - a.rank || (b.lastWatched || '').localeCompare(a.lastWatched || ''));
+  const top = results.slice(0, limit).map(({ rank, ...v }) => v);
+  if (format === 'json') console.log(JSON.stringify(top, null, 2));
+  else for (const v of top) {
+    const title = v.title || 'Title unavailable';
+    if (format === 'markdown') console.log(`- [ ] [${md(title)}](${v.url})${v.channel ? ` — ${md(v.channel)}` : ''}`);
+    else console.log(`${v.lastWatched?.slice(0, 10) || 'Unknown date'}  ${title}${v.channel ? ` — ${v.channel}` : ''}\n            ${v.url}`);
+  }
+  console.error(`${top.length} shown / ${results.length} matches / ${videos.size} unique videos; ${skipped} events without a supported video URL.`);
+}
+try { run(); } catch (error) { console.error(error.message); process.exitCode = 1; }
