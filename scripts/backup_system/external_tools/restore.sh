@@ -17,6 +17,21 @@ source "$SCRIPTS_DIR/lib/log.sh"
 source "$SCRIPTS_DIR/lib/checks.sh"
 source "$SCRIPT_DIR/node_packages.sh"
 
+helium_snapshot="$BACKUPS_DIR/net.imput.helium.plist"
+macos=false
+restore_helium=false
+restore_pane=false
+if [[ $(uname -s) == Darwin ]]; then
+	macos=true
+	if grep -Eq '^[[:space:]]*cask "(colemei/pane/)?pane"([[:space:],]|$)' "$BACKUPS_DIR/Brewfile" 2>/dev/null; then
+		restore_pane=true
+	fi
+	if [[ -f "$helium_snapshot" ]] &&
+		grep -Eq '^[[:space:]]*cask "helium-browser"([[:space:],]|$)' "$BACKUPS_DIR/Brewfile" 2>/dev/null; then
+		restore_helium=true
+	fi
+fi
+
 if ! $APPLY; then
 	# shellcheck source=scripts/backup_system/lib/preview.sh
 	source "$SCRIPT_DIR/../lib/preview.sh"
@@ -29,17 +44,35 @@ if ! $APPLY; then
 	for hook in "$SCRIPT_DIR"/post_install/*.sh; do
 		[[ -f "$hook" ]] && preview_bullets "${hook##*/}"
 	done
+	if $macos && [[ -f "$BACKUPS_DIR/app-quarantine.json" ]]; then
+		preview_bullets 'Apply saved build-specific quarantine exceptions from app-quarantine.json'
+	fi
 	printf '\n'
 	preview_heading 'Repository-owned npm packages (when listed in NPMfile)'
 	for installer in "$SCRIPT_DIR"/local-npm/*/install.sh; do
 		[[ -f "$installer" ]] && preview_bullets "$(basename "$(dirname "$installer")")"
 	done
-	preview_footer 'Applying installs packages and runs hooks. Miscfile entries are manual.' 'restore external_tools --apply'
+	printf '\n'
+	preview_heading 'App settings'
+	if $macos; then
+		if $restore_helium; then
+			preview_bullets 'Helium: applies saved settings (quit Helium first; extension installs and native imports are manual)'
+		else
+			preview_bullets 'Helium: skipped (requires a saved snapshot and the cask in Brewfile)'
+		fi
+		if $restore_pane; then
+			preview_bullets 'Pane: links the tracked Catppuccin theme and selects System appearance (quit Pane first)'
+		fi
+		preview_bullets 'Rex: manual (.config/rex/README.md)' 'Sublime Text: manual (.config/sublime-text/README.md)'
+	else
+		preview_bullets 'Skipped: portable app settings are macOS only'
+	fi
+	preview_footer 'Applying installs packages, runs setup hooks, and applies any automatic app settings listed above. Miscfile entries are manual.' 'restore external_tools --apply'
 	exit 0
 fi
 require_cmd gum
 source "$SCRIPT_DIR/inventory.sh"
-log_header 'External Tools Restore' 'Installing from saved manifests'
+log_header 'Homebrew and setup hooks' 'Installing from Brewfile'
 export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"
 export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$PNPM_HOME:$PATH"
 
@@ -48,6 +81,14 @@ if has_entries "$BACKUPS_DIR/Brewfile"; then
 	require_cmd brew
 	brew bundle install --no-upgrade --file="$BACKUPS_DIR/Brewfile" || {
 		log_error 'Homebrew bundle failed; stopping before language package installs.'
+		exit 1
+	}
+fi
+
+if $macos && [[ -f "$BACKUPS_DIR/app-quarantine.json" ]]; then
+	require_cmd python3
+	python3 "$SCRIPT_DIR/app-quarantine.py" restore --apply || {
+		log_error 'App quarantine hook failed; stopping before app settings and language packages.'
 		exit 1
 	}
 fi
@@ -72,6 +113,31 @@ if grep -Eq '^[[:space:]]*cask "obsidian"([[:space:],]|$)' "$BACKUPS_DIR/Brewfil
 	}
 fi
 
+log_header 'App settings' 'Restoring portable macOS settings'
+if $macos; then
+	if $restore_pane; then
+		require_cmd python3
+		python3 "$SCRIPT_DIR/pane.py" --apply || {
+			log_error 'Pane theme setup failed; stopping before language package installs.'
+			exit 1
+		}
+	fi
+	if $restore_helium; then
+		require_cmd python3
+		log_info 'Applying saved Helium settings.'
+		python3 "$SCRIPT_DIR/helium.py" bootstrap --apply || {
+			log_error 'Helium settings restore failed; stopping before language package installs.'
+			exit 1
+		}
+	else
+		log_info 'Skipped Helium: requires a saved snapshot and the cask in Brewfile.'
+	fi
+	log_info 'Rex and Sublime Text settings are not applied here. See .config/rex/README.md and .config/sublime-text/README.md.'
+else
+	log_info 'Skipped app settings restore: macOS only.'
+fi
+
+log_header 'Language packages' 'Installing from saved manifests'
 pairs=(cargo:Cargofile go:Gofile uv:UVfile npm:NPMfile pnpm:PNPMfile yarn:Yarnfile bun:Bunfile)
 work=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$work"' EXIT

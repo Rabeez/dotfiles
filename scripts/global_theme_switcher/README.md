@@ -8,9 +8,11 @@ Use **Global Theme Toggle** in the Rex command palette or `prefix + T` in tmux. 
 
 Use `light` for Catppuccin Latte; `dark` selects Mocha. Each mode sets a [bundled Unicat wallpaper](wallpapers/README.md).
 
+[Set up Helium to follow macOS appearance](desktop/README.md#helium) with the official Catppuccin Latte and Mocha themes. It switches the browser frame, toolbar, and New Tab without a restart or a separate command.
+
 ```text
 Rex / tmux / CLI -> set-theme.sh
-                    |-- macOS appearance -> Ghostty follows system
+                    |-- macOS appearance -> Ghostty and Helium follow system
                     |-- tool palettes -> reload running SketchyBar
                     `-- publish mode last -> Zsh refreshes at next prompt
 ```

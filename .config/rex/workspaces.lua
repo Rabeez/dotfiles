@@ -1,6 +1,7 @@
 -- Native Rex UI for the tmux/sesh workflows. No terminal popup or tmux needed.
 local M = {}
 local home = os.getenv("HOME")
+local saved_projects = dofile(home .. "/.config/rex/saved-projects.lua")
 
 -- Remember the last selected session and its predecessor per app client.
 -- Rex exposes no UI-selection event: a sidebar click is visible to this code
@@ -199,68 +200,39 @@ function M.session_items(ctx)
   return items
 end
 
+local function directory_key(path)
+  local trimmed = path:gsub("/+$", "")
+  return trimmed ~= "" and trimmed or "/"
+end
+
 function M.project_items()
-  local items, seen = {}, {}
+  local items, seen, saved = {}, {}, {}
   local function add(item)
-    if #items >= 2000 then return end
-    items[#items + 1] = item
+    if #items < 2000 then items[#items + 1] = item end
   end
 
-  -- Path rows come first so filtering a project name opens that directory
-  -- even when a session with the same name already exists. Session rows
-  -- remain available below for direct switching; ctrl+a>w is the main switcher.
-
-  -- Named sesh.toml entries are the saved-session rows in sesh/gum pickers.
-  local curated = exec_lines({ "python3", "-c", [[
-import os, sys, tomllib
-try:
-    with open(os.path.expanduser("~/.config/sesh/sesh.toml"), "rb") as fh:
-        data = tomllib.load(fh)
-except Exception:
-    sys.exit(0)
-for s in data.get("session", []):
-    path, name = s.get("path"), s.get("name")
-    if not path or not name:
-        continue
-    p = os.path.abspath(os.path.expanduser(path))
-    if os.path.isdir(p):
-        print(f"curated\t{name}\t{p}")
-]] })
-  for _, line in ipairs(curated) do
-    local label, path = line:match("^curated\t(.-)\t(.+)$")
-    if label and path and not seen[path] then
+  for i, project in ipairs(saved_projects) do
+    local path = project.path:gsub("^~/", function() return home .. "/" end)
+    path = directory_key(path)
+    if checked(rex.exec({ "/bin/test", "-d", path })).ok then
+      local id = "saved:" .. i
       seen[path] = true
-      add({
-        id = "path:" .. path, title = label, subtitle = short(path),
-        detail = "saved", icon = "star",
-      })
+      saved[id] = { path = path, name = project.name, startup_command = project.startup_command }
+      add({ id = id, title = project.name, subtitle = short(path), detail = "saved", icon = "star" })
     end
   end
 
-  -- Everything else from zoxide is an ordinary directory: folder icon.
   for _, path in ipairs(exec_lines({ "zoxide", "query", "-l" })) do
-    if not seen[path] then
-      seen[path] = true
+    local key = directory_key(path)
+    if not seen[key] then
+      seen[key] = true
       add({
-        id = "path:" .. path, title = path:match("([^/]+)/*$") or path,
-        subtitle = short(path), detail = "directory", icon = "folder",
+        id = "path:" .. key, title = key:match("([^/]+)$") or key,
+        subtitle = short(key), detail = "directory", icon = "folder",
       })
     end
   end
-
-  -- Open Rex sessions look like tmux sessions in the tmux picker.
-  for _, session in ipairs(M.sessions()) do
-    local blocks = M.blocks(session.session_id)
-    local dir
-    for _, block in ipairs(blocks) do
-      dir = dir or cwd_of(process(session.session_id, block.block_id))
-    end
-    add({
-      id = "session:" .. session.session_id, title = session.label,
-      subtitle = short(dir), detail = "session", icon = "terminal",
-    })
-  end
-  return items
+  return items, saved
 end
 
 function M.agent_items()
@@ -333,20 +305,33 @@ function M.last_workspace(ctx)
   return { reversed = false }
 end
 
-function M.open_project(path, label, opts)
-  -- Session labels always come from the directory name, matching the tmux
-  -- picker's basename-based naming.
-  local base = path:match("([^/]+)/*$") or label or path
-  if not (opts and opts.new_session) then
-    -- Reuse a session by actual directory, not a potentially ambiguous basename.
-    for _, session in ipairs(M.sessions()) do
-      for _, block in ipairs(M.blocks(session.session_id)) do
-        if cwd_of(process(session.session_id, block.block_id)) == path then
-          select_session(session.session_id, block.window_id, opts and opts.ctx)
-          return { session_id = session.session_id, reused = true }
-        end
+local function project_sessions(path)
+  local target, matches = directory_key(path), {}
+  for _, session in ipairs(M.sessions()) do
+    for _, block in ipairs(M.blocks(session.session_id)) do
+      local dir = cwd_of(process(session.session_id, block.block_id))
+      if dir and directory_key(dir) == target then
+        matches[#matches + 1] = {
+          id = session.session_id, label = session.label, window_id = block.window_id,
+        }
+        break
       end
     end
+  end
+  return matches
+end
+
+local function reuse_project(match, ctx)
+  select_session(match.id, match.window_id, ctx)
+  return { session_id = match.id, reused = true }
+end
+
+function M.open_project(path, label, opts)
+  -- Saved projects use their manifest names; ordinary directories use the basename.
+  local base = label or path:match("([^/]+)/*$") or path
+  if not (opts and opts.new_session) then
+    local match = project_sessions(path)[1]
+    if match then return reuse_project(match, opts and opts.ctx) end
   end
   local name = base
   if opts and opts.new_session then
@@ -406,18 +391,42 @@ function M.setup()
   rex.action{
     name = "pick_project", title = "Open Project",
     run = function(ctx)
+      local items, saved = M.project_items()
       local id = rex.ui.pick{
-        title = "Open Project", placeholder = "Filter sessions, saved sesh entries and zoxide projects",
-        items = M.project_items(),
+        title = "Open Project", placeholder = "Filter saved projects and zoxide directories",
+        items = items,
       }
       if not id then return end
-      local session_id = id:match("^session:(.+)$")
-      if session_id then
-        select_session(session_id, nil, ctx)
-        return { session_id = session_id, reused = true }
+      local project = saved[id]
+      local path = project and project.path or id:match("^path:(.+)$")
+      if not path then return end
+      local matches = project_sessions(path)
+      if #matches > 0 then
+        local choices = {}
+        for _, match in ipairs(matches) do
+          local item = { id = "switch:" .. match.id, title = "Switch to " .. match.label, icon = "terminal" }
+          if ctx and match.id == ctx.session_id then
+            item.detail = "current session"
+            table.insert(choices, 1, item)
+          else
+            choices[#choices + 1] = item
+          end
+        end
+        choices[#choices + 1] = { id = "new", title = "Create new session", icon = "folder" }
+        local choice = rex.ui.pick{ title = "Project Already Open: " .. short(path), items = choices }
+        if choice ~= "new" then
+          for _, match in ipairs(matches) do
+            if choice == "switch:" .. match.id then return reuse_project(match, ctx) end
+          end
+          return -- Escape leaves the current session alone.
+        end
       end
-      local path = id:match("^path:(.+)$")
-      if path then return M.open_project(path, nil, { new_session = true, ctx = ctx }) end
+      local command
+      if project and project.startup_command then
+        -- Run trusted manifest code with normal Zsh startup, then leave a prompt.
+        command = { "/bin/zsh", "-ilc", 'eval "$1"\nexec /bin/zsh -il', "rex-saved-project", project.startup_command }
+      end
+      return M.open_project(path, project and project.name, { new_session = true, ctx = ctx, command = command })
     end,
   }
   rex.action{

@@ -122,6 +122,27 @@ vim.api.nvim_create_user_command("QfSort", function()
   vim.fn.setqflist(qf, "r")
 end, { desc = "Sort QF list by fname,line" })
 
+vim.api.nvim_create_user_command("CloseOtherFileBuffers", function()
+  local current = vim.api.nvim_get_current_buf()
+  local skipped = 0
+  require("snacks.bufdelete").delete({
+    filter = function(buf)
+      local opts = vim.bo[buf]
+      if buf == current or not opts.buflisted or opts.buftype ~= "" or vim.api.nvim_buf_get_name(buf) == "" then
+        return false
+      end
+      if opts.modified then
+        skipped = skipped + 1
+        return false
+      end
+      return true
+    end,
+  })
+  if skipped > 0 then
+    vim.notify(("Kept %d file buffer(s) with unsaved changes"):format(skipped), vim.log.levels.WARN)
+  end
+end, { desc = "Close other file buffers without discarding changes or closing splits" })
+
 vim.api.nvim_create_user_command("ToggleWrap", function()
   vim.wo.wrap = not vim.wo.wrap
 end, { desc = "Toggle soft linewraps" })

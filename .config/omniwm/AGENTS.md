@@ -11,9 +11,16 @@
 ## Status indicator
 
 - Keep `status-indicator` first in the trailing group after the Hidden Bar ellipsis. Render one hover surface with the shared bar padding, small gaps between glyphs, and no click actions. Keep a small leading inset to balance the last glyph’s trailing space. With no visible states, return a zero-sized element without hover.
-- Annotate and Windscribe are absent when their GUI app is not running. Use 50% foreground while idle, Catppuccin blue while Annotate's screen-sized annotation overlay is visible (regardless of the optional whiteboard or blackboard background), and Catppuccin green for an established Windscribe VPN connection. The read-only provider observes the overlay, Windscribe's bundled `status` CLI, and KeepBusy's live PID markers. KeepBusy uses one orange glyph and a trailing space in this group, not a separate button.
+- Only show Annotate and VPN indicators when their GUI apps are running. Use 50% foreground while idle, blue while Annotate’s screen-sized overlay is visible, and green when either running VPN is connected. Check Windscribe through its bundled `status` CLI and Proton VPN through its exact VPN service in `scutil --nc list`; don’t count unrelated tunnels. KeepBusy uses one orange glyph and a trailing space, not a separate button.
 
-- Use one multiline tooltip on the shared hover surface. Start with `Status Indicators`, then show `vpn: on` or `vpn: off`, `annotation running`, and `system kept on` only when their corresponding glyphs are visible. When adding indicators, add their tooltip lines alongside their visibility rules; don’t add per-icon hover targets.
+- Use one multiline tooltip on the shared hover surface. Start with `Status Indicators`, then show `vpn: on` or `vpn: off` with the running VPN app names, `annotation running`, and `system kept on` only when their corresponding glyphs are visible. When adding indicators, add their tooltip lines alongside their visibility rules; don’t add per-icon hover targets.
+
+## Local data widgets
+
+- Battery shows one separate bolt on AC power, green only while charging. Preserve the native battery-details popout.
+- Weather uses CoreLocationCLI (with macOS Location Services permission) and Open-Meteo. Keep the last good reading on failure, mark it with a yellow warning, and retry on the normal 30-minute cadence. A click refreshes immediately; show the yellow spinner during the fetch and coalesce clicks during an in-flight request. Brew checks at startup and every 10 hours without running `brew update`; a failed startup check gets one retry after 10 minutes or sooner if clicked. A click checks immediately and shows the same yellow spinner as weather. Cache their last good results outside the repo under `~/Library/Caches/local-omniwm/`.
+- Edit the JSON array in `shell/widgets/analog-world-clock/locations.luau` to set the clocks. Each entry contains only `city` and `country`. The sibling `fetch_global_time.sh --manifest` resolves region and IANA timezone through Open-Meteo and caches the metadata outside the repo. The native popup invokes that script asynchronously on click, then uses local time to keep the resolved clocks current. An empty array disables all cities without hiding the widget. Read fresh local time when the popup opens and sort by the current signed UTC offset, not by manifest order or offset text. Keep three columns, with as many rows as needed.
+- OmniShell requires per-Mac approval for provider programs in Settings → Network & Permissions → Programs. Test startup, denied or missing dependencies, stale cache recovery, shared hover, and the world-clock popout; a loaded widget is not proof its provider is running.
 
 ## Hidden Bar verification checklist
 

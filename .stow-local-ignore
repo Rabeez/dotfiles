@@ -15,6 +15,7 @@ custom_agent_stuff
 raycast_scripts
 docs
 .ruff_cache
+TODO.md
 
 # Playwright MCP output is local runtime state, not a deployable config.
 ^/\.playwright-mcp(/|$)

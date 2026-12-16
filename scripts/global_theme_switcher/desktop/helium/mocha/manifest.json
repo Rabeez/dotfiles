@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Catppuccin Mocha for Helium",
+  "version": "1.0.0",
+  "theme": {
+    "colors": {
+      "frame": [24, 24, 37],
+      "frame_inactive": [24, 24, 37],
+      "toolbar": [30, 30, 46],
+      "toolbar_text": [205, 214, 244],
+      "toolbar_button_icon": [205, 214, 244],
+      "bookmark_text": [205, 214, 244],
+      "tab_text": [205, 214, 244],
+      "tab_background_text": [186, 194, 222],
+      "tab_background_text_inactive": [186, 194, 222],
+      "omnibox_background": [30, 30, 46],
+      "omnibox_text": [205, 214, 244],
+      "ntp_background": [30, 30, 46],
+      "ntp_text": [205, 214, 244],
+      "ntp_link": [203, 166, 247]
+    }
+  }
+}

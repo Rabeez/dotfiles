@@ -6,6 +6,10 @@ Backblaze is separate from [Mac setup](../../../docs/setup-new-mac.md). This is 
 
 Install gum, rclone, and jq. Configure a native B2 rclone remote named `backblaze-main` with a B2 application key. Use list/read access for recovery and write access for backup; the workflow doesn't need to delete objects. Put `backblaze-main:YOUR-BUCKET/your-prefix` in the ignored `destination.local` beside these scripts, or set `DOTFILES_B2_DEST`. Use a bucket **and** prefix; a whole bucket is rejected.
 
+## Share the bucket with bookmarks
+
+On this Mac, Programming uses `Programming/` in `main-bucket-for-lifetime`. [Bookmark backup and Floccus](../bookmarks/README.md) use only `Bookmarks/live/helium.xbel` in that same bucket, with separate scoped keys. Keep `DOTFILES_B2_DEST` under `Programming/`: the script refuses a bucket root but does not reject other prefixes. The Programming preview may count both workloads in its bucket-wide storage estimate; transfers still target only the configured prefix. Don't apply bucket-wide lifecycle cleanup: it can remove versions both workflows need for recovery.
+
 ## Recover to a separate directory
 
 Preview available data and local free space:

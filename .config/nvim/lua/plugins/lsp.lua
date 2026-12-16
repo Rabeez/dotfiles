@@ -301,7 +301,7 @@ return {
               format = diag_format,
             })
           end, { buf = event.buf, desc = "LSP: Open hover panel for [e]rror/diagnostic under cursor" })
-          vim.keymap.set({ "n", "i" }, "<C-h>", function()
+          vim.keymap.set({ "n", "i" }, "<C-s>", function()
             vim.lsp.buf.signature_help({ border = "rounded" })
           end, { buf = event.buf, desc = "LSP: Signature [h]elp" })
 

@@ -34,7 +34,9 @@ for _, key in ipairs({ "y", "v", "ctrl+v", "ctrl+u", "ctrl+d", "w", "b", "g", "s
   assert(bindings[key].action == "client.key.forward", "base terminal key changed: " .. key)
 end
 assert(bindings["cmd+l"].action == "last_workspace", "Cmd-L must use the same last-session toggle as the tmux alias")
-assert(bindings["ctrl+s"].action == "client.tab_style.toggle", "toolbar shortcut must remain intact")
+assert(bindings["cmd+s"].action == "client.sidebar.toggle", "Cmd-S must toggle the sidebar")
+assert(bindings["ctrl+s"].action == "client.key.forward", "Ctrl-S must reach Neovim")
+assert(bindings["ctrl+alt+s"].action == "client.tab_style.toggle", "keep the separate toolbar shortcut")
 assert(bindings["ctrl+h"].action == "nav_left_or_nvim", "Neovim pass-through must remain intact")
 local selected
 mock.call = function(method, args)

@@ -28,6 +28,11 @@ header() {
 usage() {
 	header "Dotfiles $action" 'Choose a target'
 	printf 'Usage: %s <mac_system|external_tools|programming_data> [--preview | --apply]\n' "$operation"
+	if [[ "$operation" == backup ]]; then
+		printf '       backup bookmarks [--preview | --apply] [--browser SOURCE] [--force-browser]\n'
+	else
+		printf '       restore bookmarks [--preview | --apply] [--version ID]\n'
+	fi
 	printf 'Previews by default. Programming data also requires a Backblaze destination.\n'
 }
 
@@ -55,6 +60,15 @@ external_tools)
 	label='External Tools'
 	;;
 programming_data) target=programming_data ;;
+bookmarks)
+	shift
+	node_prefix="$(brew --prefix node 2>/dev/null || true)"
+	if [[ -z "$node_prefix" || ! -x "$node_prefix/bin/node" ]]; then
+		printf 'Install Homebrew node or restore external_tools to use bookmark backup or recovery.\n' >&2
+		exit 1
+	fi
+	exec "$node_prefix/bin/node" "$root/bookmarks/backup.mjs" "$operation" "$@"
+	;;
 *) invalid 'Choose a valid backup target.' ;;
 esac
 shift

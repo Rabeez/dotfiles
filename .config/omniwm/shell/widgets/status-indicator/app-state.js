@@ -6,6 +6,7 @@ ObjC.bindFunction("CGWindowListCopyWindowInfo", ["id", ["unsigned int", "unsigne
 const annotateID = "com.epilande.Annotate";
 const annotate = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(annotateID);
 const windscribe = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.windscribe.client");
+const proton = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("ch.protonvpn.mac");
 let overlay = false;
 if (Number(annotate.count) > 0) {
     const pid = Number(annotate.firstObject.processIdentifier);
@@ -21,4 +22,5 @@ if (Number(annotate.count) > 0) {
                 Math.abs(Width - b.size.width) <= 2 && Math.abs(Height - b.size.height) <= 2;
         }));
 }
-JSON.stringify({ annotate: Number(annotate.count) > 0, overlay, windscribe: Number(windscribe.count) > 0 });
+JSON.stringify({ annotate: Number(annotate.count) > 0, overlay, windscribe: Number(windscribe.count) > 0,
+    proton: Number(proton.count) > 0 });

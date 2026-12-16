@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vicinaehq/vicinae/refs/tags/v0.31.0/extra/schemas/extension.json",
+  "name": "local-pane-notes",
+  "version": "1.0.0",
+  "title": "Pane Notes",
+  "description": "Resume your last note in Pane.",
+  "icon": "icon.svg",
+  "author": "rabeezriaz",
+  "license": "MIT",
+  "platforms": ["macOS"],
+  "commands": [{
+    "name": "continue-note",
+    "title": "Continue Note",
+    "description": "Reopen Pane at your last note and caret position.",
+    "mode": "no-view",
+    "keywords": ["notes", "pane", "scratchpad"]
+  }],
+  "scripts": {
+    "build": "vici build",
+    "dev": "vici develop",
+    "check": "tsc"
+  },
+  "dependencies": { "@vicinae/api": "0.31.0" }
+}

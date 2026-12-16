@@ -12,7 +12,7 @@ STATUS_DIR = Path.home() / "Library/Caches/keepbusy/active"
 POLL_SECONDS = 3
 WIND_SCRIBE = Path("/Applications/Windscribe.app/Contents/MacOS/windscribe-cli")
 APP_PROBE = Path(__file__).with_name("app-state.js")
-FLAGS = ("annotate", "overlay", "windscribe", "connected", "keepbusy")
+FLAGS = ("annotate", "overlay", "windscribe", "proton", "connected", "keepbusy")
 
 
 def keepbusy_active() -> bool:
@@ -73,6 +73,13 @@ def read_flags() -> dict[str, bool]:
     if flags["windscribe"]:
         status = local_output([str(WIND_SCRIBE), "status"])
         flags["connected"] = bool(re.search(r"^Connection:\s*Connected to ", status, re.MULTILINE))
+    if flags["proton"] and not flags["connected"]:
+        services = local_output(["/usr/sbin/scutil", "--nc", "list"])
+        flags["connected"] = any(
+            re.match(r"^\s*\*?\s*\(Connected\)\s", line)
+            and line.rstrip().endswith("[VPN:ch.protonvpn.mac]")
+            for line in services.splitlines()
+        )
     flags["keepbusy"] = keepbusy_active()
     return flags
 

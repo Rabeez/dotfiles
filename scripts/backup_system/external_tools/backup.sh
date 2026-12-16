@@ -8,6 +8,7 @@ backup_parse_mode "$@"
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 BACKUPS_DIR="$SCRIPT_DIR/backups"
 REX_CONFIG="$SCRIPTS_DIR/../.config/rex"
+SUBLIME_CONFIG="$SCRIPTS_DIR/../.config/sublime-text"
 
 # shellcheck source=scripts/lib/homebrew_path.sh
 source "$SCRIPTS_DIR/lib/homebrew_path.sh"
@@ -21,17 +22,21 @@ source "$SCRIPT_DIR/node_packages.sh"
 if ! $APPLY; then
 	# shellcheck source=scripts/backup_system/lib/preview.sh
 	source "$SCRIPT_DIR/../lib/preview.sh"
-	preview_heading 'Package records to refresh'
-	preview_bullets 'Homebrew, Cargo, Go, uv, and global JavaScript manifests' 'Untracked app and CLI report'
-	printf '\nDestination: %s\n' "$BACKUPS_DIR"
-	printf '\nRex preferences (macOS, when present): .config/rex/preferences.json\n'
-	preview_footer 'Applying refreshes the package records and the Rex snapshot.' 'backup external_tools --apply'
+	preview_heading 'Package inventory'
+	preview_bullets 'Homebrew, Cargo, Go, uv, and global JavaScript manifests' 'Untracked app and CLI report' 'macOS Gatekeeper audit → app-quarantine.json (no app changes)'
+	printf '\nDestination: %s\n\n' "$BACKUPS_DIR"
+	preview_heading 'App settings (macOS, when present)'
+	preview_bullets 'Rex preferences → .config/rex/preferences.json' \
+		'Sublime Text settings → .config/sublime-text/' \
+		"Helium settings → $BACKUPS_DIR/net.imput.helium.plist; validates saved native exports in backups/helium-exports/"
+	preview_footer 'Applying refreshes the package records and portable app settings.' 'backup external_tools --apply'
 	exit 0
 fi
 
 require_cmd gum
 
-log_header "External Tools Backup" "Dumping package lists to $BACKUPS_DIR"
+log_header 'Package inventory' 'Capturing package manifests'
+log_info "Destination: $BACKUPS_DIR"
 
 mkdir -p "$BACKUPS_DIR" || exit 1
 
@@ -83,14 +88,37 @@ for pair in npm:NPMfile pnpm:PNPMfile yarn:Yarnfile bun:Bunfile; do
 	capture "${pair#*:}" "$manager" manifest "$manager"
 done
 
+log_info "Package manifest capture: $capture_failed failed."
+
 if [[ $(uname -s) == Darwin ]]; then
-	if ! check_cmd python3; then
-		log_error 'Python 3 is required to capture Rex preferences; keeping the snapshot unchanged.'
-		((capture_failed += 1))
-	elif ! python3 "$REX_CONFIG/preferences.py" capture --apply --if-present; then
-		log_error 'Could not capture Rex preferences; keeping the previous snapshot.'
+	log_header 'App quarantine' 'Checking installed applications without launching them'
+	if ! check_cmd python3 || ! python3 "$SCRIPT_DIR/app-quarantine.py" capture --apply; then
+		log_error 'Quarantine audit failed; keeping the previous exception inventory.'
 		((capture_failed += 1))
 	fi
+fi
+
+app_capture_failed=0
+log_header 'App settings' 'Capturing portable macOS settings'
+if [[ $(uname -s) != Darwin ]]; then
+	log_info 'Skipped app settings capture: macOS only.'
+elif ! check_cmd python3; then
+	log_error 'Python 3 is required to capture app settings; keeping the snapshots unchanged.'
+	((app_capture_failed += 1))
+else
+	capture_app() {
+		local app="$1" helper="$2"
+		shift 2
+		log_info "Checking $app for settings to capture."
+		if ! python3 "$helper" capture --apply "$@"; then
+			log_error "Could not finish capturing $app settings."
+			((app_capture_failed += 1))
+		fi
+	}
+	capture_app Rex "$REX_CONFIG/preferences.py" --if-present
+	capture_app 'Sublime Text' "$SUBLIME_CONFIG/sync_settings.py" --if-present
+	capture_app Helium "$SCRIPT_DIR/helium.py" --if-present
+	log_info "App settings capture: $app_capture_failed failed."
 fi
 
 # =============================================================================
@@ -279,5 +307,5 @@ else
 	log_info "All detected apps/tools are tracked — nothing untracked found."
 fi
 
-log_info "Capture complete: $capture_failed failed. The untracked report is advisory."
-((capture_failed == 0))
+log_info "Capture complete: $capture_failed inventory/report failures; $app_capture_failed app settings failures. Untracked items are advisory."
+((capture_failed == 0 && app_capture_failed == 0))

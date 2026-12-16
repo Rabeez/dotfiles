@@ -1,7 +1,7 @@
 tap "aerobounce/tap"
 tap "arl/arl"
 tap "buo/cask-upgrade"
-tap "d12frosted/emacs-plus"
+tap "colemei/pane", "https://github.com/ColeMei/homebrew-pane"
 tap "eth-p/software"
 tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae"
 tap "fsouza/prettierd"
@@ -11,7 +11,9 @@ tap "jstkdng/programs"
 tap "nijingzhe/termpdf", "https://github.com/NiJingzhe/homebrew-termpdf"
 tap "nikitabobko/tap"
 tap "oven-sh/bun"
+tap "pear-devs/pear", trusted: { casks: ["pear-desktop"] }
 tap "romkatv/powerlevel10k"
+tap "scriptscat/tap"
 tap "th-ch/youtube-music"
 # Aquarium animation in ASCII art
 brew "asciiquarium"
@@ -113,6 +115,8 @@ brew "lazygit"
 brew "less"
 # JIT library for the GNU compiler collection
 brew "libgccjit"
+# C XSLT library for GNOME
+brew "libxslt"
 # Just-In-Time Compiler (JIT) for the Lua programming language
 brew "luajit"
 # Package manager for the Lua programming language
@@ -245,6 +249,8 @@ cask "android-studio"
 cask "betterdisplay"
 # E-books management software
 cask "calibre"
+# Prints location information from CoreLocation
+cask "corelocationcli"
 # Voice and text chat software
 cask "discord"
 # Cascadia Code patched with Nerd Fonts developer icons
@@ -265,6 +271,8 @@ cask "github"
 cask "google-chrome"
 # Web browser
 cask "google-chrome@canary"
+# Chromium-based web browser
+cask "helium-browser"
 # Free and open-source media player
 cask "iina"
 # Tool to optimise images to a smaller size
@@ -285,8 +293,12 @@ cask "obsidian"
 cask "omnidisksweeper"
 # Tiling window manager
 cask "omniwm"
+# Hotkey-summoned notes panel backed by a folder of markdown files you own
+cask "colemei/pane/pane", trusted: true
 # Remote desktop
 cask "parsec"
+# VPN client focusing on security
+cask "protonvpn"
 # Email client
 cask "readdle-spark"
 # Music streaming service

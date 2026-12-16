@@ -6,9 +6,8 @@
 --
 -- Extras kept by explicit request: native session/workspace pickers, MRU,
 -- new-project/git-clone prompts, font sizing, Rex UI (palette, sidebar, settings, reload)
--- and ctrl+s / ctrl+alt+s for the Rex toolbar layout. Signature help in
--- Neovim uses ctrl+h for signature help, so ctrl+s stays with Rex even when
--- Neovim is focused.
+-- and ctrl+alt+s for the Rex toolbar layout. Ctrl+s reaches the terminal
+-- for Neovim signature help.
 
 -- ---------------------------------------------------------------------------
 -- Disable every Rex client default outside the allowlist
@@ -114,7 +113,6 @@ local keep_base = {
   ["alt+j"] = true,
   ["alt+k"] = true,
   ["alt+l"] = true,
-  ["ctrl+s"] = true, -- Rex toolbar toggle, including inside Neovim
   ["ctrl+alt+s"] = true, -- Rex toolbar toggle
 }
 
@@ -476,8 +474,8 @@ rex.bind("cmd+k", "session.switch")
 rex.bind("shift+cmd+p", "client.palette.toggle")
 rex.bind("ctrl+w>p", "client.palette.toggle")
 rex.bind("ctrl+w>ctrl+w", "pane.send_key", { key = "ctrl+w" })
-rex.bind("ctrl+s", "client.tab_style.toggle")
 rex.bind("ctrl+alt+s", "client.tab_style.toggle")
+rex.bind("cmd+s", "client.sidebar.toggle")
 rex.bind("ctrl+a>b", "client.sidebar.toggle")
 rex.bind("ctrl+a>s", "client.settings")
 rex.bind("cmd+,", "client.settings")

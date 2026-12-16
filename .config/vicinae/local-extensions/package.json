@@ -5,6 +5,7 @@
     "colors",
     "keyboard",
     "omniwm",
+    "pane-notes",
     "user-actions"
   ],
   "scripts": {

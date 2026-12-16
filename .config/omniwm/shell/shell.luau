@@ -34,10 +34,13 @@ return {
             trailing = {
                 "hidden-apps-button",
                 "status-indicator",
+                "brew-outdated",
+                "analog-world-clock",
                 "compact-stats",
                 "bluetooth",
                 "volume-wifi",
                 "battery-details",
+                "local-weather",
                 "clock",
                 "privacy-edge-spacer",
             },

@@ -29,6 +29,11 @@ class Recovery(unittest.TestCase):
             "backups", "plists", "destination.local", "__pycache__"))
         shutil.copytree(SCRIPTS / "lib", self.repo / "scripts/lib", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(SCRIPTS / "utilities", self.repo / "scripts/utilities")
+        quarantine = self.backup / "external_tools/app-quarantine.py"
+        # Keep the actual capture/restore entry point but never enumerate host apps.
+        source = quarantine.read_text()
+        self.assertIn('Path("/Applications")', source)
+        quarantine.write_text(source.replace('Path("/Applications")', 'Path.home() / "SystemApps"'))
         self.env = dict(HOME=str(self.home), HOMEBREW_PREFIX=str(self.root),
                         PATH=f"{self.bin}:{self.repo}/scripts/utilities:/usr/bin:/bin",
                         FIXTURE=str(self.root), TMPDIR=str(self.root), LC_ALL="C")
@@ -111,12 +116,14 @@ os.execv(os.environ['REAL_RCLONE'], [os.environ['REAL_RCLONE'], '--config', '/de
         config = self.repo / ".config/rex"
         config.mkdir(parents=True)
         shutil.copy2(SCRIPTS.parent / ".config/rex/preferences.py", config)
+        shutil.copytree(SCRIPTS.parent / ".config/sublime-text", self.repo / ".config/sublime-text",
+                        ignore=shutil.ignore_patterns("__pycache__"))
         self.stub("uname", 'printf "Darwin\\n"')
         (self.bin / "python3").unlink()
         self.stub("python3", """
 import os, runpy, shutil, subprocess, sys
 from pathlib import Path
-if Path(sys.argv[1]).name != 'preferences.py':
+if Path(sys.argv[1]).name not in ('preferences.py', 'sync_settings.py', 'helium.py'):
     os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
 root = Path(os.environ['FIXTURE'])
 live = root / 'rex.plist'
@@ -125,6 +132,10 @@ def run(args, **kwargs):
         return subprocess.CompletedProcess(args, 0, live.read_bytes())
     if args == ['/usr/bin/pgrep', '-x', 'Rex']:
         return subprocess.CompletedProcess(args, int(not os.getenv('REX_RUNNING')))
+    if args == ['/usr/bin/pgrep', '-x', 'sublime_text']:
+        return subprocess.CompletedProcess(args, int(not os.getenv('SUBLIME_RUNNING')))
+    if args == ['/usr/bin/pgrep', '-u', str(os.getuid()), '-x', 'Helium']:
+        return subprocess.CompletedProcess(args, int(not os.getenv('HELIUM_RUNNING')))
     assert args[:3] == ['/usr/bin/defaults', 'import', 'com.superlogical.rex'], args
     shutil.copyfile(args[3], live)
     return subprocess.CompletedProcess(args, 0)
@@ -142,21 +153,37 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         key = "Workspace.windowTransparencyPercent"
         state = {"Workspace.lastFocusedSession": b"local session"}
         live.write_bytes(plistlib.dumps(state | {key: 30}))
-        self.assertIn(".config/rex/preferences.json", self.invoke("backup", "external_tools"))
+        preview = self.invoke("backup", "external_tools")
+        self.assertLess(preview.index("Package inventory"), preview.index("App settings"))
+        self.assertLess(preview.index("App settings"), preview.index(".config/rex/preferences.json"))
         self.assertFalse(snapshot.exists())
-        self.invoke("backup", "external_tools", "--apply")
+        output = self.invoke("backup", "external_tools", "--apply")
+        self.assertLess(output.index("Package manifest capture:"), output.index("App settings"))
+        self.assertLess(output.index("App settings"), output.index("Checking Rex"))
         self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
         self.assertFalse(list(self.backup.rglob("preferences.json")))
+        if sys.platform == "darwin":
+            self.assertEqual(json.loads((self.backup / "external_tools/backups/app-quarantine.json").read_text()), [])
 
         live.write_bytes(plistlib.dumps({}))
         self.invoke("backup", "external_tools", "--apply")
         self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
         live.write_bytes(b"broken export")
-        self.assertIn("Could not capture Rex preferences", self.invoke("backup", "external_tools", "--apply", ok=False))
+        output = self.invoke("backup", "external_tools", "--apply", ok=False)
+        self.assertIn("Could not finish capturing Rex settings", output)
+        self.assertIn("Package manifest capture: 0 failed", output)
+        self.assertIn("App settings capture: 1 failed", output)
         self.assertEqual(json.loads(snapshot.read_text()), {key: 30})
 
         live.write_bytes(plistlib.dumps(state | {key: 0}))
-        self.invoke("restore", "external_tools", "--apply")
+        preview = self.invoke("restore", "external_tools")
+        self.assertLess(preview.index("Package manifests"), preview.index("App settings"))
+        self.assertIn("Rex: manual", preview)
+        self.assertIn("Sublime Text: manual", preview)
+        output = self.invoke("restore", "external_tools", "--apply")
+        self.assertLess(output.index("Homebrew and setup hooks"), output.index("App settings"))
+        self.assertLess(output.index("App settings"), output.index("Language packages"))
+        self.assertIn("Rex and Sublime Text settings are not applied here", output)
         self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 0})
         installer = self.repo / "scripts/system_setup/setup_rex.sh"
         installer.parent.mkdir()
@@ -166,6 +193,93 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 0})
         self.invoke(installer, "--apply")
         self.assertEqual(plistlib.loads(live.read_bytes()), state | {key: 30})
+
+    def test_sublime_backup_and_standalone_restore(self):
+        self.rex_fixture()
+        config = self.repo / ".config/sublime-text"
+        sync = config / "sync_settings.py"
+        live = self.home / "Library/Application Support/Sublime Text/Packages/User"
+        live.mkdir(parents=True)
+        prefs = "Preferences.sublime-settings"
+        local = '{\n // Settings\n "url": "https://example.com/a//b",\n "neovintageous_build_version": 13200,\n}'
+        (live / prefs).write_text(local)
+        (live / ".neovintageousrc").write_text("let mapleader='<space>'\n")
+        (live / "Package Control.sublime-settings").write_text("local state")
+        plugin = (config / "minimal_chrome.py").read_bytes()
+
+        self.assertIn(".config/sublime-text/", self.invoke("backup", "external_tools"))
+        self.assertNotEqual((config / ".neovintageousrc").read_bytes(), (live / ".neovintageousrc").read_bytes())
+        self.invoke("backup", "external_tools", "--apply")
+        self.assertEqual(json.loads((config / prefs).read_text()), {"url": "https://example.com/a//b"})
+        self.assertEqual((config / ".neovintageousrc").read_bytes(), (live / ".neovintageousrc").read_bytes())
+        self.assertEqual((config / "minimal_chrome.py").read_bytes(), plugin)
+        self.assertFalse((config / "Package Control.sublime-settings").exists())
+
+        (live / prefs).write_text("{broken")
+        self.assertIn("Could not finish capturing", self.invoke("backup", "external_tools", "--apply", ok=False))
+        self.assertEqual(json.loads((config / prefs).read_text()), {"url": "https://example.com/a//b"})
+        self.assertIn("Would write", self.invoke("python3", sync, "restore"))
+        self.assertIn("Quit Sublime Text", self.invoke("python3", sync, "restore", "--apply", ok=False,
+                                                      SUBLIME_RUNNING="1"))
+        self.assertFalse((live / "minimal_chrome.py").exists())
+        self.assertEqual((live / prefs).read_text(), "{broken")
+        self.invoke("python3", sync, "restore", "--apply")
+        self.assertEqual((live / "minimal_chrome.py").read_bytes(), plugin)
+        self.assertEqual((live / prefs).read_bytes(), (config / prefs).read_bytes())
+        self.assertEqual((live / "Package Control.sublime-settings").read_text(), "local state")
+
+    def test_helium_backup_and_restore_under_app_settings(self):
+        self.rex_fixture()
+        zsh = self.repo / ".config/zsh"
+        zsh.mkdir()
+        (zsh / "plugins.tsv").write_text("# Fixture\n")
+        self.stub("brew", """
+case "$1:$2" in
+bundle:dump) printf 'cask "helium-browser"\\n' ;;
+bundle:install) test "$3" = --no-upgrade ;;
+--prefix:) printf '%s\\n' "$FIXTURE" ;;
+*) exit 1 ;;
+esac""")
+        root = self.home / "Library/Application Support/net.imput.helium"
+        prefs = root / "Default/Preferences"
+        prefs.parent.mkdir(parents=True)
+        profile = {"helium": {"browser": {"layout": 2}}}
+        prefs.write_text(json.dumps(profile | {"sessions": {"event_log": ["local only"]}}))
+        (root / "Local State").write_text("{}")
+        (root / "Default/Secure Preferences").write_text('{"pinned_tabs": [{"url": "local.test"}]}')
+        snapshot = self.backup / "external_tools/backups/net.imput.helium.plist"
+        native = snapshot.parent / "helium-exports/vimium.json"
+        native.parent.mkdir(parents=True)
+        native.write_text('{"keyMappings": "map Z scrollDown"}')
+
+        preview = self.invoke("backup", "external_tools")
+        self.assertLess(preview.index("App settings"), preview.index("Helium settings"))
+        self.assertFalse(snapshot.exists())
+        output = self.invoke("backup", "external_tools", "--apply")
+        self.assertLess(output.index("App settings"), output.index("Checking Helium"))
+        original = snapshot.read_bytes()
+        self.assertEqual(plistlib.loads(original)["preferences"], profile)
+
+        shutil.rmtree(root)
+        output = self.invoke("backup", "external_tools", "--apply")
+        self.assertIn("Helium: no Default profile", output)
+        self.assertEqual(snapshot.read_bytes(), original)
+        preview = self.invoke("restore", "external_tools")
+        self.assertLess(preview.index("App settings"), preview.index("Helium: applies saved settings"))
+        self.assertFalse(root.exists())
+        output = self.invoke("restore", "external_tools", "--apply", ok=False, HELIUM_RUNNING="1")
+        self.assertIn("Quit Helium", output)
+        self.assertFalse(root.exists())
+        output = self.invoke("restore", "external_tools", "--apply")
+        self.assertLess(output.index("App settings"), output.index("Applying saved Helium settings"))
+        self.assertLess(output.index("Applying saved Helium settings"), output.index("Language packages"))
+        self.assertIn("Helium: portable settings applied", output)
+        self.assertIn("vimium export available for manual import", output)
+        self.assertEqual(native.read_text(), '{"keyMappings": "map Z scrollDown"}')
+        restored = json.loads(prefs.read_text())
+        self.assertEqual(restored["helium"], profile["helium"])
+        self.assertNotIn("sessions", restored)
+        self.assertFalse((root / "Default/Secure Preferences").exists())
 
     def test_external_tools_failed_capture_preserves_inventory(self):
         self.rex_fixture()

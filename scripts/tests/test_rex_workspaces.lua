@@ -18,7 +18,12 @@ rex = {
     error("Unexpected method: " .. method)
   end,
 }
-local workspaces = dofile(".config/rex/workspaces.lua")
+local workspaces = assert(loadfile(".config/rex/workspaces.lua", "t", setmetatable({
+  dofile = function(path)
+    assert(path:match("/rex/saved%-projects%.lua$"))
+    return dofile(".config/rex/saved-projects.lua")
+  end,
+}, { __index = _G })))()
 current_process = {
   foreground = { pid = 10, name = "node", argv0 = "pi", path = "/opt/node", cwd = "/project" },
 }
@@ -199,10 +204,10 @@ selection = nil
 actions.pick_workspace.run({ session_id = "alpha", client_id = "toggle-client" })
 assert(toggle("alpha").session_id == "zulu", "same-session selection/cancellation must not erase the pair")
 rex.exec = function() return { ok = true, stdout = "", stderr = "" } end
-selection = "session:middle"
-actions.pick_project.run({ session_id = "alpha", client_id = "project-client" })
+selection = "middle"
+actions.pick_workspace.run({ session_id = "alpha", client_id = "project-client" })
 assert(toggle("middle", "project-client").session_id == "alpha")
-assert(history_calls == 2, "project picker session row should update the pair")
+assert(history_calls == 2, "workspace picker should update the pair")
 rex.layout = { block = function(spec) return { block = spec } end }
 local created = workspaces.open_project("/projects/new", nil, {
   new_session = true, ctx = { session_id = "alpha", client_id = "created-client" },
@@ -218,7 +223,7 @@ rex.ui.input = function() return table.remove(input_values, 1) end
 rex.exec = function(argv)
   executions[#executions + 1] = argv
   if argv[1] == "/bin/test" then return { ok = false, stdout = "", stderr = "" } end
-  local output = argv[1] == "python3" and project_path and (project_path .. "\n") or ""
+  local output = argv[1] == "zoxide" and project_path and (project_path .. "\n") or ""
   return { ok = true, stdout = output, stderr = "" }
 end
 local flow_client = "picker-creator-chain"
@@ -265,8 +270,8 @@ for _, argv in ipairs(executions) do
 end
 
 -- Same-session selections and cancellations must preserve the latest pair.
-selection = "session:" .. cloned.session_id
-actions.pick_project.run({ session_id = cloned.session_id, client_id = flow_client })
+selection = cloned.session_id
+actions.pick_workspace.run({ session_id = cloned.session_id, client_id = flow_client })
 assert_pair(new_project.session_id, cloned.session_id)
 selection, input_values = nil, {}
 for _, name in ipairs({ "pick_project", "pick_agent", "new_project", "git_clone_project" }) do
@@ -284,6 +289,67 @@ assert(reused.reused and reused.session_id == "alpha" and create_count == before
 assert(toggle("alpha", "reuse-client").session_id == "zulu")
 assert(history_calls == before_flows)
 current_process.foreground.cwd = nil
+
+-- Directory rows offer matching sessions first, not merely matching labels.
+local saved_pick, saved_routes = rex.ui.pick, rex.call
+local path = "/projects/Alpha/"
+session_rows[#session_rows + 1] = { session_id = "duplicate", label = "Alpha_1" }
+agent_blocks = {
+  alpha = { { block_id = "wrong-dir", window_id = "alpha-window" } },
+  middle = { { block_id = "match", window_id = "matching-window" } },
+  duplicate = { { block_id = "match", window_id = "duplicate-window" } },
+}
+rex.call = function(method, args)
+  if method == "com.superlogical.terminal.process" then
+    return { foreground = { cwd = args.block_id == "match" and "/projects/Alpha" or "/other/Alpha" } }
+  end
+  return saved_routes(method, args)
+end
+local function choose_project(choice)
+  local picks = 0
+  rex.ui.pick = function(options)
+    picks = picks + 1
+    if picks == 1 then return "path:" .. path end
+    assert(ids(options.items) == "switch:duplicate,switch:middle,new", "only matching sessions, current first")
+    return choice
+  end
+  local result = actions.pick_project.run({ session_id = "duplicate", client_id = "confirm-client" })
+  assert(picks == 2)
+  return result
+end
+local before_prompt, before_select = create_count, #queued
+assert(choose_project(nil) == nil and #queued == before_select and create_count == before_prompt)
+assert(choose_project("switch:middle").reused and create_count == before_prompt)
+assert(queued[#queued].args.window_id == "matching-window")
+assert(choose_project("new").session_id and create_count == before_prompt + 1)
+assert(last_created.label == "Alpha_2", "new session must use the next available suffix")
+rex.ui.pick, rex.call, agent_blocks = saved_pick, saved_routes, nil
+
+-- Saved definitions preserve startup commands; zoxide rows never run them.
+local home = os.getenv("HOME")
+local saved_exec = rex.exec
+rex.exec = function(argv)
+  if argv[1] == "/bin/test" then return { ok = argv[3] ~= home .. "/Downloads" } end
+  assert(argv[1] == "zoxide", "Rex must not read Sesh at runtime")
+  return { ok = true, stdout = home .. "/Pictures/Screenshots/\n/projects/other\n" }
+end
+local rows = workspaces.project_items()
+assert(ids(rows) == "saved:2,saved:3,saved:4,saved:5,path:/projects/other")
+selection = "saved:2"
+assert(actions.pick_project.run({ session_id = "zulu" }).session_id)
+assert(last_created.label == "Screenshots")
+local saved_terminal = last_created.initial_windows[1].layout.block.options
+assert(saved_terminal.cwd == home .. "/Pictures/Screenshots" and saved_terminal.shell == "none")
+assert(saved_terminal.command[1] == "/bin/zsh" and saved_terminal.command[2] == "-ilc")
+assert(saved_terminal.command[5] == "YAZI_CONFIG_HOME=~/.config/yazi-screenshots yazi")
+selection = "saved:4"
+assert(actions.pick_project.run({ session_id = "zulu" }).session_id)
+assert(last_created.label == "Obsidian Main Vault")
+assert(not last_created.initial_windows[1].layout.block.options.command)
+selection = "path:/projects/other"
+assert(actions.pick_project.run({ session_id = "zulu" }).session_id)
+assert(last_created.label == "other" and not last_created.initial_windows[1].layout.block.options.command)
+rex.exec = saved_exec
 
 -- Reproduce the sidebar click after a warm toggle: Alpha -> Middle, then
 -- click a tab in Zulu. Rex's focus rewind can report the older Alpha, but

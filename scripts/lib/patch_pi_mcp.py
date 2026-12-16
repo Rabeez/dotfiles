@@ -1,14 +1,20 @@
-"""Pi 1.6.1 read-only MCP lifecycle bridge; exact sources only, no connector replacement."""
+"""Read-only Pi MCP lifecycle bridge; exact sources only, no connector replacement."""
 import hashlib
 import json
 import sys
 from pathlib import Path
 
 SOURCE = "dist/extensions/mcp/index.js"
-BUNDLE = "dist/bundle/chunks/chunk-ORY5MLDF.js"
-HASHES = {
-    SOURCE: "c6a894092332186687a19a4699bcf9d333307531b0c670ee19823f9787c44ef3",
-    BUNDLE: "969756eea20f331cfde2aed70ecd1deb4c78df5ac678715180d0ce4a5d65093e",
+# Both releases use the same bridge anchors but ship different sources and CLI chunks.
+REVIEWED = {
+    "1.6.1": {
+        SOURCE: "c6a894092332186687a19a4699bcf9d333307531b0c670ee19823f9787c44ef3",
+        "dist/bundle/chunks/chunk-ORY5MLDF.js": "969756eea20f331cfde2aed70ecd1deb4c78df5ac678715180d0ce4a5d65093e",
+    },
+    "1.10.0": {
+        SOURCE: "fb6595feaa7d5f7e11cb56293e19dd81d7584b3846832f6b516bdef17ffd0f78",
+        "dist/bundle/chunks/chunk-A6IMDCBN.js": "2175d4ef778df5a818e2a7a6a167f53d594c4d704a1b38a0589bee58a5f5abe6",
+    },
 }
 EMIT = 'if(!session.signal.aborted)try{pi.events.emit("local-mcp/status/v1",{version:1,servers:servers.map(server=>({name:server.entry.name,enabled:server.entry.config.enabled!==false,state:server.entry.config.enabled===false?"disabled":server.connection?.state??"starting",toolCount:server.connection?.tools.length??0,hasResources:server.connection?.hasResources??false}))})}catch{}'
 PATCHES = {
@@ -18,7 +24,7 @@ PATCHES = {
         ('        pi.on("session_start", (_event, ctx) => {', '        pi.on("session_start", (_event, ctx) => {\n            statusOff?.();\n            statusOff = pi.events.on("local-mcp/status-request/v1", () => emitChange());'),
         ('        pi.on("session_shutdown", async () => {', '        pi.on("session_shutdown", async () => {\n            statusOff?.();\n            statusOff = undefined;'),
     ],
-    BUNDLE: [
+    "bundle": [
         ('listeners=new Set,emitChange=()=>{for(let listener of listeners)listener()}', 'listeners=new Set,statusOff,emitChange=()=>{' + EMIT + ';for(let listener of listeners)listener()}'),
         ('pi.on("session_start",(_event,ctx)=>{let loaded=(options.loadConfig??defaultLoadConfig)(ctx);', 'pi.on("session_start",(_event,ctx)=>{statusOff?.();statusOff=pi.events.on("local-mcp/status-request/v1",()=>emitChange());let loaded=(options.loadConfig??defaultLoadConfig)(ctx);'),
         ('pi.on("session_shutdown",async()=>{session.abort();let closing=connections();', 'pi.on("session_shutdown",async()=>{statusOff?.();statusOff=void 0;session.abort();let closing=connections();'),
@@ -38,13 +44,15 @@ def transform(text, edits, reverse=False):
 def patch_package(root, *, check=False):
     root = Path(root)
     meta = json.loads((root / "package.json").read_text())
-    if meta.get("name") != "@earendil-works/pi-coding-agent" or meta.get("version") != "1.6.1":
-        raise ValueError("MCP status bridge supports only reviewed Pi 1.6.1; review after upgrade")
+    hashes = REVIEWED.get(meta.get("version"))
+    if meta.get("name") != "@earendil-works/pi-coding-agent" or hashes is None:
+        raise ValueError(f"MCP status bridge supports only reviewed Pi versions ({', '.join(REVIEWED)}); review after upgrade")
     pending = {}
-    for name, edits in PATCHES.items():
+    for name, digest in hashes.items():
+        edits = PATCHES[SOURCE if name == SOURCE else "bundle"]
         text = (root / name).read_text()
-        original = text if hashlib.sha256(text.encode()).hexdigest() == HASHES[name] else transform(text, edits, reverse=True)
-        if hashlib.sha256(original.encode()).hexdigest() != HASHES[name]:
+        original = text if hashlib.sha256(text.encode()).hexdigest() == digest else transform(text, edits, reverse=True)
+        if hashlib.sha256(original.encode()).hexdigest() != digest:
             raise ValueError(f"Unknown MCP host source: {name}")
         updated = transform(original, edits)
         if text != updated:
@@ -62,6 +70,6 @@ if __name__ == "__main__":
             patch_package(sys.argv[2], check=True)
             print("Pi MCP bridge: compatible")
         else:
-            print(f"Pi 1.6.1 MCP lifecycle bridge: {patch_package(sys.argv[1])} files updated")
+            print(f"Pi MCP lifecycle bridge: {patch_package(sys.argv[1])} files updated")
     except (ValueError, OSError, IndexError) as error:
         sys.exit(str(error))

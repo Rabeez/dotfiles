@@ -51,6 +51,29 @@ return {
     config = function()
       local project_diagnostics = require("config.project_diagnostics")
       local spelling = require("config.spelling")
+      local multicursor_ns = vim.fn.exists("+follow") == 1 and vim.api.nvim_create_namespace("nvim.multicursor")
+
+      local function multicursor_status()
+        if not multicursor_ns then
+          return ""
+        end
+        local count = #vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, {})
+        if count == 0 then
+          return ""
+        end
+        return ("MC%d%s"):format(count, vim.bo.follow and "+" or "")
+      end
+
+      -- Noice exposes the macro recording message as a mode status.
+      local mode = require("noice").api.status.mode
+      local function mode_status()
+        local recording = mode.has() and mode.get() or ""
+        local multicursor = multicursor_status()
+        if recording == "" or multicursor == "" then
+          return recording .. multicursor
+        end
+        return recording .. "  " .. multicursor
+      end
 
       ---Check number of available tool updates in Mason
       ---https://github.com/williamboman/mason.nvim/discussions/1535
@@ -272,12 +295,7 @@ return {
                 return { fg = tb.yellow }
               end,
             }, diagnostics_draw),
-            after_draw({
-              -- https://github.com/folke/noice.nvim/wiki/Configuration-Recipes#show-recording-messages
-              require("noice").api.status.mode.get,
-              cond = require("noice").api.status.mode.has,
-              color = { fg = tb.yellow },
-            }, diagnostics_draw),
+            after_draw({ mode_status, color = { fg = tb.yellow } }, diagnostics_draw),
           },
           lualine_x = { after_draw(require("pi_workbench").lualine_integration(), workbench_draw) },
           lualine_y = {

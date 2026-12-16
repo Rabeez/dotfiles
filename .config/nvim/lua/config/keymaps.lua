@@ -62,6 +62,13 @@ vim.keymap.set("n", "<C-p>", "o<ESC>p", { desc = "[p]aste in next line" })
 
 vim.keymap.set("n", "<leader>ua", "ggVG", { desc = "Visually select [a]ll" })
 
+if vim.fn.exists("+follow") == 1 then
+  local multicursor_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+  vim.keymap.set("n", "<leader>um", function()
+    vim.api.nvim_buf_clear_namespace(0, multicursor_ns, 0, -1)
+  end, { desc = "Clear [m]ulticursors" })
+end
+
 -- personalized TODO comment
 vim.keymap.set("n", "<leader>un", function()
   local cs = vim.bo.commentstring

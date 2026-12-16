@@ -27,12 +27,14 @@ local settings: OmniWMSettings = {
             id = "979F05F4-FFA2-4EDD-B23F-08A9944C759F",
             minHeight = 240,
             minWidth = 360,
+            assignToWorkspace = "2",
         },
         {
             bundleId = "com.apple.Safari",
             id = "81426D13-C1A5-475E-AFBC-00BBA05042D0",
             minHeight = 220,
             minWidth = 574,
+            assignToWorkspace = "1",
         },
         {
             bundleId = "app.zen-browser.zen",
@@ -47,6 +49,7 @@ local settings: OmniWMSettings = {
             id = "005C00D3-F665-47F8-BDAE-D80790E9E46B",
             minHeight = 120,
             minWidth = 500,
+            assignToWorkspace = "1",
         },
         {
             bundleId = "company.thebrowser.dia",
@@ -160,8 +163,7 @@ local settings: OmniWMSettings = {
         {
             bundleId = "com.apple.notes",
             id = "24D63854-E638-44EB-B3D8-46C80F3DE71F",
-            assignToWorkspace = "4",
-            assignToWorkspaceForAllWindows = true,
+            layout = "float",
         },
         {
             bundleId = "com.vicinaehq.Vicinae",
@@ -178,8 +180,7 @@ local settings: OmniWMSettings = {
         {
             bundleId = "ai.elementlabs.lmstudio",
             id = "E3D53C18-9D08-4264-A507-75AA5024F054",
-            assignToWorkspace = "4",
-            assignToWorkspaceForAllWindows = true,
+            layout = "tile",
         },
         {
             bundleId = "com.github.th-ch.youtube-music",
@@ -207,6 +208,24 @@ local settings: OmniWMSettings = {
             -- Don't override the global Settings / Preferences rule above.
             titleRegex = "(?is)^(?!(?:(?:.*\\s)?(?:settings|preferences)|(?:settings|preferences)\\s+[-–—:]\\s*.+)$).*$",
             layout = "tile",
+        },
+        {
+            assignToWorkspace = "1",
+            axRole = "AXWindow",
+            axSubrole = "AXStandardWindow",
+            bundleId = "1",
+            id = "B74CBD95-D085-4439-8CE2-BFB4F6C0920F",
+        },
+        {
+            assignToWorkspace = "1",
+            assignToWorkspaceForAllWindows = true,
+            bundleId = "net.imput.helium",
+            id = "30E1792A-558A-4F8C-B8B5-86FCAD1BB414",
+        },
+        {
+            bundleId = "ch.protonvpn.mac",
+            id = "EF275D2B-0278-4E89-8384-9E4DB4B9C296",
+            layout = "float",
         },
     },
     appTheming = {
@@ -537,8 +556,35 @@ local settings: OmniWMSettings = {
                 },
                 denied = false,
                 name = "status-indicator",
-                sha256 = "362cd241999d2c1be9290bc8f2bca7b3faac7a64193d24210f5143b23ba9ddff",
+                sha256 = "5ba05cf54a71231c228e886d1de177c02f038a94b22a88d88f212536e6c762ea",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/status-indicator",
+            },
+            {
+                command = {
+                    "brew-provider.py",
+                },
+                denied = false,
+                name = "brew-outdated",
+                sha256 = "86b553edaa3cda8454bce9750718dd21116dfc0e149bec769a0238b2979635a3",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/brew-outdated",
+            },
+            {
+                command = {
+                    "weather-provider.py",
+                },
+                denied = false,
+                name = "local-weather",
+                sha256 = "ee701bf6eb3eec081501fc2420e0d8c42fd66cf464d05a5f7c051e6f2c48cd94",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/local-weather",
+            },
+            {
+                command = {
+                    "clock-provider.py",
+                },
+                denied = false,
+                name = "analog-world-clock",
+                sha256 = "27e632b78de6d9311190c51d64ba47215aef4e3581da9dda7253bdbefdfbae6d",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/analog-world-clock",
             },
         },
         services = {

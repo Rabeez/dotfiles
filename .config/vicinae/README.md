@@ -21,6 +21,7 @@ npm run build
 - **Search Catppuccin Palette** searches the four palettes. Return copies HEX; the actions menu offers other formats. **Pick Color** samples the display with the macOS eyedropper and opens the formats list.
 - The **OmniWM** group moves the focused window to the adjacent display’s active workspace, or toggles floating. Next/previous wrap in left-to-right order, then top-to-bottom for displays with the same horizontal origin.
 
+- **Pane Notes → Continue Note** (`notes`) reopens the last note in [Pane](../pane/README.md) at its saved caret. In Pane, use `⌘N` for a blank note or `⌘P` to search titles and note contents.
 - **User actions → Global Theme Toggle** runs Rex’s registered action when Rex is open, or the same [theme switcher](../../scripts/global_theme_switcher/README.md) as tmux’s `prefix + T` otherwise.
 
 ## Develop

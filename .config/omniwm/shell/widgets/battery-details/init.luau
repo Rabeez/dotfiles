@@ -41,42 +41,46 @@ function render(ctx: Context): Element
         state.tint = warningTint
     end
     local behaviour = { onClick = ui.popout, help = state.percent }
-    local customBar = look.batteryDetailsBar :: ((Context, any) -> Props)?
-    local button: Props? = if customBar then customBar(ctx, state) else nil
+    local customBar = look.batteryDetailsBar :: ((Context, typeof(state)) -> Element)?
+    local button: Element? = if customBar then customBar(ctx, state) else nil
     if not button then
         local scale = look.scale(ctx)
         local props = table.clone(behaviour)
-        if state.charging then
+        if state.plugged then
             props[#props + 1] = look.text({
                 text = "󱐋",
                 font = "Maple Mono NF",
                 size = 14 * scale,
-                color = warningTint or "foreground",
+                color = if state.charging then "green" else "foreground",
             })
         end
+        -- The bar already has a separate bolt; keep the stock cell's bolt in the popout only.
+        local cell = table.clone(state)
+        cell.charging = false
+        cell.plugged = false
         if ctx.data.bar.style and ctx.data.bar.style.vertical then
             props.gap = scale
             props.pad = 2 * scale
-            props[#props + 1] = battery.cell(state, 17 * scale, 10 * scale)
+            props[#props + 1] = battery.cell(cell, 17 * scale, 10 * scale)
             props[#props + 1] = look.text({ text = state.text, size = 10 * scale })
         elseif state.mode == "inside" then
             -- The stock numbered cell uses 22% fill; keep that for normal charge.
             props[#props + 1] = if warningTint
                 then warningCell(state.level, state.text, 30 * scale, 15 * scale, warningTint)
-                else battery.cell(state, 30 * scale, 15 * scale, state.text)
+                else battery.cell(cell, 30 * scale, 15 * scale, state.text)
         else
-            props[#props + 1] = battery.cell(state, 23 * scale, 12 * scale)
+            props[#props + 1] = battery.cell(cell, 23 * scale, 12 * scale)
             if state.mode == "beside" then
                 props[#props + 1] = look.text({ text = state.percent, size = 13 * scale, reserve = state.reserve })
             end
         end
         button = look.bar(ctx, props)
     end
-    local result = button :: Props
+    local result = button :: Element
     result.onClick = nil
     result.popout = true
     result.help = behaviour.help
-    return result :: any
+    return result
 end
 
 function popout(ctx: Context): Element
