@@ -14,12 +14,13 @@ local function render(ctx: Context): Element
     if refreshing or retrying then
         table.insert(
             children,
-            ui.text({ text = if refreshing then " " else "", font = FONT, size = 12, color = "yellow" })
+            ui.text({ text = if refreshing then " " else " ", font = FONT, size = 12, color = "yellow" })
         )
     end
-    table.insert(children, ui.text({ text = " " .. count, font = FONT, size = 12 }))
+    table.insert(children, ui.text({ text = " ", font = FONT, size = 12 }))
+    table.insert(children, ui.text({ text = count, font = FONT, size = 12 }))
     return look.bar(ctx, {
-        gap = 4,
+        gap = 0,
         hover = look.hover,
         help = if refreshing
             then "Homebrew outdated\nRefreshing…"

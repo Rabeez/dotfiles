@@ -1,6 +1,7 @@
 --!strict
 
 local requireModule = require
+local look = requireModule("../lib/look")
 local renderDetails = requireModule("./compact-stats/details") :: (Context) -> Element
 
 local BAR_WIDTH = 5
@@ -29,20 +30,16 @@ local function meter(ctx: Context, label: string, symbol: string, value: number?
 end
 
 function render(ctx: Context): Element
-    return ui.row({
+    return look.bar(ctx, {
         key = "stats",
-        h = 22,
-        radius = 4,
-        hover = "foreground/0.15",
+        hover = look.hover,
         popout = true,
-        ui.box({ w = 4, h = 1 }),
         ui.row({
-            gap = 12,
+            gap = 6,
             meter(ctx, "GPU", "cube", ctx.data.gpu),
             meter(ctx, "CPU", "cpu", ctx.data.cpu),
             meter(ctx, "RAM", "memorychip", ctx.data.memory),
         }),
-        ui.box({ w = 4, h = 1 }),
     })
 end
 

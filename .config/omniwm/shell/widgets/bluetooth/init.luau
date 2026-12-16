@@ -16,9 +16,7 @@ function render(ctx: Context): Element
     if not state then
         return ui.box({ w = 0, h = 0 })
     end
-    local style = ctx.data.bar.style
     return look.bar(ctx, {
-        pad = if style and style.vertical then nil else 2 * look.scale(ctx),
         onClick = openMenu,
         help = state.help,
         bluetooth.glyph(state, look.px(ctx, "barSymbol")),

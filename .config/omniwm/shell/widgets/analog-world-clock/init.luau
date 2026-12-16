@@ -182,26 +182,45 @@ function render(ctx: Context): Element
         end,
         hover = look.hover,
         help = "World Clock",
-        ui.text({ text = "󱡼 ", font = "Maple Mono NF", size = 13 }),
+        ui.text({ text = "󱡼 ", font = "Maple Mono NF", size = 13, dx = 3 }),
     })
 end
 
-local function manifestFooter(): Element
+local function manifestFooter(width: number): Element
     local size = 9
-    return ui.column({
-        gap = 3,
-        center = false,
-        ui.text({ text = "Edit the manifest to change which clocks appear.", size = 10, color = "secondaryForeground" }),
+    return ui.row({
+        w = width,
+        gap = 0,
         ui.column({
-            gap = 1,
+            gap = 3,
             center = false,
+            ui.text({
+                text = "Edit the manifest to change which clocks appear.",
+                size = 10,
+                color = "secondaryForeground",
+            }),
+            ui.column({
+                gap = 1,
+                center = false,
+                hover = look.hover,
+                onClick = function()
+                    omniwm.invokeFlexCommand("Edit World Clock Locations")
+                end,
+                ui.text({ text = MANIFEST_PATH, font = "Maple Mono NF", size = size, color = "secondaryForeground" }),
+                -- OmniShell 0.9.5 has no text underline property. Match the monospaced run with a rule.
+                ui.box({ w = #MANIFEST_PATH * size * 0.6, h = 1, fill = "secondaryForeground/0.65" }),
+            }),
+        }),
+        ui.box({ grow = 1 }),
+        ui.row({
+            pad = 4,
+            radius = 4,
             hover = look.hover,
+            help = "Refresh clocks from the manifest",
             onClick = function()
-                omniwm.invokeFlexCommand("Edit World Clock Locations")
+                omniwm.invokeFlexCommand("Resolve World Clock Locations")
             end,
-            ui.text({ text = MANIFEST_PATH, font = "Maple Mono NF", size = size, color = "secondaryForeground" }),
-            -- OmniShell 0.9.5 has no text underline property. Match the monospaced run with a rule.
-            ui.box({ w = #MANIFEST_PATH * size * 0.6, h = 1, fill = "secondaryForeground/0.65" }),
+            ui.symbol({ name = "arrow.clockwise", w = 12, h = 12, color = "secondaryForeground" }),
         }),
     })
 end
@@ -235,6 +254,6 @@ function popout(ctx: Context): Element
             scroll = scroll,
             table.unpack(rows),
         }),
-        manifestFooter(),
+        manifestFooter(width),
     })
 end

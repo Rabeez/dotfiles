@@ -47,10 +47,10 @@ function render(ctx: Context): Element
         local scale = look.scale(ctx)
         local props = table.clone(behaviour)
         if state.plugged then
-            props[#props + 1] = look.text({
-                text = "󱐋",
-                font = "Maple Mono NF",
-                size = 14 * scale,
+            props[#props + 1] = ui.symbol({
+                name = "bolt.fill",
+                w = 10 * scale,
+                h = 12 * scale,
                 color = if state.charging then "green" else "foreground",
             })
         end
@@ -64,6 +64,7 @@ function render(ctx: Context): Element
             props[#props + 1] = battery.cell(cell, 17 * scale, 10 * scale)
             props[#props + 1] = look.text({ text = state.text, size = 10 * scale })
         elseif state.mode == "inside" then
+            props.gap = if state.plugged then 0 else nil
             -- The stock numbered cell uses 22% fill; keep that for normal charge.
             props[#props + 1] = if warningTint
                 then warningCell(state.level, state.text, 30 * scale, 15 * scale, warningTint)

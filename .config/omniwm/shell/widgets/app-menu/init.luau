@@ -1,5 +1,8 @@
 --!strict
 
+local requireModule = require
+local look = requireModule("../lib/look")
+
 function render(ctx: Context): Element
     local app, style = ctx.data.menuApp, ctx.data.bar.style
     if not app or not style or not style.hidesMenuBar then
@@ -16,15 +19,13 @@ function render(ctx: Context): Element
         placeholder = "app.dashed",
     } :: IconProps
     local label = { text = app.name, size = 12, weight = "semibold", color = "foreground" } :: TextProps
-    local button: Props = {
+    return look.bar(ctx, {
         h = height,
+        gap = 5,
         onClick = "menu app",
         help = app.name,
         hover = "foreground/0.12",
-        radius = if style.transparent and style.backgrounds then height / 2 else 4,
-        ui.box({ w = 1, h = 1 }),
-        ui.row({ gap = 5, ui.icon(icon), ui.text(label) } :: Props),
-        ui.box({ w = 4, h = 1 }),
-    }
-    return ui.row(button)
+        ui.icon(icon),
+        ui.text(label),
+    })
 end

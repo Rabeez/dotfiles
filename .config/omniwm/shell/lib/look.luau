@@ -4,7 +4,7 @@
 local requireModule = require
 local skin = requireModule("./skin")
 
-return skin({
+local look = table.clone(skin({
     capsules = true,
     commandPalettePanel = function(
         _ctx: Context,
@@ -26,4 +26,17 @@ return skin({
         props.center = false
         return ui.column(props)
     end,
-})
+}))
+
+local bar = look.bar :: (Context, Props) -> Element
+look.bar = function(ctx: Context, props: Props): Element
+    local style = ctx.data.bar.style
+    -- The host already inserts 8 points between slots. Keep the flat bar's
+    -- hover targets padded without doubling that gap with the stock skin.
+    if props.pad == nil and style and not style.vertical and not style.backgrounds then
+        props.pad = 2 * look.scale(ctx)
+    end
+    return bar(ctx, props)
+end
+
+return look

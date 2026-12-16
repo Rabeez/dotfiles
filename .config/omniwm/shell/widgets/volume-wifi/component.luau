@@ -61,7 +61,7 @@ local function wifiBar(ctx: Context): Element
     if not data and not wired and not rssi then
         return ui.box({ w = 0, h = 0 })
     end
-    local size = 14 * look.scale(ctx)
+    local size = (if wired then 14 else 18) * look.scale(ctx)
     local glyph: Element
     local help: string
     if wired then
@@ -140,12 +140,14 @@ local function render(ctx: Context): Element
             text = if vertical then tostring(m.volume) else m.percent,
             size = (if vertical then 10 else 13) * scale,
             color = color,
-            reserve = if vertical then "100" else ctx.format.percent(1),
         })
     end
 
-    -- Keep each control's internal padding; remove the extra 8pt widget-slot gap.
-    local group: Props = { gap = 0, look.bar(ctx, props), wifiBar(ctx) }
+    local volume = look.bar(ctx, props)
+    local wifi = wifiBar(ctx)
+    -- Separate the two hit targets without adding a full host slot gap.
+    local gap = if vertical or wifi.w == 0 then 0 else 4 * scale
+    local group: Props = { gap = gap, volume, wifi }
     return if vertical then ui.column(group) else ui.row(group)
 end
 

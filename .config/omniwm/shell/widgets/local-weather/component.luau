@@ -2,8 +2,7 @@
 local requireModule = require
 local look = requireModule("../lib/look")
 
-local FONT = "Maple Mono NF"
-local UNIT = "C"
+local ICON_FONT = "Maple Mono NF"
 
 type Reading = {
     city: string,
@@ -55,20 +54,29 @@ local function render(ctx: Context): Element
     elseif not failed then
         table.insert(lines, "Waiting for first reading")
     end
-    local text = if weather then weather.icon .. " " .. weather.temperature .. UNIT else "—"
+    local scale = look.scale(ctx)
     local children: { Element } = {}
     if refreshing or failed then
         table.insert(
             children,
-            ui.text({ text = if refreshing then " " else "", font = FONT, size = 12, color = "yellow" })
+            ui.text({
+                text = if refreshing then " " else " ",
+                font = ICON_FONT,
+                size = 12 * scale,
+                color = "yellow",
+            })
         )
     end
-    table.insert(children, ui.text({ text = text, font = FONT, size = 12 }))
+    if weather then
+        table.insert(children, ui.text({ text = weather.icon .. " ", font = ICON_FONT, size = 12 * scale }))
+    end
+    local text = if weather then weather.temperature .. "°C" else "—"
+    table.insert(children, ui.text({ text = text, size = 13 * scale }))
     if provider and provider.status == "running" and not refreshing then
         table.insert(lines, "Click to refresh")
     end
     return look.bar(ctx, {
-        gap = 4,
+        gap = 0,
         hover = look.hover,
         help = table.concat(lines, "\n"),
         onClick = function()
