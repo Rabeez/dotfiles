@@ -7,6 +7,6 @@ return [==[
   { "city": "Tallinn", "country": "Estonia" },
   { "city": "Dubai", "country": "United Arab Emirates" },
   { "city": "Lahore", "country": "Pakistan" },
-  { "city": "Auckland", "country": "New Zealand" }
+  { "city": "Wellington", "country": "New Zealand" }
 ]
 ]==]
