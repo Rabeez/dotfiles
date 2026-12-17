@@ -1,5 +1,5 @@
 import { UI_COLORS, uiBg, type UIBackgroundRole } from "./colors.ts";
-import { MouseRegion, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { MouseRegion, truncateToWidth, visibleWidth, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 
 /** A quiet, width-safe frame. The inner component retains its own interactions. */
 export class RoundedPanel {
@@ -45,7 +45,7 @@ export class RoundedPanel {
     return lines;
   }
 
-  handleMouse(event: any): unknown {
+  handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     // MouseRegion forwards to the child with Pi's capture and focus semantics.
     const mouse = new MouseRegion(this.inner, () => undefined);
     if (event.width < 6) return mouse.handleMouse(event);

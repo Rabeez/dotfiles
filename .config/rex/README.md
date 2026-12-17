@@ -23,6 +23,16 @@ Edit [saved-projects.lua](saved-projects.lua) and reload Rex’s config. The man
 
 When you create a session from a saved entry, Rex uses its name and runs the startup command in interactive login Zsh from the project directory. When the command exits, you get a shell prompt. Switching to an existing session doesn’t re-run the command. Plain zoxide directories start a shell without a startup command.
 
+## Switch to the last session
+
+Press `Cmd+L` (or `Ctrl+A`, then `Shift+L`) to toggle between the two most recently selected sessions. Rex project and workspace actions record selections directly. For sidebar clicks and stock Rex navigation that Lua can't see, install the local observer after deploying this config:
+
+```sh
+sh ~/.config/rex/install-session-observer.sh
+```
+
+Allow the installed `rex-session-observer` in **System Settings → Privacy & Security → Accessibility** and approve its Automation request for Rex. Then switch sessions twice to seed the history. If clicks aren't recorded, check `~/Library/Application Support/local.rex.session-observer/observer.log`. Neither the per-Mac permissions nor the MRU database should be backed up. Without the observer, configured actions and the session invoking `Cmd+L` still update the list, but intermediate native selections aren't recorded.
+
 ## Sync Rex settings
 
 Rex writes Settings changes to macOS preferences, not `init.lua`. The [portable plist](../../backups/external_tools/com.superlogical.rex.plist) includes custom themes, transparency, blur, and Developer Mode.

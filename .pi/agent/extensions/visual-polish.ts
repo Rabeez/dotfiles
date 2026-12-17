@@ -48,6 +48,7 @@ import {
 import { ReasoningDisplayController } from "../lib/visual-polish/reasoning-display.ts";
 import { installReasoningPresentation } from "../lib/visual-polish/reasoning.ts";
 import { installWorkflowSourcePresentation } from "../lib/visual-polish/workflow-source.ts";
+import { registerSubagentNotices } from "../lib/visual-polish/subagent-notices.ts";
 
 // Compatibility facade for existing local imports; implementation lives by concern.
 export { DEFAULT_APPEARANCE } from "../lib/config/appearance.ts";
@@ -389,6 +390,7 @@ export default function visualPolish(pi: any): void {
   });
 
   registerToolPresentation(pi);
+  if (pi.registerMessageRenderer) registerSubagentNotices(pi);
 
   pi.registerMessageRenderer?.(
     "pi-lsp-diagnostics",

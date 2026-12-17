@@ -1,5 +1,23 @@
 -- Run from the repository root: lua scripts/tests/test_rex_workspaces.lua
 local current_process, records, session_rows, clients
+local temp = os.tmpname()
+os.remove(temp)
+local function exec(argv)
+  local args = {}
+  for i, arg in ipairs(argv) do args[i] = "'" .. arg:gsub("'", "'\\''") .. "'" end
+  local pipe = assert(io.popen(table.concat(args, " ")))
+  local stdout = pipe:read("*a")
+  local ok = pipe:close()
+  return { ok = ok, stdout = stdout, stderr = "test command failed" }
+end
+local function load_recency()
+  local env = setmetatable({
+    os = { getenv = function(name) return name == "XDG_STATE_HOME" and temp or os.getenv(name) end },
+    rex = { exec = exec },
+  }, { __index = _G })
+  return assert(loadfile(".config/rex/session-recency.lua", "t", env))()
+end
+local recency = load_recency()
 rex = {
   call = function(method, args)
     if method == "client.list" then
@@ -20,6 +38,7 @@ rex = {
 }
 local workspaces = assert(loadfile(".config/rex/workspaces.lua", "t", setmetatable({
   dofile = function(path)
+    if path:match("/rex/session%-recency%.lua$") then return recency end
     assert(path:match("/rex/saved%-projects%.lua$"))
     return dofile(".config/rex/saved-projects.lua")
   end,
@@ -142,14 +161,10 @@ session_rows = {
   { session_id = "zulu", label = "Zulu" },
 }
 local original_routes = rex.call
-local history, history_calls, create_count, agent_blocks = {}, 0, 0, nil
+local create_count, agent_blocks = 0, nil
 local last_created
 rex.call = function(method, args)
-  if method == "focus_history.reverse" then
-    history_calls = history_calls + 1
-    assert(args.not_session_id, "history seed must exclude the current session")
-    return table.remove(history, 1) or { reversed = false }
-  elseif method == "session.create" then
+  if method == "session.create" then
     last_created = args
     create_count = create_count + 1
     local id = "created-" .. create_count
@@ -173,47 +188,29 @@ local function toggle(session, client)
   end
   return result
 end
-history = {
-  { reversed = true, session_id = "middle", window_id = "initial-window" },
-  { reversed = true, session_id = "zulu", window_id = "older-third-window" },
-}
-assert(toggle("alpha").session_id == "middle")
-assert(queued[#queued].args.window_id == "initial-window", "seed preserves history window")
-for _, from in ipairs({ "middle", "alpha", "middle", "alpha", "middle", "alpha" }) do
+-- Native actions, the fallback observer and reloads share one persisted list.
+recency.selected("alpha", "middle")
+for _, from in ipairs({ "middle", "alpha", "middle", "alpha" }) do
   assert(toggle(from).session_id == (from == "alpha" and "middle" or "alpha"))
-  assert(queued[#queued].args.window_id == nil, "warm toggle must not restore a stale/closed window")
+  assert(queued[#queued].args.window_id == nil, "do not restore a stale tab")
 end
-assert(history_calls == 1 and #history == 1, "must pin A/B, not rewind into C")
 assert(bindings["ctrl+a>shift+l"] == "last_workspace", "tmux alias must share the toggle action")
-
--- Each connected app client gets an independent pair.
-assert(toggle("alpha", "second-client").session_id == "zulu")
-assert(toggle("zulu", "second-client").session_id == "alpha")
-assert(toggle("alpha").session_id == "middle")
-assert(history_calls == 2, "clients must not replace each other's pair")
-
--- Configured workspace/project selections update the pair before toggling.
+recency.observed("zulu", os.time() - 10) -- a delayed observation must not outrank native navigation
+assert(toggle("middle").session_id == "alpha")
 selection = "zulu"
 actions.pick_workspace.run({ session_id = "alpha", client_id = "toggle-client" })
-assert(toggle("zulu").session_id == "alpha")
+assert(load_recency().toggle("zulu", session_rows) == "alpha", "a fresh Lua VM must read the same history")
 assert(toggle("alpha").session_id == "zulu")
-assert(history_calls == 2, "workspace picker should not need a history seed")
 selection = "alpha"
-actions.pick_workspace.run({ session_id = "alpha", client_id = "toggle-client" })
+actions.pick_workspace.run({ session_id = "zulu", client_id = "toggle-client" })
 selection = nil
 actions.pick_workspace.run({ session_id = "alpha", client_id = "toggle-client" })
-assert(toggle("alpha").session_id == "zulu", "same-session selection/cancellation must not erase the pair")
-rex.exec = function() return { ok = true, stdout = "", stderr = "" } end
-selection = "middle"
-actions.pick_workspace.run({ session_id = "alpha", client_id = "project-client" })
-assert(toggle("middle", "project-client").session_id == "alpha")
-assert(history_calls == 2, "workspace picker should update the pair")
+assert(toggle("alpha").session_id == "zulu", "same session and cancellation must not erase history")
 rex.layout = { block = function(spec) return { block = spec } end }
 local created = workspaces.open_project("/projects/new", nil, {
   new_session = true, ctx = { session_id = "alpha", client_id = "created-client" },
 })
 assert(toggle(created.session_id, "created-client").session_id == "alpha")
-assert(history_calls == 2, "new projects should toggle to the originating session")
 
 -- Exercise every configured picker/creator through its real action callback.
 -- Chain new destinations so "previous" must become the immediate origin,
@@ -227,11 +224,9 @@ rex.exec = function(argv)
   return { ok = true, stdout = output, stderr = "" }
 end
 local flow_client = "picker-creator-chain"
-local before_flows = history_calls
 local function assert_pair(origin, destination)
   assert(toggle(destination, flow_client).session_id == origin, "creator/picker lost its originating session")
   assert(toggle(origin, flow_client).session_id == destination, "new pair must toggle in both directions")
-  assert(history_calls == before_flows, "configured picker/creator must not reseed from rewind history")
 end
 agent_blocks = {
   zulu = { { block_id = "agent-zulu", label = "agent", placement = "placed", window_id = "agent-window" } },
@@ -252,6 +247,7 @@ local new_project = actions.new_project.run({ session_id = picked_project.sessio
 assert(new_project.session_id and not new_project.reused)
 assert_pair(picked_project.session_id, new_project.session_id)
 
+selection = "shallow"
 input_values = { "https://example.com/test/cloned-project.git" }
 local cloned = actions.git_clone_project.run({ session_id = new_project.session_id, client_id = flow_client })
 assert(cloned.session_id and not cloned.reused)
@@ -264,7 +260,7 @@ local command = terminal.options.command
 assert(command[1] == "/usr/bin/env" and command[2]:match("^PATH="))
 assert(command[3] == "/bin/bash" and command[4] == os.getenv("HOME") .. "/.config/rex/clone-project.sh")
 assert(command[5] == "https://example.com/test/cloned-project.git")
-assert(command[6] == probe .. "/cloned-project" and #command == 6, "URLs must remain one argv value, not a shell string")
+assert(command[6] == probe .. "/cloned-project" and command[7] == "shallow" and #command == 7, "URLs must remain one argv value, not a shell string")
 for _, argv in ipairs(executions) do
   assert(argv[2] ~= "clone", "Git clone must not block a hidden server-side rex.exec")
 end
@@ -287,7 +283,6 @@ local reused = workspaces.open_project("/projects/reused", nil, {
 })
 assert(reused.reused and reused.session_id == "alpha" and create_count == before_reuse)
 assert(toggle("alpha", "reuse-client").session_id == "zulu")
-assert(history_calls == before_flows)
 current_process.foreground.cwd = nil
 
 -- Directory rows offer matching sessions first, not merely matching labels.
@@ -351,46 +346,22 @@ assert(actions.pick_project.run({ session_id = "zulu" }).session_id)
 assert(last_created.label == "other" and not last_created.initial_windows[1].layout.block.options.command)
 rex.exec = saved_exec
 
--- Reproduce the sidebar click after a warm toggle: Alpha -> Middle, then
--- click a tab in Zulu. Rex's focus rewind can report the older Alpha, but
--- Middle was actually visible immediately before the click.
-history = { { reversed = true, session_id = "middle" } }
-assert(toggle("alpha", "native-client").session_id == "middle")
-local before_click = history_calls
-history = { { reversed = true, session_id = "alpha", window_id = "stale-alpha-tab" } }
-assert(toggle("zulu", "native-client").session_id == "middle",
-  "a click in a third session must pair it with the last shown session, not rewind into an older one")
-assert(queued[#queued].args.window_id == nil, "a click must not force an old history tab")
-assert(toggle("middle", "native-client").session_id == "zulu")
-assert(toggle("zulu", "native-client").session_id == "middle")
-assert(history_calls == before_click, "a warm toggle must not reseed on a sidebar click")
-
--- A native tab click can also go back to one of the pair: it should toggle
--- to the other session and keep the tab that was actually clicked.
-assert(toggle("zulu", "native-client").session_id == "middle")
-assert(toggle("middle", "native-client").session_id == "zulu")
-assert(queued[#queued].args.window_id == nil)
-assert(history_calls == before_click)
-
--- Closed sessions cannot remain a cached toggle target.
-session_rows = { { session_id = "alpha", label = "Alpha" }, { session_id = "zulu", label = "Zulu" } }
-history = { { reversed = true, session_id = "zulu" } }
-assert(toggle("alpha", "project-client").session_id == "zulu")
-local after_closed = history_calls
-assert(toggle("zulu", "project-client").session_id == "alpha")
-assert(history_calls == after_closed)
-session_rows = { { session_id = "alpha", label = "Alpha" } }
-assert(not toggle("alpha", "project-client").reversed)
-assert(history_calls == after_closed, "one remaining session must not touch history")
+-- Two consecutive sidebar observations before Cmd+L must not get collapsed
+-- into the last custom action's pair. Re-visiting a session moves its only node.
+session_rows = { { session_id = "alpha" }, { session_id = "middle" }, { session_id = "zulu" } }
+for _, session in ipairs(session_rows) do recency.closed(session.session_id) end
+local observed = os.time() - 10
+recency.observed("alpha", observed)
+recency.observed("middle", observed + 1)
+recency.observed("zulu", observed + 2)
+assert(toggle("zulu").session_id == "middle")
+assert(toggle("middle").session_id == "zulu")
+recency.closed("zulu")
+session_rows = { { session_id = "alpha" }, { session_id = "middle" } }
+assert(toggle("middle").session_id == "alpha", "closing the top exposes earlier history")
+session_rows = { { session_id = "alpha" } }
+assert(not toggle("alpha").reversed, "missed close events must not leave a dead target")
 assert(not actions.last_workspace.run({}).reversed)
 assert(not actions.last_workspace.run(nil).reversed)
-session_rows[#session_rows + 1] = { session_id = "zulu", label = "Zulu" }
-for _, response in ipairs({
-  { reversed = false },
-  { reversed = true, session_id = "deleted" },
-  { reversed = true, session_id = "alpha" },
-}) do
-  history = { response }
-  assert(not toggle("alpha", "invalid-history-client").reversed)
-end
-print("Rex workspace tests passed: agent discovery, active-first picker, stable per-client last-session toggle")
+assert(exec({ "/bin/rm", "-r", temp }).ok)
+print("Rex workspace tests passed: pickers, persistent MRU, observed navigation, and closed sessions")

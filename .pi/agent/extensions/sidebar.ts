@@ -224,8 +224,9 @@ export default function sidebar(pi: any): void {
   let latestMcp: SidebarState["mcpServers"] | undefined;
   const seenLsp = new Map<string, { serverId: string; root: string }>();
   let unsubscribeUsage: (() => void) | null = null;
-  let modifiedRefresh = 0;
   let sessionGeneration = 0;
+  let scanningFiles = false;
+  let fileRefreshQueued = false;
   let touchedPaths = new Set<string>();
   let messageStartedAt: number | null = null;
   let sections = { ...DEFAULT_SECTIONS };
@@ -271,13 +272,30 @@ export default function sidebar(pi: any): void {
   };
 
   const updateModifiedFiles = () => {
+    if (scanningFiles) {
+      fileRefreshQueued = true;
+      return;
+    }
     const generation = sessionGeneration;
-    const refresh = ++modifiedRefresh;
-    refreshModifiedFiles(state.cwd, touchedPaths, (files) => {
-      if (generation !== sessionGeneration || refresh !== modifiedRefresh) return;
-      state.modifiedFiles = files;
-      repaint?.();
+    scanningFiles = true;
+    refreshModifiedFiles(state.cwd, new Set(touchedPaths), (files) => {
+      if (generation !== sessionGeneration) return;
+      scanningFiles = false;
+      // A failed scan is not an empty worktree. Keep the last good snapshot.
+      if (files !== null) {
+        state.modifiedFiles = files;
+        repaint?.();
+      }
+      if (fileRefreshQueued) {
+        fileRefreshQueued = false;
+        updateModifiedFiles();
+      }
     });
+  };
+
+  const resetFileScan = () => {
+    sessionGeneration += 1;
+    scanningFiles = fileRefreshQueued = false;
   };
 
   const subscribe = (name: string, handler: (event: any) => void) => {
@@ -317,7 +335,7 @@ export default function sidebar(pi: any): void {
 
   pi.on("session_start", (_event: any, ctx: any) => {
     if (ctx?.mode !== "tui") return;
-    sessionGeneration += 1;
+    resetFileScan();
     const branch = ctx.sessionManager?.getBranch?.() ?? [];
     touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? process.cwd());
     sections = { ...DEFAULT_SECTIONS };
@@ -442,6 +460,7 @@ export default function sidebar(pi: any): void {
   });
 
   pi.on("session_tree", (_event: any, ctx: any) => {
+    resetFileScan();
     touchedPaths = touchedPathsFromBranch(ctx.sessionManager?.getBranch?.(), ctx.cwd ?? state.cwd);
     state.modifiedFiles = [];
     updateModifiedFiles();
@@ -490,7 +509,7 @@ export default function sidebar(pi: any): void {
 
   pi.on("session_shutdown", () => {
     closeDiff();
-    sessionGeneration += 1;
+    resetFileScan();
     seenLsp.clear();
     state.lspServers = [];
     state.disconnectedLspServers = [];

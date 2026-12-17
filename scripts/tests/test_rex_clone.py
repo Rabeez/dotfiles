@@ -62,9 +62,12 @@ printf '%s\\n' "$@" >> "$ZOXIDE_LOG"
         path.write_text(source)
         path.chmod(0o700)
 
-    def run_helper(self, url="https://example.invalid/repo.git", mode="success"):
+    def run_helper(self, url="https://example.invalid/repo.git", mode="success", depth=None):
+        args = ["/bin/bash", str(HELPER), url, str(self.destination)]
+        if depth is not None:
+            args.append(depth)
         return subprocess.run(
-            ["/bin/bash", str(HELPER), url, str(self.destination)],
+            args,
             env={**self.env, "FAKE_GIT_MODE": mode}, cwd=self.parent,
             capture_output=True, text=True, timeout=10, check=False,
         )
@@ -168,6 +171,17 @@ printf '%s\\n' "$@" >> "$ZOXIDE_LOG"
         args = (self.root / "git-args").read_bytes().split(b"\0")[:-1]
         self.assertEqual([arg.decode() for arg in args], ["clone", "--progress", "--", url, str(self.destination)])
         self.assertFalse((self.parent / "OWNED.git").exists())
+
+    def test_only_shallow_passes_depth_and_invalid_modes_never_call_git(self):
+        args_file = self.root / "git-args"
+        self.assertEqual(self.run_helper(depth="invalid").returncode, 2)
+        self.assertFalse(args_file.exists())
+        for depth, extra in [("shallow", [b"--depth=1"]), ("full", [])]:
+            with self.subTest(depth=depth):
+                result = self.run_helper(depth=depth)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(args_file.read_bytes().split(b"\0")[:3 + len(extra)],
+                                 [b"clone", b"--progress", *extra, b"--"])
 
     def test_real_local_git_clone(self):
         git = shutil.which("git")

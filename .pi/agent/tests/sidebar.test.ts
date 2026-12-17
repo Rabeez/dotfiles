@@ -178,7 +178,7 @@ test("modified file tracking only returns paths attributed to the session", asyn
     rmSync(join(root, "deleted.txt"));
     git("mv", "old name.txt", "new name.txt");
 
-    const files = await new Promise<any[]>((resolveFiles) => refreshModifiedFiles(
+    const files = await new Promise((resolveFiles) => refreshModifiedFiles(
       join(root, "nested"),
       new Set(["staged.txt", "new file.txt"]),
       resolveFiles,

@@ -93,17 +93,18 @@ export function touchedPathsFromBranch(branch: unknown, cwd: string): Set<string
 export function refreshModifiedFiles(
   cwd: string,
   includedPaths: ReadonlySet<string> | null,
-  callback: (files: ModifiedFile[]) => void,
+  callback: (files: ModifiedFile[] | null) => void,
 ): void {
+  if (includedPaths?.size === 0) return callback([]);
   execFile("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 2000 }, (rootError, rootOutput) => {
     if (rootError) {
-      callback([]);
+      callback(null);
       return;
     }
     const root = rootOutput.trim();
-    execFile("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: root, timeout: 2000 }, (statusError, statusOutput) => {
+    execFile("git", ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"], { cwd: root, timeout: 3000, maxBuffer: 8 * 1024 * 1024 }, (statusError, statusOutput) => {
       if (statusError) {
-        callback([]);
+        callback(null);
         return;
       }
       const paths = statusPaths(statusOutput)
@@ -134,5 +135,5 @@ export function refreshModifiedFiles(
 }
 
 export function collectModifiedFiles(cwd: string, includedPaths: ReadonlySet<string> | null): Promise<ModifiedFile[]> {
-  return new Promise((resolveFiles) => refreshModifiedFiles(cwd, includedPaths, resolveFiles));
+  return new Promise((resolveFiles) => refreshModifiedFiles(cwd, includedPaths, (files) => resolveFiles(files ?? [])));
 }

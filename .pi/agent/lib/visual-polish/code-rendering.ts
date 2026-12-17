@@ -1,6 +1,6 @@
 import { UI_COLORS } from "./colors.ts";
 import { homedir } from "node:os";
-import { Text } from "@earendil-works/pi-tui";
+import { Container, Text, replaceControlCharacters, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import {
   getLanguageFromPath,
   highlightCode,
@@ -68,10 +68,30 @@ export function numberRenderedMarkdownCode(
   return [rendered[0], ...numbered, ...rendered.slice(count + 1)];
 }
 
-function highlightedNumberedCode(content: string, path: string, startLine: number, theme: any): string {
+export function wrapFileLine(line: string, width: number): string[] {
+  return wrapTextWithAnsi(line.replace(/\t/g, "    "), Math.max(1, width));
+}
+
+function highlightedNumberedCode(content: string, path: string, startLine: number, theme: any) {
   const language = getLanguageFromPath(path);
-  const lines = language ? highlightCode(content, language) : content.split("\n").map((line) => theme.fg(UI_COLORS.output, line));
-  return numberCodeLines(lines, startLine, (text) => theme.fg(UI_COLORS.subtle, text)).join("\n");
+  const safe = content.split("\n").map((line) => replaceControlCharacters(line.replace(/\t/g, "    "))).join("\n");
+  const lines = language ? highlightCode(safe, language) : safe.split("\n").map((line) => theme.fg(UI_COLORS.output, line));
+  const digits = String(startLine + lines.length - 1).length;
+  const style = (text: string) => theme.fg(UI_COLORS.subtle, text);
+  let cached: { width: number; lines: string[] } | undefined;
+  return {
+    render(width: number) {
+      if (cached?.width === width) return cached.lines;
+      const showGutter = width >= digits + 5;
+      const continuation = showGutter ? style(`${" ".repeat(digits)} │ `) : "";
+      const bodyWidth = width - visibleWidth(continuation);
+      const rows = lines.flatMap((line, i) => wrapFileLine(line, bodyWidth).map((row, j) =>
+        (j === 0 && showGutter ? style(`${String(startLine + i).padStart(digits)} │ `) : continuation) + row));
+      cached = { width, lines: rows };
+      return rows;
+    },
+    invalidate() { cached = undefined; },
+  };
 }
 
 function rawResultText(result: any): string {
@@ -95,11 +115,14 @@ export function numberedReadResult(result: any, theme: any, context: any, compac
   const path = String(context.args?.path ?? context.args?.file_path ?? "");
   const startLine = Math.max(1, Number(context.args?.offset ?? 1) || 1);
   const { code, notice } = splitReadNotice(output);
-  const numbered = code ? highlightedNumberedCode(code, path, startLine, theme) : "";
   const header = compact
     ? `  ${theme.fg(UI_COLORS.success, "✓")} ${theme.fg(UI_COLORS.heading, theme.bold("Read"))}${path ? theme.fg(UI_COLORS.muted, `  ${compactPath(path)}`) : ""}`
     : "";
-  return new Text([header, numbered, notice && theme.fg(UI_COLORS.warning, notice)].filter(Boolean).join("\n"), 0, 0);
+  const view = new Container();
+  if (header) view.addChild(new Text(header, 0, 0));
+  if (code) view.addChild(highlightedNumberedCode(code, path, startLine, theme));
+  if (notice) view.addChild(new Text(theme.fg(UI_COLORS.warning, notice), 0, 0));
+  return view;
 }
 
 export function numberedNewFileResult(toolName: string, result: any, theme: any): any | undefined {
@@ -119,5 +142,8 @@ export function numberedNewFileResult(toolName: string, result: any, theme: any)
   if (typeof content !== "string") return undefined;
   const lineCount = content.split("\n").length;
   const header = theme.fg(UI_COLORS.success, `✓ new file (${lineCount} lines)`);
-  return new Text(content ? `${header}\n${highlightedNumberedCode(content, path, 1, theme)}` : header, 0, 0);
+  const view = new Container();
+  view.addChild(new Text(header, 0, 0));
+  if (content) view.addChild(highlightedNumberedCode(content, path, 1, theme));
+  return view;
 }

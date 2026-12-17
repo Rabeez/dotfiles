@@ -1,15 +1,20 @@
 #!/bin/bash
-# Invoked by workspaces.lua in a new Rex terminal, never through a shell string.
+# Invoked in a new Rex or tmux terminal, never through a shell string.
 # Keep Git's real progress/authentication UI, then replace this helper with the
 # user's interactive shell. Do not delete a partially cloned directory.
 set -u
 
-if [[ $# -ne 2 || -z "$1" || "$2" != /* ]]; then
-    printf 'Usage: clone-project.sh REPOSITORY_URL ABSOLUTE_DESTINATION\n' >&2
+if [[ $# -lt 2 || $# -gt 3 || -z "$1" || "$2" != /* ]]; then
+    printf 'Usage: clone-project.sh REPOSITORY_URL ABSOLUTE_DESTINATION [shallow|full]\n' >&2
     exit 2
 fi
 url="$1"
 destination="$2"
+case "${3-full}" in
+    shallow) set -- --depth=1 ;;
+    full) set -- ;;
+    *) printf 'Clone depth must be shallow or full.\n' >&2; exit 2 ;;
+esac
 parent="${destination%/*}"
 [[ -n "$parent" ]] || parent=/
 
@@ -24,7 +29,7 @@ cancelled=false
 trap 'cancelled=true' INT
 status working 'Cloning repository'
 printf 'Cloning into %s\n\n' "$destination"
-git clone --progress -- "$url" "$destination"
+git clone --progress "$@" -- "$url" "$destination"
 code=$?
 trap - INT
 

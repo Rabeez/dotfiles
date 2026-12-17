@@ -3,10 +3,7 @@ local M = {}
 local home = os.getenv("HOME")
 local saved_projects = dofile(home .. "/.config/rex/saved-projects.lua")
 
--- Remember the last selected session and its predecessor per app client.
--- Rex exposes no UI-selection event: a sidebar click is visible to this code
--- as a changed ctx.session_id on the next action, not as a history entry.
-local session_pairs = {}
+local recency = dofile(home .. "/.config/rex/session-recency.lua")
 
 local function checked(result, err)
   if result == nil then error(err or "Rex returned no result", 0) end
@@ -267,42 +264,16 @@ function M.agent_items()
 end
 
 local function select_session(id, window_id, ctx)
-  if ctx and ctx.client_id and ctx.session_id and ctx.session_id ~= id then
-    session_pairs[ctx.client_id] = { current = id, previous = ctx.session_id }
-  end
+  if ctx and ctx.client_id then recency.selected(ctx.session_id, id) end
   rex.client.queue("session.select", { session_id = id, window_id = window_id })
 end
 
 function M.last_workspace(ctx)
   if not (ctx and ctx.client_id and ctx.session_id) then return { reversed = false } end
-  local alive, count = {}, 0
-  for _, session in ipairs(M.sessions()) do
-    alive[session.session_id] = true
-    count = count + 1
-  end
-  if not alive[ctx.session_id] then return { reversed = false } end
-
-  local pair = session_pairs[ctx.client_id]
-  if pair then
-    -- A native click changed the session without updating our pair. Go back
-    -- to the last session we selected, not an unrelated entry from the pane
-    -- focus history. Then the clicked session becomes the other half.
-    local target = ctx.session_id == pair.current and pair.previous or pair.current
-    if alive[target] then
-      select_session(target, nil, ctx)
-      return { reversed = true, session_id = target }
-    end
-  end
-
-  session_pairs[ctx.client_id] = nil
-  if count < 2 then return { reversed = false } end
-  -- Only consult pane history to bootstrap after reload or a closed target.
-  local result = call("focus_history.reverse", { not_session_id = ctx.session_id })
-  if result.reversed and result.session_id ~= ctx.session_id and alive[result.session_id] then
-    select_session(result.session_id, result.window_id, ctx)
-    return result
-  end
-  return { reversed = false }
+  local target = recency.toggle(ctx.session_id, M.sessions())
+  if not target then return { reversed = false } end
+  rex.client.queue("session.select", { session_id = target })
+  return { reversed = true, session_id = target }
 end
 
 local function project_sessions(path)
@@ -473,6 +444,14 @@ function M.setup()
   rex.action{
     name = "git_clone_project", title = "Git Clone into Probe",
     run = function(ctx)
+      local mode = rex.ui.pick{
+        title = "Clone Depth",
+        items = {
+          { id = "shallow", title = "Shallow", subtitle = "Latest commit only" },
+          { id = "full", title = "Full", subtitle = "Complete history" },
+        },
+      }
+      if not mode then return end
       local url = rex.ui.input{
         title = "Git Clone Project", placeholder = "https://github.com/user/repo.git",
         confirm = "Clone and open",
@@ -500,7 +479,7 @@ function M.setup()
         new_session = true, ctx = ctx, cwd = probe,
         command = {
           "/usr/bin/env", "PATH=" .. PATH_ENV.PATH,
-          "/bin/bash", home .. "/.config/rex/clone-project.sh", url, path,
+          "/bin/bash", home .. "/.config/rex/clone-project.sh", url, path, mode,
         },
       })
     end,

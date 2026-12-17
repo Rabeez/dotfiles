@@ -1,18 +1,19 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
-  matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth, wrapTextWithAnsi,
+  matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth,
   type TUI, type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
 import { formatFileDiff, loadFileDiff, SPLIT_DIFF_WIDTH } from "./file-diff.ts";
 import type { ModifiedFile } from "./modified-files.ts";
+import { wrapFileLine } from "../visual-polish/code-rendering.ts";
 
 export class FileDiffOverlay {
   private readonly lifetime = new AbortController();
   private formatting?: AbortController;
   private source?: Awaited<ReturnType<typeof loadFileDiff>>;
   private message = "Reading Git diff…";
-  private view?: { lines: string[]; mode: string };
+  private view?: { lines: string[]; mode: string; width: number };
   private width?: number;
   private offset = 0;
   private page = 1;
@@ -51,19 +52,23 @@ export class FileDiffOverlay {
       let view;
       try {
         if (width < 20) throw new Error("Too narrow for Delta");
-        const output = await formatFileDiff(root, patch, width, request.signal);
-        const split = width >= SPLIT_DIFF_WIDTH;
-        // Delta wraps split panes itself, but leaves long unified lines intact.
-        const lines = split ? output : output.flatMap((line) =>
-          visibleWidth(line) > width ? wrapTextWithAnsi(line, width) : [line]);
-        view = { lines, mode: split ? "Side by side" : "Unified" };
+        let split = width >= SPLIT_DIFF_WIDTH;
+        let output = await formatFileDiff(root, patch, width, request.signal, split);
+        // Delta wraps split panes itself. If its column measurement disagrees
+        // with the terminal, use unified output rather than clipping a pane.
+        if (split && output.some((line) => visibleWidth(line) > width)) {
+          split = false;
+          output = await formatFileDiff(root, patch, width, request.signal, split);
+        }
+        const lines = split ? output : output.flatMap((line) => wrapFileLine(line, width));
+        view = { lines, mode: split ? "Side by side" : "Unified", width };
       } catch {
         if (request.signal.aborted) return;
         const lines = patch.replace(/\n$/, "").split("\n").flatMap((line) => {
           const role = line.startsWith("+") ? "toolDiffAdded" : line.startsWith("-") ? "toolDiffRemoved" : "toolOutput";
-          return wrapTextWithAnsi(this.theme.fg(role, line.replace(/\t/g, "    ")), width);
+          return wrapFileLine(this.theme.fg(role, line), width);
         });
-        view = { lines, mode: "Unified · Git fallback" };
+        view = { lines, mode: "Unified · Git fallback", width };
       }
       if (request.signal.aborted) return;
       if (this.view) this.offset = Math.round(this.offset * view.lines.length / Math.max(1, this.view.lines.length));
@@ -110,11 +115,12 @@ export class FileDiffOverlay {
     this.reflow(inner);
     this.page = height - 3;
     this.move(this.offset);
-    const lines = this.view?.lines ?? [this.theme.fg("muted", this.message)];
+    const view = this.view?.width === inner ? this.view : undefined;
+    const lines = view?.lines ?? [this.theme.fg("muted", this.message)];
     const border = (text: string) => this.theme.fg("borderAccent", text);
     const row = (text: string) => `${border("│")}${truncateToWidth(text, inner, "…", true)}\x1b[0m${border("│")}`;
-    const caption = this.view
-      ? `${this.view.mode} · ${this.offset + 1}–${Math.min(lines.length, this.offset + this.page)}/${lines.length}  |  ` : "";
+    const caption = view
+      ? `${view.mode} · ${this.offset + 1}–${Math.min(lines.length, this.offset + this.page)}/${lines.length}  |  ` : "";
     return [
       border("╭") + this.theme.fg("accent", truncateToWidth(title, inner - 3, "…", true)) + border(" × ╮"),
       ...Array.from({ length: this.page }, (_, i) => row(lines[this.offset + i] ?? "")),

@@ -116,6 +116,30 @@ test("scripted workflow expansion upgrades its plan with actual child assignment
   assert.doesNotMatch(rows, /Planned lane|prompt redacted/);
 });
 
+test("subagent management and helper tools disclose real inputs and output even with terse native renderers", () => {
+  for (const [name, args, input] of [
+    ["subagent", { action: "steer", id: "run_123", message: "Focus on the parser" }, "Focus on the parser"],
+    ["subagent_supervisor", { action: "reply", requestId: "req_1", message: "Read only" }, "Read only"],
+    ["contact_supervisor", { reason: "need_decision", message: "Choose a path" }, "Choose a path"],
+    ["bg_wait", { id: "run_123" }, "run_123"],
+  ] as const) {
+    const renderer = decorateToolResultRenderer({ renderCall: () => new Text(name), renderResult: () => new Text("Opaque status") }, "collapse", name);
+    const ctx = context(args);
+    const output = result("State updated\nFollow-up: inspect step two");
+    const collapsed = plain(renderer.renderResult(output, { expanded: false }, theme, ctx), 45);
+    assert.equal(collapsed.length, 1);
+    assert.doesNotMatch(collapsed[0], /Follow-up/);
+    for (const width of [40, 110]) {
+      const expanded = plain(renderer.renderResult(output, { expanded: true }, theme, ctx), width);
+      assert.ok(expanded.every((row: string) => visibleWidth(row) <= width));
+      assert.match(expanded.join("\n"), /Arguments/);
+      assert.ok(expanded.join("\n").includes(input));
+      assert.match(expanded.join("\n"), /Follow-up: inspect step two/);
+      assert.doesNotMatch(expanded.join("\n"), /Opaque status/);
+    }
+  }
+});
+
 test("todo summaries never reprint counts or checklist items", () => {
   const renderer = createCompactToolRenderers("todo");
   const row = plain(renderer.renderResult(result("Todos updated: 2/5 completed"), {}, theme, context({ todos: [{ content: "secret checklist text" }] })))[0];
@@ -331,6 +355,40 @@ test("mixed patches retain all downstream details instead of just new files", ()
   const payload = { details: { _type: "applyPatchInfo", result: { applied: [{ action: "add", path: "a.ts", newContent: "new" }, { action: "update", path: "b.ts" }] } } };
   const rows = plain(renderer.renderResult(payload, { expanded: true }, theme, context())).join("\n");
   assert.match(rows, /ADDED a.ts/); assert.match(rows, /UPDATED b.ts/); assert.match(rows, /FULL PATCH/);
+});
+
+test("expanded file tool output reflows long lines without hiding their tails", () => {
+  const old = "a".repeat(420) + "OLD_TAIL";
+  const next = "界".repeat(250) + "NEW_TAIL";
+  const cases = [
+    { name: "read", payload: result(`${next}\nnext line`) },
+    { name: "write", payload: { ...result("Updated"), details: { filePath: "wide.txt", oldContent: old, newContent: next } } },
+    { name: "edit", payload: { ...result("Edited"), details: { patch: `@@ -1 +1 @@\n-${old}\n+${next}\n` } } },
+    { name: "apply_patch", payload: { ...result("Applied"), details: { _type: "applyPatchInfo", result: { applied: [
+      { action: "update", path: "wide.txt", oldContent: old, newContent: next },
+      { action: "move", path: "a.txt", movePath: "b.txt" },
+    ] } } } },
+  ];
+  for (const { name, payload } of cases) {
+    const renderer = decorateToolResultRenderer({ renderResult() { return new Text("CLIPPED PREVIEW", 0, 0); } }, "collapse", name);
+    const card = renderer.renderResult(payload, { expanded: true }, theme, context({ path: "wide.txt", offset: 72 }));
+    for (const width of [38, 100, 55]) {
+      const rows = card.render(width);
+      assert.ok(rows.every((line: string) => visibleWidth(line) <= width), name);
+      const text = rows.map(stripTerminalSequences).join("\n");
+      // A terminal-width boundary may land *inside* the marker.
+      const rejoined = rows.map((line: string) => stripTerminalSequences(line).replace(/^.*?│(?:\s*\d*\s*│)?\s*/, "").replace(/\s*│\s*$/, "").trim()).join("");
+      assert.match(rejoined, /NEW_TAIL/, name);
+      assert.doesNotMatch(text, /CLIPPED PREVIEW/, name);
+      if (name === "read") {
+        assert.match(text, /72 │/);
+        assert.match(text, /73 │ next line/);
+        assert.equal(text.match(/72 │/g)?.length, 1);
+      } else {
+        assert.match(rejoined, /OLD_TAIL/, name);
+      }
+    }
+  }
 });
 
 test("new-file expansion retains appended diagnostics/provenance", () => {

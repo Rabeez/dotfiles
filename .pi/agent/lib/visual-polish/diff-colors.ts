@@ -1,5 +1,41 @@
-import { MouseRegion, stripTerminalSequences } from "@earendil-works/pi-tui";
+import { generateUnifiedPatch } from "@earendil-works/pi-coding-agent";
+import { MouseRegion, Text, replaceControlCharacters, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { UI_COLORS } from "./colors.ts";
+
+// Render from the actual patch, not the downstream pi-diff preview (which
+// limits wrapped rows per line and cannot recover text after clipping it).
+export function wrappedToolDiff(tool: string, details: any, theme: any): Text | undefined {
+  let patches: string[] = [];
+  if (tool === "edit" && typeof details?.patch === "string" && details.patch) {
+    patches = [details.patch];
+  } else if (tool === "edit" && typeof details?.diff === "string" && details.diff) {
+    patches = [details.diff];
+  } else if (tool === "write" && typeof details?.oldContent === "string" && typeof details.newContent === "string") {
+    patches = [generateUnifiedPatch(details.filePath ?? "file", details.oldContent, details.newContent)];
+  } else if (tool === "apply_patch" && details?._type === "applyPatchInfo" && Array.isArray(details.result?.applied)) {
+    const changes = details.result.applied;
+    for (const change of changes) {
+      const { action, path, movePath, oldContent, newContent } = change ?? {};
+      if (typeof path !== "string") return undefined;
+      if (action === "move" && typeof movePath === "string") {
+        patches.push(`${path} → ${movePath}`);
+        continue;
+      }
+      if (!["add", "update", "delete"].includes(action)
+        || (action !== "add" && typeof oldContent !== "string")
+        || (action !== "delete" && typeof newContent !== "string")) return undefined;
+      patches.push(generateUnifiedPatch(path, oldContent ?? "", newContent ?? ""));
+    }
+  }
+  if (!patches.length) return undefined;
+  const body = patches.map((patch) => patch.replace(/\r?\n$/, "").split("\n").map((raw) => {
+    const line = replaceControlCharacters(raw.replace(/\t/g, "    "));
+    const color = /^(?:--- |\+\+\+ |@@)/.test(line) ? UI_COLORS.heading
+      : line.startsWith("+") ? UI_COLORS.addition : line.startsWith("-") ? UI_COLORS.removal : UI_COLORS.output;
+    return theme.fg(color, line);
+  }).join("\n")).join("\n\n");
+  return new Text(body, 0, 0);
+}
 
 export function diffCountText(text: string, theme: any): string {
   return text.replace(/[+−-]\d+/g, (count) => theme.fg(count.startsWith("+") ? UI_COLORS.addition : UI_COLORS.removal, count));

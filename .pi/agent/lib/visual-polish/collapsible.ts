@@ -1,4 +1,4 @@
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { RoundedPanel } from "./panels.ts";
 
 /** Native Pi owns expansion state and the header click; detail clicks stay local. */
@@ -55,7 +55,7 @@ export class CollapsibleToolResultComponent {
     return lines.map((line) => " ".repeat(padding) + truncateToWidth(line, available, "…"));
   }
 
-  handleMouse(event: any): unknown {
+  handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     // Let Pi's enclosing MouseRegion toggle only the summary/header.
     if (event.type === "click" && event.button === "left" && event.y === 0) {
       if (!this.onToggle) return undefined;

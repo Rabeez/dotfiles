@@ -1,6 +1,6 @@
 import { disclosure } from "./disclosure.ts";
 import { UI_COLORS } from "./colors.ts";
-import { diffCountText, diffHeadingColors } from "./diff-colors.ts";
+import { diffCountText, diffHeadingColors, wrappedToolDiff } from "./diff-colors.ts";
 import { Container, Text, stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { highlightCode } from "@earendil-works/pi-coding-agent";
 import { CollapsibleToolResultComponent } from "./collapsible.ts";
@@ -8,7 +8,7 @@ import { numberedNewFileResult, numberedReadResult } from "./code-rendering.ts";
 import { diagnosticHeading, diagnosticText } from "./diagnostics.ts";
 import { subagentAssignments } from "./subagent-assignments.ts";
 export { renderLspDiagnosticNotice } from "./diagnostics.ts";
-import { formatToolArguments, rawResultText, summarizeToolResult, toolDisplayName, toolIcon } from "./tool-summary.ts";
+import { formatToolArguments, isSubagentTool, rawResultText, summarizeToolResult, toolDisplayName, toolIcon } from "./tool-summary.ts";
 
 export { formatToolArguments, summarizeToolResult, toolDisplayName } from "./tool-summary.ts";
 export { CollapsibleToolResultComponent } from "./collapsible.ts";
@@ -75,10 +75,20 @@ export function toolResultPolicy(_name: string): ToolResultPolicy { return "coll
 /** One summary row; no tool execution, payload transformation, or hidden siblings. */
 export function decorateToolResultRenderer(renderer: any, policy: ToolResultPolicy = "collapse", toolName = "tool"): any {
   const source = renderer ?? {};
-  const isSubagent = toolName === "subagent" || toolName === "subagent_launch";
-  const pendingCard = (args: any, context: any, theme: any, details?: any) => {
+  const isSubagent = isSubagentTool(toolName);
+  const isLaunch = (args: any) => toolName === "subagent_launch" || (toolName === "subagent" && !args?.action);
+  const inputs = (args: any, theme: any) => new Text(
+    theme.fg(UI_COLORS.heading, theme.bold("Arguments")) + "\n" +
+    theme.fg(UI_COLORS.output, JSON.stringify(args ?? {}, null, 2)), 0, 0);
+  const pendingCard = (args: any, context: any, theme: any, result?: any) => {
     const summary = (expanded: boolean, width?: number) => toolSummary(toolName, args, undefined, context, theme, expanded, true, width);
-    const body = () => subagentAssignments(toolName, args, details, theme) ?? new EmptyComponent();
+    const body = () => {
+      const container = new Container();
+      container.addChild((isLaunch(args) ? subagentAssignments(toolName, args, result?.details, theme) : undefined) ?? inputs(args, theme));
+      const progress = rawResultText(result).trim();
+      if (progress) container.addChild(new Text(theme.fg(UI_COLORS.output, stripTerminalSequences(progress)), 0, 0));
+      return container;
+    };
     const card = context.state?.[PENDING_SUBAGENT] ?? new CollapsibleToolResultComponent(summary, body, theme);
     card.update(summary, body, theme, context.expanded === true, context.outputPad ?? 1);
     if (context.state) context.state[PENDING_SUBAGENT] = card;
@@ -96,7 +106,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
       if (options.isPartial) {
         // Pi renders call then result. Refresh the single pending call card
         // with live child assignments without adding a second transcript row.
-        if (isSubagent && context.state?.[PENDING_SUBAGENT]) pendingCard(context.args, context, theme, result?.details);
+        if (isSubagent && context.state?.[PENDING_SUBAGENT]) pendingCard(context.args, context, theme, result);
         return new EmptyComponent();
       }
       const previous = context.lastComponent instanceof CollapsibleToolResultComponent ? context.lastComponent : undefined;
@@ -108,8 +118,11 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         const state = context.state ?? {};
         const cache = state[DETAILS] ??= { state: {}, call: undefined, result: undefined };
         const detailContext = { ...context, expanded: true, state: cache.state };
-        const assignments = isSubagent ? subagentAssignments(toolName, context.args, result?.details, theme) : undefined;
+        const assignments = isLaunch(context.args) ? subagentAssignments(toolName, context.args, result?.details, theme) : undefined;
         if (assignments) container.addChild(assignments);
+        // The native management header often prints only the action. Preserve the
+        // target, view, steering message and other actual inputs in the disclosure.
+        if (isSubagent && !assignments && Object.keys(context.args ?? {}).length) container.addChild(inputs(context.args, theme));
         if (toolName === "bash") {
           const command = highlightedBashCall(context.args, theme);
           if (command) container.addChild(command);
@@ -118,7 +131,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
             cache.call = typeof source.renderCall === "function" ? source.renderCall(context.args, detailTheme, { ...detailContext, lastComponent: cache.call }) : undefined;
           } catch { cache.call = undefined; }
           if (typeof cache.call?.render === "function") container.addChild(diffHeadingColors(cache.call, result?.details, theme));
-          else if (!assignments && context.args && Object.keys(context.args).length > 0) container.addChild(new Text(theme.fg(UI_COLORS.muted, JSON.stringify(context.args, null, 2)), 0, 0));
+          else if (!isSubagent && !assignments && context.args && Object.keys(context.args).length > 0) container.addChild(new Text(theme.fg(UI_COLORS.muted, JSON.stringify(context.args, null, 2)), 0, 0));
         }
         let output: any;
         if (toolName === "read") output = numberedReadResult(result, theme, detailContext, false);
@@ -127,12 +140,22 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         const onlyNewFiles = toolName !== "apply_patch" || (Array.isArray(applied) && applied.length > 0 && applied.every((file: any) => file.action === "add"));
         if (["write", "apply_patch"].includes(toolName) && !context.isError && onlyNewFiles) {
           output = numberedNewFileResult(toolName, result, theme);
-          if (output && rawResultText(result)) {
+        }
+        if (!output && !context.isError) output = wrappedToolDiff(toolName, result?.details, theme);
+        if (output && ["edit", "write", "apply_patch"].includes(toolName) && rawResultText(result)) {
+          const raw = rawResultText(result);
+          const shownDiff = typeof result?.details?.diff === "string" ? result.details.diff : "";
+          // Native edit results sometimes include the same display diff as details.
+          const extra = shownDiff ? raw.replace(shownDiff, "").trim() : raw;
+          if (extra) {
             const complete = new Container();
             complete.addChild(output);
-            complete.addChild(new Text(theme.fg(UI_COLORS.output, diagnosticText(rawResultText(result))), 0, 0));
+            complete.addChild(new Text(theme.fg(UI_COLORS.output, diagnosticText(extra)), 0, 0));
             output = complete;
           }
+        }
+        if (!output && isSubagent && !isLaunch(context.args) && rawResultText(result).trim()) {
+          output = new Text(theme.fg(UI_COLORS.output, stripTerminalSequences(rawResultText(result))), 0, 0);
         }
         if (!output && typeof source.renderResult === "function") {
           try {

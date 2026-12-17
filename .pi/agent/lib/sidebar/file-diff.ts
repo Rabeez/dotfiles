@@ -41,10 +41,10 @@ export async function loadFileDiff(cwd: string, file: ModifiedFile, signal: Abor
   return { root, patch };
 }
 
-export async function formatFileDiff(root: string, patch: string, width: number, signal: AbortSignal): Promise<string[]> {
+export async function formatFileDiff(root: string, patch: string, width: number, signal: AbortSignal, split = width >= SPLIT_DIFF_WIDTH): Promise<string[]> {
   const output = await run("delta", [
     "--paging=never", "--hyperlinks=false", "--line-fill-method=spaces", "--wrap-max-lines=unlimited", "--max-line-length=0",
-    `--side-by-side=${width >= SPLIT_DIFF_WIDTH}`, `--width=${width}`,
+    `--side-by-side=${split}`, `--width=${width}`,
   ], root, signal, patch);
   // Preserve only color/style escapes, not hyperlinks or cursor/screen commands.
   const safe = output.replace(/(\x1b\[[0-9;:]*m)|\x1b\[[0-2]?K|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, (_, style: string | undefined) => style ?? "");

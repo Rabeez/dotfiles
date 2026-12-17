@@ -25,13 +25,17 @@ export function toolDisplayName(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1).replaceAll("_", " ");
 }
 
+export function isSubagentTool(name: string): boolean {
+  return /^(?:subagent(?:_|$)|subagents(?:_|$)|bg_wait$|contact_supervisor$)/.test(name);
+}
+
 export function toolIcon(name: string): string {
   if (name === "skill" || name.startsWith("mcp__")) return "";
   if (name === "read") return "";
   if (name === "bash") return "";
   if (["edit", "write", "apply_patch"].includes(name)) return "";
   if (name === "todo") return "";
-  if (name === "subagent") return "";
+  if (isSubagentTool(name)) return "";
   if (/search|grep|find|references/.test(name)) return "";
   if (/fetch|web/.test(name)) return "";
   return "";
@@ -42,7 +46,12 @@ export function formatToolArguments(name: string, input: unknown): string {
   const path = stringValue(args.path) ?? stringValue(args.filePath) ?? stringValue(args.file);
   if (name === "todo") return "";
   if (name === "bash") return (stringValue(args.command) ?? "").split("\n")[0];
-  if (name === "subagent") return [args.agent, args.action].map(stringValue).filter(Boolean).join(" · ");
+  if (isSubagentTool(name)) {
+    const options = args.options && typeof args.options === "object" ? args.options as Record<string, unknown> : {};
+    const workflow = args.workflow === true || args.workflow === "true" ? "workflow" : stringValue(args.workflow);
+    return [args.action, args.agent, workflow, args.id ?? args.runId ?? options.runId, args.key, options.view, args.reason]
+      .map(stringValue).filter(Boolean).join(" · ");
+  }
   if (name === "read") {
     const range = args.offset || args.limit
       ? `:${String(args.offset ?? 1)}–${args.limit ? Number(args.offset ?? 1) + Number(args.limit) - 1 : "end"}` : "";

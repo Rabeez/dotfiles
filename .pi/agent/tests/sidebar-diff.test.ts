@@ -10,7 +10,8 @@ import { stripTerminalSequences, visibleWidth, type TUI, type TuiMouseEvent } fr
 import sidebar from "../extensions/sidebar.ts";
 import { FileDiffOverlay } from "../lib/sidebar/diff-overlay.ts";
 import { loadFileDiff } from "../lib/sidebar/file-diff.ts";
-import { collectModifiedFiles } from "../lib/sidebar/modified-files.ts";
+import { collectModifiedFiles, refreshModifiedFiles } from "../lib/sidebar/modified-files.ts";
+import { EVENTS } from "../lib/contracts/events.ts";
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), "pi-sidebar-diff-"));
@@ -77,9 +78,11 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
     } },
   ];
   const handlers = new Map<string, Function>();
+  const events = new Map<string, Function>();
   const original = { render: () => ["chat"] };
   const tui = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(layout: typeof original) { this.layoutRoot = layout; }, requestRender() {} };
-  sidebar({ on(name: string, handler: Function) { handlers.set(name, handler); }, registerCommand() {}, registerShortcut() {} });
+  sidebar({ on(name: string, handler: Function) { handlers.set(name, handler); }, registerCommand() {}, registerShortcut() {},
+    events: { on(name: string, handler: Function) { events.set(name, handler); } } });
   let widget: { dispose(): void } | undefined;
   let opens = 0;
   let closes = 0;
@@ -112,6 +115,15 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
     const y = collapsed.findIndex((row) => row.includes("▸ Modified Files"));
     const click = (row: number) => content.handleMouse({ type: "click", button: "left", y: row });
     click(y);
+    for (const content of ["Finish the first task", "Start the next task"]) {
+      const details = { todos: [{ id: content, content, status: "in_progress" }] };
+      events.get(EVENTS.todoUpdated)!(details);
+      await handlers.get("tool_result")!({ toolName: "todo", isError: false, details }, ctx);
+      await handlers.get("turn_end")!({}, ctx);
+      await waitFor(render, (rows) => rows.some((row) => row.includes(content)));
+      assert.match(render().join("\n"), /▾ Modified Files/);
+    }
+    events.get(EVENTS.todoUpdated)!({ todos: [] });
     const expanded = render();
     assert.ok(expanded.length >= y + 3);
     assert.doesNotMatch(expanded.join("\n"), /outside\.txt/);
@@ -125,6 +137,13 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
     widget?.dispose();
   }
   assert.equal(closes, 1);
+});
+
+test("an unavailable Git scan is distinct from an empty worktree", async (t) => {
+  const { root } = fixture(t);
+  const scan = (cwd: string) => new Promise((resolve) => refreshModifiedFiles(cwd, new Set(["gone.txt"]), resolve));
+  assert.equal(await scan(join(root, "missing")), null);
+  assert.deepEqual(await scan(root), []);
 });
 
 test("Delta overlay scrolls and reflows from two columns to one without losing long lines", async (t) => {
@@ -151,6 +170,8 @@ test("Delta overlay scrolls and reflows from two columns to one without losing l
   assert.notEqual(read(142), wide);
   overlay.handleInput("\x1b[F"); // End
   assert.match(read(142), /after-29/);
+  assert.match(read(142), /TAIL/);
+  assert.doesNotMatch(read(55), /Side by side/);
   await waitFor(() => read(55), (text) => text.includes("Unified ·"));
   overlay.handleInput("\x1b[F");
   assert.match(read(55), /TAIL/);
