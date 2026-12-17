@@ -209,6 +209,8 @@ brew "vivid"
 brew "watchman"
 # Internet file retriever
 brew "wget"
+# Port of OpenAI's Whisper model in C/C++
+brew "whisper.cpp"
 # CLI for Git worktree management, designed for parallel AI agent workflows
 brew "worktrunk"
 # Access X11 clipboards from the command-line
@@ -311,6 +313,8 @@ cask "stremio"
 cask "sublime-text"
 # Dictation tool including LLM reformatting
 cask "superwhisper"
+# Mesh VPN based on WireGuard
+cask "tailscale-app"
 # Utility to hide the notch
 cask "topnotch"
 # Open-source BitTorrent client

@@ -4,17 +4,15 @@ In Pi, try: “Ingest this documentary into Obsidian Main. Pull out the useful i
 
 ## Set up on another Mac
 
-Start with the normal [Pi setup](../../../.pi/agent/README.md#install-and-sign-in) and confirm the `obsidian-main` skill and live vault are in place. From the dotfiles root, with Node/npm and `uvx` on Pi's `PATH`:
+Start with the normal [Pi setup](../../../.pi/agent/README.md#install-and-sign-in) and confirm the `obsidian-main` skill and live vault are in place. Set up the [local transcript helper](../youtube-transcript/README.md), including its on-device Whisper fallback. From the dotfiles root:
 
 ```sh
-npm ci --prefix custom_agent_stuff/skills/youtube-transcript --ignore-scripts
 mkdir -p "$HOME/.agents/skills"
 for name in youtube-transcript knowledge-ingestion; do
   ln -s "$PWD/custom_agent_stuff/skills/$name" "$HOME/.agents/skills/$name"
 done
-pi mcp list
 ```
 
-Leave an existing correct symlink in place. The [Pi MCP config](../../../.pi/agent/mcp.json) starts the pinned YouTube server locally through `uvx` (Python 3.13); the first start may need to download dependencies. Use `/reload` in a running Pi session. The native skill is enough for captions; the YouTube MCP adds metadata and bounded transcript windows. The existing Obsidian MCP handles guarded writes. Don't test setup by writing a live note: start with a read-only proposal.
+Leave existing correct symlinks in place. Use `/reload` in a running Pi session if it has already loaded the old skill. Start with a read-only proposal; the Obsidian MCP still handles guarded writes.
 
-If captions are blocked or unavailable, try the other retrieval tool or supply a transcript. Cloud audio transcription is disabled in this setup. Captions alone don't verify visuals, and an absent chapter list does not prove the video has no chapters.
+The helper switches from captions to local audio transcription without asking. If a video cannot be retrieved at all, the agent continues with relevant creator-published material when available and reports what it could not cover. Neither captions nor speech recognition verify visuals.

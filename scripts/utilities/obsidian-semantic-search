@@ -57,11 +57,12 @@ function run() {
   const prefixes = filters(root);
   const ignore = new Set(['AGENTS.md', 'README.md']);
   // Reify the current case-insensitive exclusions as exact file globs. Do not copy notes.
-  const books = path.join(root, 'books');
   const candidates = fs.readdirSync(root, { withFileTypes: true }).map(d => [d, d.name]);
-  if (fs.existsSync(books)) {
-    if (fs.lstatSync(books).isSymbolicLink()) throw Error('The books directory is a symlink; refusing to index.');
-    candidates.push(...fs.readdirSync(books, { withFileTypes: true }).map(d => [d, `books/${d.name}`]));
+  for (const folder of ['knowledge', 'books']) {
+    const dir = path.join(root, folder);
+    if (!fs.existsSync(dir)) continue;
+    if (fs.lstatSync(dir).isSymbolicLink()) throw Error(`The ${folder} directory is a symlink; refusing to index.`);
+    candidates.push(...fs.readdirSync(dir, { withFileTypes: true }).map(d => [d, `${folder}/${d.name}`]));
   }
   for (const [item, name] of candidates) {
     if (!/\.md$/i.test(name) || (!item.isSymbolicLink() && !prefixes.some(([p, exact]) => exact ? name.toLowerCase() === p : name.toLowerCase().startsWith(p)))) continue;
@@ -69,7 +70,7 @@ function run() {
     ignore.add(name);
   }
   // JSON is valid YAML. Pin the collection and local model config, never inherit global QMD config.
-  const config = JSON.stringify({ collections: { knowledge: { path: root, pattern: '*.md,books/*.md', ignore: [...ignore].sort() } } }, null, 2) + '\n';
+  const config = JSON.stringify({ collections: { knowledge: { path: root, pattern: '*.md,knowledge/*.md,books/*.md', ignore: [...ignore].sort() } } }, null, 2) + '\n';
   const ready = path.join(state, 'ready');
   const configDigest = () => createHash('sha256').update(fs.readFileSync(configFile)).digest('hex');
   const marker = () => configDigest() + '\n' + config;
