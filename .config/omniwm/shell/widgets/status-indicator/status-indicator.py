@@ -12,7 +12,7 @@ STATUS_DIR = Path.home() / "Library/Caches/keepbusy/active"
 POLL_SECONDS = 3
 WIND_SCRIBE = Path("/Applications/Windscribe.app/Contents/MacOS/windscribe-cli")
 APP_PROBE = Path(__file__).with_name("app-state.js")
-FLAGS = ("annotate", "overlay", "windscribe", "proton", "connected", "keepbusy")
+FLAGS = ("annotate", "overlay", "windscribe", "proton", "connected", "tailscale", "tailscale_on", "keepbusy")
 
 
 def keepbusy_active() -> bool:
@@ -80,6 +80,14 @@ def read_flags() -> dict[str, bool]:
             and line.rstrip().endswith("[VPN:ch.protonvpn.mac]")
             for line in services.splitlines()
         )
+    executable = apps.get("tailscaleExecutable")
+    if isinstance(executable, str) and executable.startswith("/"):
+        flags["tailscale"] = True
+        try:
+            status = json.loads(local_output([executable, "status", "--json", "--peers=false"]))
+        except ValueError:
+            status = {}
+        flags["tailscale_on"] = isinstance(status, dict) and status.get("BackendState") == "Running"
     flags["keepbusy"] = keepbusy_active()
     return flags
 

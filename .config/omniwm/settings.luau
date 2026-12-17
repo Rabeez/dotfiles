@@ -227,6 +227,13 @@ local settings: OmniWMSettings = {
             id = "EF275D2B-0278-4E89-8384-9E4DB4B9C296",
             layout = "float",
         },
+        {
+            axRole = "AXWindow",
+            axSubrole = "AXStandardWindow",
+            bundleId = "net.kovidgoyal.calibre",
+            id = "F9AE627C-4B28-4CCB-8F28-36C8510E97A1",
+            layout = "float",
+        },
     },
     appTheming = {
         custom = {},
@@ -355,7 +362,7 @@ local settings: OmniWMSettings = {
         fingerCount = 3,
         invertDirection = true,
         mouseWheelSensitivity = 1,
-        overviewGestureEnabled = true,
+        overviewGestureEnabled = false,
         overviewGestureFingerCount = 4,
         scrollEnabled = false,
         scrollModifierKey = "optionShift",

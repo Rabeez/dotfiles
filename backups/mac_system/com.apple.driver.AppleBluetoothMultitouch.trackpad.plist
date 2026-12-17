@@ -17,7 +17,7 @@
 		<key>TrackpadFourFingerPinchGesture</key>
 		<integer>2</integer>
 		<key>TrackpadFourFingerVertSwipeGesture</key>
-		<integer>0</integer>
+		<integer>2</integer>
 		<key>TrackpadHorizScroll</key>
 		<integer>1</integer>
 		<key>TrackpadMomentumScroll</key>

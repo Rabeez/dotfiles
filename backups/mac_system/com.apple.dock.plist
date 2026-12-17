@@ -121,9 +121,9 @@
 		<key>show-recents</key>
 		<false/>
 		<key>showAppExposeGestureEnabled</key>
-		<false/>
+		<true/>
 		<key>showMissionControlGestureEnabled</key>
-		<false/>
+		<true/>
 		<key>size-immutable</key>
 		<true/>
 		<key>springboard-columns</key>

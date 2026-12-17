@@ -7,6 +7,15 @@ const annotateID = "com.epilande.Annotate";
 const annotate = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(annotateID);
 const windscribe = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.windscribe.client");
 const proton = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("ch.protonvpn.mac");
+// Standalone and App Store GUI builds share the bundled CLI, even without a PATH shim.
+let tailscaleExecutable = null;
+for (const id of ["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"]) {
+    const running = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(id);
+    if (Number(running.count) > 0) {
+        tailscaleExecutable = ObjC.unwrap(running.firstObject.executableURL.path);
+        break;
+    }
+}
 let overlay = false;
 if (Number(annotate.count) > 0) {
     const pid = Number(annotate.firstObject.processIdentifier);
@@ -23,4 +32,4 @@ if (Number(annotate.count) > 0) {
         }));
 }
 JSON.stringify({ annotate: Number(annotate.count) > 0, overlay, windscribe: Number(windscribe.count) > 0,
-    proton: Number(proton.count) > 0 });
+    proton: Number(proton.count) > 0, tailscaleExecutable });

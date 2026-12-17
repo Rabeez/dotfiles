@@ -6,11 +6,11 @@ local locations = json.decode(requireModule("./analog-world-clock/locations"))
 
 interval = 30
 
-local FACE = 102
-local MID = FACE / 2
-local CELL = 142
-local GAP = 10
-local COLUMNS = 3
+local WIDTH = 430
+local ROW_HEIGHT = 44
+local ROW_GAP = 4
+local VISIBLE_ROWS = 8
+local DAY_SECONDS = 86400
 local MANIFEST_PATH = "~/dotfiles/.config/omniwm/shell/widgets/analog-world-clock/locations.luau"
 
 type Clock = {
@@ -20,6 +20,7 @@ type Clock = {
     hour: number,
     min: number,
     offset: number,
+    dayDelta: number,
     isLocal: boolean,
 }
 
@@ -29,40 +30,64 @@ local function offsetLabel(minutes: number): string
 end
 
 type Location = { city: string, country: string }
-type Resolved = { city: string, country: string, region: string, tz: string }
+type Resolved = { city: string, country: string, region: string, tz: string, cached: boolean? }
 
 local function locationKey(city: string, country: string): string
     return city .. "\n" .. country
 end
 
 function trigger(ctx: Context, event: TriggerEvent)
-    if event.name == "locations-resolved" and event.value then
-        local decoded = json.decode(event.value)
-        if type(decoded) == "table" then
-            local resolved: { [string]: Resolved } = ctx.state.resolved or {}
-            for _, row in ipairs(decoded :: { Resolved }) do
-                resolved[locationKey(row.city, row.country)] = row
-            end
-            ctx.state.resolved = resolved
-            ctx.state.lookupFinished = true
-        end
-    elseif event.name == "locations-failed" then
-        ctx.state.lookupFinished = true
+    if event.name == "locations-loading" then
+        -- Keep calculating from the last known zones while the new lookup runs.
+        ctx.state.phase = "refreshing"
+        return
     end
-end
-
-local function readings(ctx: Context): ({ Clock }, { string })
-    local clocks: { Clock } = {}
-    local notices: { string } = {}
-    if type(locations) ~= "table" then
-        return clocks, { "Could not read location manifest" }
+    if event.name ~= "locations-resolved" and event.name ~= "locations-failed" then
+        return
     end
     local resolved: { [string]: Resolved } = ctx.state.resolved or {}
-    if #locations > 0 and not ctx.state.lookupFinished then
-        return clocks, { "Looking up locations…" }
+    -- Only rows explicitly confirmed by this refresh count as fresh. Keep the
+    -- last known zone even if the resolver returned nothing for that location.
+    for _, row in resolved do
+        row.cached = true
     end
-    -- Keep the hands current without repeating the geocoding request.
+    if event.name == "locations-resolved" and event.value then
+        local ok, decoded = pcall(json.decode, event.value)
+        if ok and type(decoded) == "table" then
+            for _, row in ipairs(decoded :: { Resolved }) do
+                if
+                    type(row) == "table"
+                    and type(row.city) == "string"
+                    and type(row.country) == "string"
+                    and type(row.tz) == "string"
+                    and type(row.region) == "string"
+                then
+                    resolved[locationKey(row.city, row.country)] = row
+                end
+            end
+        end
+    end
+    ctx.state.resolved = resolved
+    ctx.state.phase = "finished"
+end
+
+local function isRefreshing(ctx: Context): boolean
+    return type(locations) == "table" and #locations > 0 and ctx.state.phase == "refreshing"
+end
+
+local function readings(ctx: Context): ({ Clock }, { string }, { string })
+    local clocks: { Clock } = {}
+    local notices: { string } = {}
+    local cachedCities: { string } = {}
+    if type(locations) ~= "table" then
+        return clocks, { "Could not read location manifest" }, cachedCities
+    end
+    local resolved: { [string]: Resolved } = ctx.state.resolved or {}
+    local refreshing = isRefreshing(ctx)
+    -- Keep the times current without repeating the geocoding request.
     local now = os.time()
+    local localOffset = ctx.format.offset(now) or 0
+    local localDay = (now + localOffset) // DAY_SECONDS
     -- ICU's V template gives a short zone ID shared by aliases, not a UTC offset.
     local localZone = ctx.format.date(now, "V")
     local hasLocalZone = localZone ~= nil and localZone ~= "unk"
@@ -80,8 +105,13 @@ local function readings(ctx: Context): ({ Clock }, { string })
         local match = resolved[locationKey(city, country)]
         local offset = if match then ctx.format.offset(now, match.tz) else nil
         if not match or not offset then
-            table.insert(notices, "Time zone unavailable: " .. city)
+            if not refreshing and ctx.state.phase == "finished" then
+                table.insert(notices, "Time zone unavailable: " .. city)
+            end
             continue
+        end
+        if match.cached == true then
+            table.insert(cachedCities, city)
         end
         local time = os.date("!*t", math.floor(now + offset)) :: { hour: number, min: number }
         table.insert(clocks, {
@@ -91,84 +121,111 @@ local function readings(ctx: Context): ({ Clock }, { string })
             hour = time.hour,
             min = time.min,
             offset = offset // 60,
+            dayDelta = (now + offset) // DAY_SECONDS - localDay,
             isLocal = hasLocalZone and ctx.format.date(now, "V", match.tz) == localZone,
         })
     end
-    table.sort(clocks, function(a: Clock, b: Clock)
-        if a.offset ~= b.offset then
-            return a.offset < b.offset
+    return clocks, notices, cachedCities
+end
+
+-- Draw a compact seven-segment face so the digital clock needs no installed font.
+-- Segment names run clockwise from the top; g is the middle crossbar.
+local segments: { [string]: string } = {
+    a = "M 3 0 H 13 L 15 2 L 13 4 H 3 L 1 2 Z",
+    b = "M 16 3 V 13 L 14 15 L 12 13 V 6 Z",
+    c = "M 16 17 V 27 L 12 24 V 17 L 14 15 Z",
+    d = "M 3 26 H 13 L 15 28 L 13 30 H 3 L 1 28 Z",
+    e = "M 0 17 L 2 15 L 4 17 V 24 L 0 27 Z",
+    f = "M 0 3 L 4 6 V 13 L 2 15 L 0 13 Z",
+    g = "M 5 13 H 11 L 13 15 L 11 17 H 5 L 3 15 Z",
+}
+local digitSegments = { "abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg" }
+local digitPaths: { [string]: string } = {}
+for i, names in ipairs(digitSegments) do
+    local parts: { string } = {}
+    for name in string.gmatch(names, ".") do
+        table.insert(parts, segments[name])
+    end
+    digitPaths[tostring(i - 1)] = table.concat(parts, " ")
+end
+
+local function digitalTime(clock: Clock, ink: Color, detail: Color): Element
+    local hour = (clock.hour + 11) % 12 + 1
+    local digits = string.format("%d%02d", hour, clock.min)
+    local colonAt = #digits - 2
+    local children: { Element } = {}
+    for i = 1, #digits do
+        local digit = string.sub(digits, i, i)
+        table.insert(
+            children,
+            ui.path({ w = 16, h = 30, viewBox = { 0, 0, 16, 30 }, d = digitPaths[digit], fill = ink })
+        )
+        if i == colonAt then
+            table.insert(
+                children,
+                ui.path({
+                    w = 4,
+                    h = 30,
+                    viewBox = { 0, 0, 4, 30 },
+                    d = "M 0 7 H 4 V 11 H 0 Z M 0 19 H 4 V 23 H 0 Z",
+                    fill = ink,
+                })
+            )
         end
-        return a.city .. a.region .. a.country < b.city .. b.region .. b.country
-    end)
-    return clocks, notices
-end
-
-local function segment(angle: number, outer: number, inner: number, width: number): string
-    local x, y = math.sin(angle), -math.cos(angle)
-    local dx, dy = -y * width / 2, x * width / 2
-    return string.format(
-        "M %.2f %.2f L %.2f %.2f L %.2f %.2f L %.2f %.2f Z",
-        MID + x * inner + dx,
-        MID + y * inner + dy,
-        MID + x * outer + dx,
-        MID + y * outer + dy,
-        MID + x * outer - dx,
-        MID + y * outer - dy,
-        MID + x * inner - dx,
-        MID + y * inner - dy
-    )
-end
-
-local ticks = {}
-for tick = 0, 11 do
-    local major = tick % 3 == 0
-    ticks[#ticks + 1] = segment(tick * math.pi / 6, 43, if major then 37 else 40, if major then 2 else 1)
-end
-local TICKS = table.concat(ticks, " ")
-
-local function path(d: string, fill: Color): Element
-    return ui.path({ w = FACE, h = FACE, viewBox = { 0, 0, FACE, FACE }, d = d, fill = fill })
-end
-
-local function tile(clock: Clock): Element
-    local hour = (clock.hour % 12 + clock.min / 60) * math.pi / 6
-    local minute = clock.min * math.pi / 30
-    local label = if clock.region == "" then clock.city else clock.city .. ", " .. clock.region
-    -- The Catppuccin shell accent is Lavender in both schemes. Both shades need dark ink.
-    local face = if clock.isLocal then "accent" else "surface"
-    local ink = if clock.isLocal then "#11111B" else "foreground"
-    local detail = "#313244"
-    return ui.column({
-        w = CELL,
-        h = 153,
-        gap = 4,
-        ui.stack({
-            w = FACE,
-            h = FACE,
-            ui.box({
-                w = FACE,
-                h = FACE,
-                radius = MID,
-                fill = face,
-                border = if clock.isLocal then detail else "border",
-                borderWidth = 1,
+    end
+    local time = string.format("%d:%02d %s", hour, clock.min, if clock.hour < 12 then "AM" else "PM")
+    return ui.row({
+        h = 30,
+        gap = 6,
+        help = time,
+        if clock.dayDelta == 0
+            then ui.box({ w = 0, h = 0 })
+            else ui.stack({
+                w = 20,
+                h = 30,
+                ui.text({
+                    text = string.format("%+d", clock.dayDelta),
+                    size = 11,
+                    align = "bottomTrailing",
+                    weight = "semibold",
+                    color = detail,
+                    help = if clock.dayDelta < 0 then "Earlier local date" else "Later local date",
+                }),
             }),
-            path(TICKS, if clock.isLocal then detail else "secondaryForeground"),
-            path(segment(hour, 27, -2, 3), ink),
-            path(segment(minute, 35, -3, 2), if clock.isLocal then detail else "blue"),
-            ui.box({ w = 5, h = 5, radius = 2.5, fill = ink }),
+        ui.row({ gap = 3, table.unpack(children) }),
+        ui.text({ text = if clock.hour < 12 then "AM" else "PM", size = 10, weight = "semibold", color = detail }),
+    })
+end
+
+local function locationRow(clock: Clock): Element
+    local label = if clock.region == ""
+            or clock.region == clock.city
+            or clock.region == clock.country
+        then clock.city .. ", " .. clock.country
+        else clock.city .. ", " .. clock.region .. ", " .. clock.country
+    local nameColor = if clock.isLocal then "accent" else "foreground"
+    return ui.row({
+        w = WIDTH,
+        h = ROW_HEIGHT,
+        pad = 8,
+        radius = 7,
+        gap = 0,
+        fill = "surface",
+        ui.column({
+            gap = 2,
+            center = false,
             ui.text({
-                text = offsetLabel(clock.offset),
-                size = 9,
-                dy = 22,
-                color = ink,
-                fill = face,
-                pad = 2,
-                radius = 3,
+                text = label,
+                size = 13,
+                weight = "bold",
+                color = nameColor,
+                maxWidth = WIDTH - 153,
+                help = label,
             }),
+            ui.text({ text = "UTC" .. offsetLabel(clock.offset), size = 10, color = "secondaryForeground" }),
         }),
-        ui.text({ text = label, size = 11, weight = "semibold", maxWidth = CELL }),
-        ui.text({ text = clock.country, size = 10, color = "secondaryForeground", maxWidth = CELL }),
+        ui.box({ grow = 1 }),
+        digitalTime(clock, "foreground", "secondaryForeground"),
     })
 end
 
@@ -186,7 +243,7 @@ function render(ctx: Context): Element
     })
 end
 
-local function manifestFooter(width: number): Element
+local function manifestFooter(width: number, status: string, warning: boolean, detail: string?): Element
     local size = 9
     return ui.row({
         w = width,
@@ -195,9 +252,10 @@ local function manifestFooter(width: number): Element
             gap = 3,
             center = false,
             ui.text({
-                text = "Edit the manifest to change which clocks appear.",
+                text = status,
                 size = 10,
-                color = "secondaryForeground",
+                color = if warning then "yellow" else "secondaryForeground",
+                help = detail,
             }),
             ui.column({
                 gap = 1,
@@ -226,34 +284,52 @@ local function manifestFooter(width: number): Element
 end
 
 function popout(ctx: Context): Element
-    local clocks, notices = readings(ctx)
-    local width = COLUMNS * (CELL + GAP) - GAP
+    local clocks, notices, cachedCities = readings(ctx)
     local rows: { Element } = {}
-    for i = 1, #clocks, COLUMNS do
-        local cards: { Element } = {}
-        for j = i, i + COLUMNS - 1 do
-            table.insert(cards, if clocks[j] then tile(clocks[j]) else ui.box({ w = CELL, h = 153 }))
-        end
-        table.insert(rows, ui.row({ gap = GAP, table.unpack(cards) }))
+    for _, clock in clocks do
+        table.insert(rows, locationRow(clock))
     end
     for _, notice in notices do
-        table.insert(rows, ui.text({ text = notice, size = 12, color = "yellow", maxWidth = width }))
+        table.insert(rows, ui.text({ text = notice, size = 12, color = "yellow", maxWidth = WIDTH }))
     end
-    if #rows == 0 then
-        table.insert(rows, ui.text({ text = "No locations configured", size = 12, maxWidth = width }))
+    local refreshing = isRefreshing(ctx)
+    local configured = type(locations) == "table" and #locations > 0
+    if #rows == 0 and not refreshing and not configured then
+        table.insert(rows, ui.text({ text = "No locations configured", size = 12, maxWidth = WIDTH }))
     end
-    local scroll = #rows > 3
+    local status = "Edit the manifest to change which clocks appear."
+    local warning = false
+    local detail: string? = nil
+    if refreshing then
+        status = "Looking up locations…"
+    elseif configured and ctx.state.phase == "finished" then
+        if #cachedCities > 0 then
+            warning = true
+            status = if #cachedCities == 1
+                then "Using cached time zone: " .. cachedCities[1]
+                else string.format("Using cached time zones (%d)", #cachedCities)
+            detail = "Could not refresh: " .. table.concat(cachedCities, ", ")
+        elseif #notices > 0 then
+            warning = true
+            status = if #clocks > 0 then "Some locations could not be refreshed" else "Could not refresh locations"
+        else
+            status = "Time zones up to date"
+        end
+    elseif configured then
+        status = "Refresh to look up locations"
+    end
+    local scroll = #rows > VISIBLE_ROWS
     return look.panel(ctx, {
-        w = width + 28,
+        w = WIDTH + 28,
         ui.text({ text = "World Clock", size = 16, weight = "semibold" }),
         ui.column({
-            w = width,
-            h = if scroll then 463 else nil,
-            gap = GAP,
+            w = WIDTH,
+            h = if scroll then VISIBLE_ROWS * (ROW_HEIGHT + ROW_GAP) - ROW_GAP else nil,
+            gap = ROW_GAP,
             center = false,
             scroll = scroll,
             table.unpack(rows),
         }),
-        manifestFooter(width),
+        manifestFooter(WIDTH, status, warning, detail),
     })
 end

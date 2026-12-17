@@ -40,48 +40,49 @@ function render(ctx: Context): Element
     if warningTint then
         state.tint = warningTint
     end
-    local behaviour = { onClick = ui.popout, help = state.percent }
-    local customBar = look.batteryDetailsBar :: ((Context, typeof(state)) -> Element)?
-    local button: Element? = if customBar then customBar(ctx, state) else nil
-    if not button then
-        local scale = look.scale(ctx)
-        local props = table.clone(behaviour)
-        if state.plugged then
-            props[#props + 1] = ui.symbol({
-                name = "bolt.fill",
-                w = 10 * scale,
-                h = 12 * scale,
-                color = if state.charging then "green" else "foreground",
-            })
-        end
-        -- The bar already has a separate bolt; keep the stock cell's bolt in the popout only.
-        local cell = table.clone(state)
-        cell.charging = false
-        cell.plugged = false
-        if ctx.data.bar.style and ctx.data.bar.style.vertical then
-            props.gap = scale
-            props.pad = 2 * scale
-            props[#props + 1] = battery.cell(cell, 17 * scale, 10 * scale)
-            props[#props + 1] = look.text({ text = state.text, size = 10 * scale })
-        elseif state.mode == "inside" then
-            props.gap = if state.plugged then 0 else nil
-            -- The stock numbered cell uses 22% fill; keep that for normal charge.
-            props[#props + 1] = if warningTint
-                then warningCell(state.level, state.text, 30 * scale, 15 * scale, warningTint)
-                else battery.cell(cell, 30 * scale, 15 * scale, state.text)
-        else
-            props[#props + 1] = battery.cell(cell, 23 * scale, 12 * scale)
-            if state.mode == "beside" then
-                props[#props + 1] = look.text({ text = state.percent, size = 13 * scale, reserve = state.reserve })
-            end
-        end
-        button = look.bar(ctx, props)
+    local scale = look.scale(ctx)
+    local plugged = state.plugged or state.charging
+    local powerStatus = if state.charging
+        then "Charging"
+        elseif plugged then "Plugged in · Not charging"
+        else "On battery"
+    local style = ctx.data.bar.style
+    local vertical = style and style.vertical
+    local props: Props = {
+        onClick = ui.popout,
+        help = state.percent .. " · " .. powerStatus,
+        gap = if vertical then scale elseif plugged and state.mode == "inside" then 0 else nil,
+        pad = if vertical then 2 * scale else nil,
+    }
+    if plugged then
+        props[#props + 1] = look.glyph({
+            name = "bolt.fill",
+            size = 12 * scale,
+            color = if state.charging then "green" else "foreground",
+        })
     end
-    local result = button :: Element
-    result.onClick = nil
-    result.popout = true
-    result.help = behaviour.help
-    return result
+    -- Keep the bolt separate from the battery cell in every percentage mode.
+    local cell = table.clone(state)
+    cell.charging = false
+    cell.plugged = false
+    if vertical then
+        props[#props + 1] = battery.cell(cell, 17 * scale, 10 * scale)
+        props[#props + 1] = look.text({ text = state.text, size = 10 * scale })
+    elseif state.mode == "inside" then
+        -- The stock numbered cell uses 22% fill; keep that for normal charge.
+        props[#props + 1] = if warningTint
+            then warningCell(state.level, state.text, 30 * scale, 15 * scale, warningTint)
+            else battery.cell(cell, 30 * scale, 15 * scale, state.text)
+    else
+        props[#props + 1] = battery.cell(cell, 23 * scale, 12 * scale)
+        if state.mode == "beside" then
+            props[#props + 1] = look.text({ text = state.percent, size = 13 * scale, reserve = state.reserve })
+        end
+    end
+    local button = look.bar(ctx, props)
+    button.onClick = nil
+    button.popout = true
+    return button
 end
 
 function popout(ctx: Context): Element

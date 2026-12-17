@@ -20,6 +20,7 @@ omniwm.command("Resolve World Clock Locations", function()
         return
     end
     resolvingClocks = true
+    omniwm.dispatch("shell", "trigger", "analog-world-clock", "locations-loading", nil)
     omniwm.launch({
         "/bin/sh",
         "-c",

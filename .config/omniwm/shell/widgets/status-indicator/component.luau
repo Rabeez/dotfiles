@@ -35,6 +35,11 @@ local function render(ctx: Context): Element
     if #vpnApps > 0 then
         table.insert(icons, glyph("󰖂", if connected then "green" else "foreground/0.5"))
     end
+    if state.tailscale == "yes" then
+        local on = state.tailscale_on == "yes"
+        table.insert(icons, glyph("󱠾", if on then "green" else "foreground/0.5"))
+        table.insert(lines, if on then "tailscale: on" else "tailscale: off")
+    end
     if state.keepbusy == "yes" then
         table.insert(icons, glyph("󰒳", "orange"))
         table.insert(lines, "system kept on")
