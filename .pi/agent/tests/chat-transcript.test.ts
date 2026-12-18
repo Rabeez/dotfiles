@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test, { before } from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AssistantMessageComponent, getPackageDir } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, CompactionSummaryMessageComponent, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { Markdown, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
-import { installMarkdownLineNumbers, installUserMessageFrames, answerSeparators, DiagnosticNotices } from "../lib/visual-polish/transcript.ts";
+import { installCompactionCards, installMarkdownLineNumbers, installUserMessageFrames, answerSeparators, DiagnosticNotices } from "../lib/visual-polish/transcript.ts";
 import { ActivitySummary } from "../lib/visual-polish/activity.ts";
 import { UI_COLORS } from "../lib/visual-polish/colors.ts";
 import { installWorkflowSourcePresentation } from "../lib/visual-polish/workflow-source.ts";
@@ -72,6 +72,55 @@ const assistantReply = (text: string, content: any[] = []): any => ({
   role: "assistant", content: [{ type: "text", text }, ...content],
 });
 const leftClick = (y: number, width = 80) => ({ type: "click", button: "left", x: 4, y, screenX: 4, screenY: y, width, height: 20, shift: false, alt: false, ctrl: false } as const);
+
+test("compaction uses a green tool-style disclosure and retains native summary Markdown", () => {
+  const old = installCompactionCards(CompactionSummaryMessageComponent, () => mocha);
+  let theme = mocha;
+  const restore = installCompactionCards(CompactionSummaryMessageComponent, () => theme);
+  old();
+  const message = Object.freeze({ role: "compactionSummary" as const, summary: "## Summary\n\n- **Saved** context", tokensBefore: 209906, timestamp: 0 });
+  const seen: string[] = [];
+  try {
+    const card = new CompactionSummaryMessageComponent(message, getMarkdownTheme(), 1, [(text, context) => {
+      seen.push(context.messageType);
+      assert.equal(text, message.summary);
+      return text.replace("Saved", "Preserved");
+    }]);
+    const rows = plain(card);
+    const header = rows.findIndex((line) => line.includes("▸ Compaction"));
+    assert.ok(header >= 0);
+    assert.equal(rows.filter((line) => line.trim()).length, 1);
+    assert.ok(rows[header].includes(`Compacted from ${message.tokensBefore.toLocaleString()} tokens`));
+    assert.ok(card.render(80)[header].includes(theme.fg("success", `▸ ${theme.bold("Compaction")}`)));
+    assert.deepEqual(seen, []);
+
+    card.handleMouse(leftClick(header));
+    const expanded = plain(card);
+    const body = expanded.findIndex((line) => line.includes("Preserved context"));
+    assert.ok(body > header);
+    assert.match(expanded[header], /╭.*▾ Compaction/);
+    assert.doesNotMatch(expanded.join("\n"), /\*\*Preserved/);
+    assert.ok(card.render(80)[body].includes(theme.bold("Preserved")));
+    assert.deepEqual(seen, ["summary"]);
+    card.handleMouse(leftClick(body));
+    assert.match(plain(card).join("\n"), /Preserved context/);
+
+    theme = latte;
+    setThemeInstance(latte);
+    card.invalidate();
+    assert.ok(card.render(80)[header].includes(theme.fg("success", `▾ ${theme.bold("Compaction")}`)));
+    for (const width of [4, 20, 80]) assert.ok(card.render(width).every((line) => visibleWidth(line) <= width));
+    card.setExpanded(false); // Pi's global Ctrl+O path.
+    assert.doesNotMatch(plain(card).join("\n"), /Preserved context/);
+    card.setExpanded(true);
+    assert.match(plain(card).join("\n"), /Preserved context/);
+    restore();
+    assert.match(plain(card).join("\n"), /\[compaction\]/);
+  } finally {
+    restore();
+    setThemeInstance(mocha);
+  }
+});
 
 test("workflow drafts stay muted, then reveal source on header click without rewriting the reply", () => {
   const original = AssistantMessageComponent.prototype.updateContent;

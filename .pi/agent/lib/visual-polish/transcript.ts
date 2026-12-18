@@ -49,6 +49,52 @@ export function installSkillCards(SkillMessage: any, getTheme: () => any): () =>
   return restore;
 }
 
+const COMPACTION_PATCH = Symbol.for("rabeez.pi.compaction-cards");
+
+/** Reuse Pi's summary Markdown and expansion state; replace only its presentation. */
+export function installCompactionCards(CompactionMessage: any, getTheme: () => any): () => void {
+  const prototype = CompactionMessage?.prototype;
+  if (typeof prototype?.updateDisplay !== "function") return () => {};
+  prototype[COMPACTION_PATCH]?.();
+  const original = prototype.updateDisplay;
+  const backgrounds = new Map<any, any>();
+  function updateDisplay(this: any) {
+    original.call(this);
+    const theme = getTheme();
+    const tokens = this.message?.tokensBefore;
+    const content = this.children[0]?.child?.children;
+    if (!theme || !Number.isFinite(tokens) || !Array.isArray(content)) return;
+    const markdown = content[2];
+    if (this.expanded && !(markdown instanceof Markdown)) return;
+    // The native Markdown instance is fresh. Drop its custom-message prose
+    // override, but retain its theme, Markdown settings, and summary transform.
+    if (this.expanded) Object.assign(markdown, { defaultTextStyle: undefined });
+    if (!backgrounds.has(this)) backgrounds.set(this, this.bgFn);
+    const count = `Compacted from ${tokens.toLocaleString()} tokens`;
+    const title = (expanded: boolean) =>
+      theme.fg(UI_COLORS.success, `${disclosure(expanded)} ${theme.bold("Compaction")}`) +
+      (expanded ? "" : theme.fg(UI_COLORS.muted, `  ${count}`));
+    const card = new CollapsibleToolResultComponent(title, () => markdown, theme);
+    card.update(title, () => markdown, theme, this.expanded, 0);
+    card.setToggleHandler((expanded) => this.setExpanded(expanded));
+    this.setBgFn(undefined);
+    this.clear();
+    this.addChild(card);
+  }
+  const restore = () => {
+    if (prototype.updateDisplay === updateDisplay) prototype.updateDisplay = original;
+    for (const [instance, background] of backgrounds) {
+      instance.setBgFn(background);
+      original.call(instance);
+    }
+    backgrounds.clear();
+    if (prototype[COMPACTION_PATCH] === restore) delete prototype[COMPACTION_PATCH];
+  };
+  prototype.updateDisplay = updateDisplay;
+  prototype[COMPACTION_PATCH] = restore;
+  return restore;
+}
+
 const MARKDOWN_PATCH = Symbol.for("rabeez.pi.markdown-line-numbers");
 export { installUserMessageFrames } from "./user-messages.ts";
 

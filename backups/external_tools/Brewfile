@@ -89,7 +89,6 @@ brew "git-delta"
 brew "git-lfs"
 # Render markdown on the CLI
 brew "glow"
-brew "mddog"
 # GNU version of the tar archiving utility
 brew "gnu-tar"
 # Open source programming language to build simple/reliable/efficient software
@@ -126,6 +125,8 @@ brew "luarocks"
 brew "make"
 # Mac App Store command-line interface
 brew "mas"
+# GitHub-style terminal Markdown viewer with big headings, diagrams, and math
+brew "mddog"
 # CLI for Mermaid library
 brew "mermaid-cli"
 # Like sed, awk, cut, join & sort for name-indexed data such as CSV

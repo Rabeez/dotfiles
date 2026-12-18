@@ -237,7 +237,7 @@ local settings: OmniWMSettings = {
             layout = "float",
         },
         {
-            assignToWorkspace = "6",
+            assignToWorkspace = "4",
             assignToWorkspaceForAllWindows = true,
             axRole = "AXWindow",
             axSubrole = "AXStandardWindow",

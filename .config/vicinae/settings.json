@@ -123,6 +123,9 @@
             "com.superlogical.rex": {
                "alias": "tt"
             },
+            "local.knowledge-atlas-app": {
+               "alias": "pkm"
+            },
             "org.pqrs.Karabiner-VirtualHIDDevice-Manager": {
                "enabled": false
             }

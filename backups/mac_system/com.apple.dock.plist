@@ -82,38 +82,6 @@
 				<key>tile-type</key>
 				<string>file-tile</string>
 			</dict>
-			<dict>
-				<key>GUID</key>
-				<integer>4188816223</integer>
-				<key>tile-data</key>
-				<dict>
-					<key>book</key>
-					<data>Ym9vazwCAAAAAAUQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEwBAAAEAAAAAwMAAAAAACAMAAAAAQEAAEFwcGxpY2F0aW9ucwwAAAABAQAAT2JzaWRpYW4uYXBwCAAAAAEGAAAQAAAAJAAAAAgAAAAEAwAAcQaACgAAAAAIAAAABAMAAJtaKgAAAAAACAAAAAEGAABIAAAAWAAAAAgAAAAABAAAQcYksf6AAAAYAAAAAQIAAAIAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAgAAAABCQAAZmlsZTovLy8MAAAAAQEAAE1hY2ludG9zaCBIRAgAAAAEAwAAAFChG3MAAAAIAAAAAAQAAEHIJMJRAAAAJAAAAAEBAABEMjIwNzRCRi04OTdCLTQ0N0QtQjI4My0zOEY0RTFBOUVFQTMYAAAAAQIAAIEAAAABAAAA7xMAAAEAAAAAAAAAAAAAAAEAAAABAQAALwAAAAAAAAABBQAAqAAAAP7///8BAAAAAAAAAA0AAAAEEAAAOAAAAAAAAAAFEAAAaAAAAAAAAAAQEAAAiAAAAAAAAABAEAAAeAAAAAAAAAACIAAAOAEAAAAAAAAFIAAAqAAAAAAAAAAQIAAAuAAAAAAAAAARIAAA7AAAAAAAAAASIAAAzAAAAAAAAAATIAAA3AAAAAAAAAAgIAAAGAEAAAAAAAAwIAAARAEAAAAAAAAQ0AAABAAAAAAAAAA=</data>
-					<key>bundle-identifier</key>
-					<string>md.obsidian</string>
-					<key>dock-extra</key>
-					<false/>
-					<key>file-data</key>
-					<dict>
-						<key>_CFURLString</key>
-						<string>file:///Applications/Obsidian.app/</string>
-						<key>_CFURLStringType</key>
-						<integer>15</integer>
-					</dict>
-					<key>file-label</key>
-					<string>Obsidian</string>
-					<key>file-mod-date</key>
-					<integer>94828166520131</integer>
-					<key>file-type</key>
-					<integer>41</integer>
-					<key>is-beta</key>
-					<false/>
-					<key>parent-mod-date</key>
-					<integer>64557238455578</integer>
-				</dict>
-				<key>tile-type</key>
-				<string>file-tile</string>
-			</dict>
 		</array>
 		<key>persistent-others</key>
 		<array>

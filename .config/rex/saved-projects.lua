@@ -12,5 +12,10 @@ return {
     name = "Obsidian Main Vault",
     path = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Obsidian Main",
   },
+  {
+    name = "PKM Vault",
+    path = "/Users/rabeezriaz/Library/Mobile Documents/com~apple~CloudDocs/Personal Knowledge Vault",
+  },
+
   { name = "Spotify Music", path = "~/", startup_command = "spotify_player" },
 }

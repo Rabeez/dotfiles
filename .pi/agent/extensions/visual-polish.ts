@@ -2,7 +2,7 @@ import { publishQuotaSnapshot } from "../lib/visual-polish/workbench-quota.ts";
 import { UI_COLORS } from "../lib/visual-polish/colors.ts";
 import { basename } from "node:path";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
-import { SkillInvocationMessageComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
+import { CompactionSummaryMessageComponent, SkillInvocationMessageComponent, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import {
   readAppearanceSync,
   updateAppearanceSync,
@@ -33,6 +33,7 @@ import {
   installMarkdownLineNumbers,
   installUserMessageFrames,
   installSkillCards,
+  installCompactionCards,
   answerSeparators,
   DiagnosticNotices,
 } from "../lib/visual-polish/transcript.ts";
@@ -101,6 +102,7 @@ export default function visualPolish(pi: any): void {
   let restoreQueuedMessageColors: (() => void) | null = null;
   let restoreUserFrames: (() => void) | null = null;
   let restoreSkillCards: (() => void) | null = null;
+  let restoreCompactionCards: (() => void) | null = null;
   let restoreReasoning: (() => void) | null = null;
   let restoreWorkflowSource: (() => void) | null = null;
   const reasoning = new ReasoningDisplayController({
@@ -432,6 +434,8 @@ export default function visualPolish(pi: any): void {
     installFrames(ctx);
     restoreSkillCards?.();
     restoreSkillCards = installSkillCards(SkillInvocationMessageComponent, () => ctx.ui.theme);
+    restoreCompactionCards?.();
+    restoreCompactionCards = installCompactionCards(CompactionSummaryMessageComponent, () => ctx.ui.theme);
     restoreWorkflowSource?.();
     restoreReasoning?.();
     restoreReasoning = installReasoningPresentation({
@@ -517,6 +521,8 @@ export default function visualPolish(pi: any): void {
     restoreUserFrames = null;
     restoreSkillCards?.();
     restoreSkillCards = null;
+    restoreCompactionCards?.();
+    restoreCompactionCards = null;
     activity.reset();
     footerTui = null;
     activeCtx = null;
