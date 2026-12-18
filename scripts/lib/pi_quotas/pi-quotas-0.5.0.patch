@@ -1,0 +1,96 @@
+--- a/src/extensions/usage-status/index.ts
++++ b/src/extensions/usage-status/index.ts
+@@ -28,6 +28,7 @@
+ import { formatWindowStatus, type WindowStatus } from "./format-status.js";
+ 
+ const EXTENSION_ID = "pi-quotas-usage";
++const MANUAL_REFRESH_EVENT = "local-context/provider-usage-refresh/v1";
+ const REFRESH_INTERVAL_MS = 60_000;
+ const STALE_CONTEXT_MESSAGE = "This extension ctx is stale";
+ 
+@@ -108,6 +109,7 @@
+   let lastStatus: WindowStatus[] | undefined;
+   let inFlight = false;
+   let queued = false;
++  let queuedForce = false;
+ 
+   // Bumped whenever the active ctx/provider is replaced or the refresher stops.
+   // This prevents an old async fetch from writing to a replacement session.
+@@ -119,7 +121,7 @@
+     activeContext = undefined;
+     activeProvider = undefined;
+     lastStatus = undefined;
+-    queued = false;
++    queued = queuedForce = false;
+     generation++;
+   }
+ 
+@@ -138,9 +140,10 @@
+     }
+   }
+ 
+-  async function update(ctx: ExtensionContext, requestGeneration = generation): Promise<void> {
++  async function update(ctx: ExtensionContext, requestGeneration = generation, force = false): Promise<void> {
+     if (inFlight) {
+       queued = true;
++      queuedForce ||= force;
+       return;
+     }
+     inFlight = true;
+@@ -149,7 +152,7 @@
+       if (!ctx.hasUI || !activeProvider || !isSupportedProvider(activeProvider)) return;
+ 
+       const provider = activeProvider;
+-      const result = await fetchProviderQuotas(quotaAuthStorage(ctx.modelRegistry), provider);
++      const result = await fetchProviderQuotas(quotaAuthStorage(ctx.modelRegistry), provider, { force });
+       if (requestGeneration !== generation || activeContext !== ctx) return;
+ 
+       if (!result.success) {
+@@ -176,8 +179,9 @@
+     } finally {
+       inFlight = false;
+       if (queued && activeContext) {
+-        queued = false;
+-        void update(activeContext, generation).catch(() => undefined);
++        const forceNext = queuedForce;
++        queued = queuedForce = false;
++        void update(activeContext, generation, forceNext).catch(() => undefined);
+       }
+     }
+   }
+@@ -185,7 +189,9 @@
+   return {
+     async refreshFor(ctx: ExtensionContext): Promise<void> {
+       activeContext = ctx;
+-      activeProvider = getContextProvider(ctx);
++      const provider = getContextProvider(ctx);
++      if (provider !== activeProvider) queuedForce = false;
++      activeProvider = provider;
+       generation++;
+       const requestGeneration = generation;
+       if (!activeProvider || !isSupportedProvider(activeProvider)) {
+@@ -194,6 +200,11 @@
+       }
+       await update(ctx, requestGeneration);
+     },
++    refreshNow(): boolean {
++      if (!activeContext?.hasUI || !isSupportedProvider(activeProvider)) return false;
++      void update(activeContext, generation, true).catch(() => undefined);
++      return true;
++    },
+     start(): void {
+       if (refreshTimer) clearInterval(refreshTimer);
+       refreshTimer = setInterval(() => {
+@@ -260,6 +271,12 @@
+     return deferToSynthetic && syntheticUsageActive && provider === "synthetic";
+   }
+ 
++  unsubscribeEventBusListeners.push(pi.events.on(MANUAL_REFRESH_EVENT, (data: unknown) => {
++    const request = data as { acknowledge?: () => void } | undefined;
++    if (!enabled || shouldDeferToSynthetic(getContextProvider(currentContext))) return;
++    if (refresher.refreshNow()) request?.acknowledge?.();
++  }));
++
+   pi.on("session_start", (_event, ctx) => {
+     currentContext = ctx;
+     if (!enabled) {

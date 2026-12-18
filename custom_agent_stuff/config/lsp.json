@@ -9,5 +9,6 @@
   "json-language-server": ["~/.local/share/nvim/mason/bin/vscode-json-language-server", "--stdio"],
   "yaml-language-server": ["~/.local/share/nvim/mason/bin/yaml-language-server", "--stdio"],
   "taplo": ["~/.local/share/nvim/mason/bin/taplo", "lsp", "stdio"],
-  "clangd": ["~/.local/share/nvim/mason/bin/clangd", "--background-index"]
+  "clangd": ["~/.local/share/nvim/mason/bin/clangd", "--background-index"],
+  "sourcekit-lsp": ["/usr/bin/xcrun", "sourcekit-lsp"]
 }

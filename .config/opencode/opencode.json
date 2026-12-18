@@ -90,6 +90,10 @@
       "command": ["{env:HOME}/.local/share/nvim/mason/bin/taplo", "lsp", "stdio"],
       "extensions": [".toml"]
     },
+    "sourcekit-lsp": {
+      "command": ["/usr/bin/xcrun", "sourcekit-lsp"],
+      "extensions": [".swift"]
+    },
     "clangd": {
       "command": ["{env:HOME}/.local/share/nvim/mason/bin/clangd", "--background-index"],
       "extensions": [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp"]

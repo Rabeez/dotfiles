@@ -193,7 +193,16 @@ local function digitalTime(clock: Clock, ink: Color, detail: Color): Element
                 }),
             }),
         ui.row({ gap = 3, table.unpack(children) }),
-        ui.text({ text = if clock.hour < 12 then "AM" else "PM", size = 10, weight = "semibold", color = detail }),
+        ui.stack({
+            h = 30,
+            ui.text({
+                text = if clock.hour < 12 then "AM" else "PM",
+                size = 10,
+                align = "bottomLeading",
+                weight = "semibold",
+                color = detail,
+            }),
+        }),
     })
 end
 

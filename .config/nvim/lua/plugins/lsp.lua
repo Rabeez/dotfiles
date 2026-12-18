@@ -246,6 +246,15 @@ return {
         ensure_installed = servers,
       })
 
+      -- SourceKit-LSP ships with Xcode; keep it on the same SDK/toolchain as the build.
+      if vim.fn.has("mac") == 1 then
+        vim.lsp.config("sourcekit", {
+          cmd = { "xcrun", "sourcekit-lsp" },
+          filetypes = { "swift" }, -- clangd handles C-family buffers
+        })
+        vim.lsp.enable("sourcekit")
+      end
+
       -- Setup keybinds
       vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),

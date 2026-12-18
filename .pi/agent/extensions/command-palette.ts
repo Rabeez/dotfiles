@@ -623,6 +623,13 @@ async function runPalette(
     case "sidebar.toggle":
       pi.events?.emit?.(EVENTS.sidebarToggle, { ctx });
       break;
+    case "usage.refresh": {
+      let scheduled = false;
+      pi.events?.emit?.(EVENTS.providerUsageRefresh, { acknowledge: () => { scheduled = true; } });
+      if (scheduled) ctx.ui.notify("Refreshing provider usage…", "info");
+      else ctx.ui.notify("Usage refresh is unavailable for the active provider", "warning");
+      break;
+    }
     case "skills.browse":
       await showSkills(pi, ctx);
       break;

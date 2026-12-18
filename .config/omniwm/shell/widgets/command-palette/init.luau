@@ -285,7 +285,96 @@ local function toolbar(ctx, m, width)
     return hook("commandPaletteToolbar", ctx, m, props) or ui.row(props)
 end
 
-local function row(ctx, item, width)
+type ResultLabel = {
+    text: string,
+    size: number,
+    weight: Weight?,
+    color: Color?,
+    maxWidth: number,
+    lines: number?,
+}
+
+-- OmniShell text nodes accept only one color. Use zero-gap, measured runs for
+-- matched labels; leave ordinary labels on the native text/elision path.
+local function matchLabel(ctx: Context, query: string, props: ResultLabel): Element
+    local text = props.text
+    local needle = string.lower(query:match("^%s*(.-)%s*$") or "")
+    local folded = string.lower(text)
+    if needle == "" or not string.find(folded, needle, 1, true) then
+        return look.text(props)
+    end
+
+    local font = { font = maple, size = props.size, weight = props.weight }
+    local function width(value: string): number
+        return (ctx.format.measure(value, font))
+    end
+
+    -- Fit a prefix on UTF-8 boundaries. Keep the original byte positions so
+    -- matches spanning a wrap retain their color on both lines.
+    local function fit(first: number, suffix: string): number
+        if width(text:sub(first) .. suffix) <= props.maxWidth then
+            return #text
+        end
+        local last = first - 1
+        for byte in utf8.codes(text:sub(first)) do
+            local stop = first + byte - 2
+            if width(text:sub(first, stop) .. suffix) > props.maxWidth then
+                break
+            end
+            last = stop
+        end
+        return last
+    end
+
+    local function line(first: number, last: number, ellipsis: boolean): Element
+        local runs: { gap: number, [number]: Element } = { gap = 0 }
+        local function add(value: string, color: Color?)
+            if value ~= "" then
+                runs[#runs + 1] = look.text({
+                    text = value,
+                    size = props.size,
+                    weight = props.weight,
+                    color = color,
+                    w = width(value),
+                })
+            end
+        end
+        local cursor = first
+        local a, b = string.find(folded, needle, 1, true)
+        while a and b and a <= last do
+            if b >= first then
+                add(text:sub(cursor, a - 1), props.color)
+                add(text:sub(math.max(a, first), math.min(b, last)), "teal")
+                cursor = b + 1
+            end
+            a, b = string.find(folded, needle, b + 1, true)
+        end
+        add(text:sub(cursor, last) .. (if ellipsis then "…" else ""), props.color)
+        return ui.row(runs)
+    end
+
+    if width(text) <= props.maxWidth then
+        return line(1, #text, false)
+    end
+    if props.lines == 2 then
+        local split = fit(1, "")
+        local space = text:sub(1, split):match("^.*()%s+")
+        if space and space > 1 then
+            split = space - 1
+        end
+        if split > 0 then
+            local nextLine = text:find("%S", split + 1)
+            if nextLine then
+                local overflow = width(text:sub(nextLine)) > props.maxWidth
+                local last = if overflow then fit(nextLine, "…") else #text
+                return ui.column({ gap = 0, line(1, split, false), line(nextLine, last, overflow) })
+            end
+        end
+    end
+    return line(1, fit(1, "…"), true)
+end
+
+local function row(ctx, item, width, query: string)
     local custom = hook("commandPaletteRow", ctx, item, width)
     if custom then
         return custom
@@ -307,7 +396,7 @@ local function row(ctx, item, width)
     local hasTrailing = item.hint ~= nil or #item.badges > 0 or #item.marks > 0
     local reserved = if item.kind == "window" or item.kind == "command" or hasTrailing then TRAILING else 0
     local textWidth = math.max(width - 2 * INNER - (if hasIcon then ICON + 10 else 0) - reserved, 1)
-    local title = look.text({
+    local title = matchLabel(ctx, query, {
         text = item.title,
         size = 13,
         weight = "medium",
@@ -326,7 +415,7 @@ local function row(ctx, item, width)
             else title,
     }
     if item.subtitle ~= "" then
-        label[#label + 1] = look.text({
+        label[#label + 1] = matchLabel(ctx, query, {
             text = item.subtitle,
             size = 11,
             color = "secondaryForeground",
@@ -386,7 +475,7 @@ local function section(ctx, item, width)
     })
 end
 
-local function cell(ctx, item, width, height)
+local function cell(ctx, item, width, height, query: string)
     local custom = hook("commandPaletteCell", ctx, item, width, height)
     if custom then
         return custom
@@ -408,7 +497,7 @@ local function cell(ctx, item, width, height)
         fill = if item.selected then "foreground/0.10" else nil,
         hover = look.hover,
         ui.stack({ w = TILE, h = TILE, radius = look.radius(16), fill = "secondaryForeground/0.12", tile }),
-        look.text({
+        matchLabel(ctx, query, {
             text = item.title,
             size = 12,
             weight = "medium",
@@ -425,7 +514,7 @@ local function gridRow(ctx, m, item, width)
     local cellWidth = math.max((width - 2 * GRID_PAD - (columns - 1) * GRID_GAP) / columns, 1)
     local row = { key = item.id, w = width, gap = GRID_GAP, pad = GRID_PAD, center = false }
     for _, entry in item.cells do
-        local node = cell(ctx, entry, cellWidth, height)
+        local node = cell(ctx, entry, cellWidth, height, m.query)
         node.key = entry.id
         node.onClick = "palette activate " .. entry.id
         node.menu = true
@@ -441,7 +530,7 @@ local function resultRow(ctx, m, item, width)
     end
     local controls = item.actions or {}
     local rowWidth = math.max(width - #controls * (CONTROL + 4), 1)
-    local node = if item.kind == "heading" then section(ctx, item, width) else row(ctx, item, rowWidth)
+    local node = if item.kind == "heading" then section(ctx, item, width) else row(ctx, item, rowWidth, m.query)
     if #controls > 0 then
         local children = { w = width, gap = 4, node }
         for _, entry in controls do

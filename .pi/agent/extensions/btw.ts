@@ -1,4 +1,3 @@
-import { UI_COLORS, UI_BACKGROUNDS } from "../lib/visual-polish/colors.ts";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -6,9 +5,12 @@ import {
   convertToLlm,
   getMarkdownTheme,
 } from "@earendil-works/pi-coding-agent";
-import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+import { Container, Markdown, Spacer, Text, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { EVENTS } from "../lib/contracts/events.ts";
 import { SESSION_ENTRIES } from "../lib/contracts/session-entries.ts";
+import { CollapsibleToolResultComponent } from "../lib/visual-polish/collapsible.ts";
+import { UI_COLORS } from "../lib/visual-polish/colors.ts";
+import { disclosure } from "../lib/visual-polish/disclosure.ts";
 
 const ENTRY_TYPE = SESSION_ENTRIES.btw;
 const SIDE_QUESTION_INSTRUCTION = `You are answering a side question about the current conversation.
@@ -56,28 +58,40 @@ export async function completeBtw(ctx: any, question: string, signal?: AbortSign
   return answer || undefined;
 }
 
-export function renderBtwEntry(entry: any, options: any, theme: any): any {
+const btwDisclosureStates = new WeakMap<BtwEntryData, { expanded: boolean; nativeExpanded: boolean }>();
+
+export function renderBtwEntry(entry: any, options: any, theme: any): CollapsibleToolResultComponent | undefined {
   const data = entry.data as BtwEntryData | undefined;
   if (!data?.question || !data.answer) return undefined;
 
-  const header = theme.bold(theme.fg(UI_COLORS.warning, "BTW / SIDE QUESTION"));
-  const details = options.expanded
-    ? theme.fg(UI_COLORS.subtle, `${data.model} / ${new Date(data.timestamp).toLocaleString()}`)
-    : undefined;
-  const box = new Box(1, 1, (text) => theme.bg(UI_BACKGROUNDS.panel, text));
-  const markdownTheme = getMarkdownTheme();
-  box.addChild(new Text(header, 0, 0));
-  box.addChild(new Spacer(1));
-  box.addChild(new Text(theme.bold(theme.fg(UI_COLORS.primary, "QUESTION")), 0, 0));
-  box.addChild(new Markdown(data.question, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
-  box.addChild(new Spacer(1));
-  box.addChild(new Text(theme.bold(theme.fg(UI_COLORS.success, "ANSWER")), 0, 0));
-  box.addChild(new Markdown(data.answer, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
-  if (details) {
-    box.addChild(new Spacer(1));
-    box.addChild(new Text(details, 0, 0));
+  const nativeExpanded = options.expanded === true;
+  let state = btwDisclosureStates.get(data);
+  if (!state) {
+    state = { expanded: true, nativeExpanded };
+    btwDisclosureStates.set(data, state);
+  } else if (state.nativeExpanded !== nativeExpanded) {
+    state.expanded = state.nativeExpanded = nativeExpanded;
   }
-  return box;
+
+  const preview = stripTerminalSequences(data.question).replace(/\s+/gu, " ").trim();
+  const heading = (expanded: boolean) => theme.fg(UI_COLORS.success, `${disclosure(expanded)} ${theme.bold("Side question")}`)
+    + (!expanded && preview ? ` · ${theme.fg(UI_COLORS.text, preview)}` : "");
+  const details = () => {
+    const body = new Container();
+    const markdownTheme = getMarkdownTheme();
+    const label = (text: string) => new Text(theme.fg(UI_COLORS.secondary, theme.bold(text)), 0, 0);
+    body.addChild(label("Question"));
+    body.addChild(new Markdown(data.question, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
+    body.addChild(new Spacer(1));
+    body.addChild(label("Answer"));
+    body.addChild(new Markdown(data.answer, 0, 0, markdownTheme, { color: (text) => theme.fg(UI_COLORS.text, text) }));
+    return body;
+  };
+  const component = new CollapsibleToolResultComponent(heading, details, theme);
+  component.update(heading, details, theme, state.expanded, options.outputPad ?? 1);
+  const current = state;
+  component.setToggleHandler((expanded) => { current.expanded = expanded; });
+  return component;
 }
 
 export async function runBtw(pi: any, args: string, ctx: any): Promise<void> {

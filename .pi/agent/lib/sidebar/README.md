@@ -1,6 +1,8 @@
 # Pi sidebar, lifecycle, and toasts
 
-Use `/sidebar` for the keyboard equivalent of clicking section headings. Completed todos stay visible until replaced or cleared. Disconnected LSPs stay visible with a warning; configured MCP servers without a live snapshot are unverified, not disconnected.
+Use `/sidebar` for the keyboard equivalent of clicking section headings. To update provider quota in Context without interrupting the agent, open the command palette and select **Refresh usage**. The responsive footer must be enabled to relay the quota status to the sidebar.
+
+Completed todos stay visible until replaced or cleared. Disconnected LSPs stay visible with a warning; configured MCP servers without a live snapshot are unverified, not disconnected.
 
 ## Follow status to its source
 
@@ -25,7 +27,8 @@ Native MCP/LSP lifecycle -> versioned events -> sidebar state -> rows
 
 - [LSP](../../../../scripts/lib/patch_pi_lsp.py) reports after initialization/configuration and reports transport close or process exit once. Diagnostic close/reopen isn't disconnect; guard replacement and shutdown events.
 - [MCP](../../../../scripts/lib/patch_pi_mcp.py) supplies read-only lifecycle status to the SDK and the active CLI bundle. It doesn't implement the connector, register `/mcp`, or take ownership of `mcp_servers_change`. Publish only name/state/enabled/tool count/resource support, not credentials, environment, URLs, arguments, auth challenges, or errors.
-- Both patches verify reviewed sources, are idempotent, and are reapplied by setup. Don't guess health from process names or registered tools. A connected server may have no tools; stale tools can outlive a connection. See [Pi recovery](../../README.md#use-and-troubleshoot) after upgrading.
+- [pi-quotas](../../../../scripts/lib/patch_pi_quotas.py) adds a cache-bypassing request to the existing quota updater. Manual and automatic refreshes use the same status; don't add a second quota client.
+- The patches verify reviewed sources, are idempotent, and are reapplied by setup. Don't guess health from process names or registered tools. A connected server may have no tools; stale tools can outlive a connection. See [Pi recovery](../../README.md#use-and-troubleshoot) after upgrading.
 
 ## Toast contracts
 

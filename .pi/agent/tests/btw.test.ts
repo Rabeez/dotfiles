@@ -107,14 +107,32 @@ test("palette event opens the side-question flow directly", async () => {
   assert.deepEqual(notices, ["No model selected"]);
 });
 
-test("renderer makes the side exchange visibly distinct", () => {
-  const component = renderBtwEntry({
-    data: { question: "What changed?", answer: "Only the display.", model: "test-model", timestamp: 0 },
-  }, { expanded: false }, theme);
+test("side question opens as a green tool card and only its header toggles it", () => {
+  const entry = { data: { question: "What changed?", answer: "Only the display.", model: "test-model", timestamp: 0 } };
+  const colored = { ...theme, fg: (token: string, text: string) => {
+    const ansi = token === "success" ? 32 : token === "mdLink" ? 34 : token === "text" ? 37 : undefined;
+    return ansi ? `\x1b[${ansi}m${text}\x1b[39m` : text;
+  } };
+  const component = renderBtwEntry(entry, { expanded: false }, colored)!;
   const lines = component.render(80).join("\n");
-  assert.match(lines, /BTW \/ SIDE QUESTION/);
-  assert.match(lines, /QUESTION\s+What changed\?/);
-  assert.match(lines, /ANSWER\s+Only the display\./);
+  assert.match(lines, /╭ .*\x1b\[32m▾ Side question/);
+  assert.match(lines, /\x1b\[34mQuestion\x1b\[39m[\s\S]*What changed\?/);
+  assert.match(lines, /\x1b\[34mAnswer\x1b\[39m[\s\S]*Only the display\./);
+  assert.doesNotMatch(lines, /\x1b\[(32|34)m(?:What changed\?|Only the display\.)/);
+
+  const click = (y: number) => ({ type: "click", button: "left", x: 5, y, screenX: 5, screenY: y,
+    width: 80, height: 10, shift: false, alt: false, ctrl: false } as const);
+  component.handleMouse(click(3));
+  assert.match(component.render(80).join("\n"), /Only the display/);
+  component.handleMouse(click(0));
+  // Pi rebuilds entry renderers on invalidation; the local disclosure survives.
+  const restored = renderBtwEntry({ ...entry }, { expanded: false }, colored)!;
+  const collapsed = restored.render(80);
+  assert.equal(collapsed.length, 1);
+  assert.match(collapsed[0], /\x1b\[32m▸ Side question\x1b\[39m · \x1b\[37mWhat changed\?\x1b\[39m/);
+  restored.handleMouse(click(0));
+  assert.match(restored.render(80).join("\n"), /Only the display/);
+  assert.match(renderBtwEntry(entry, { expanded: true }, colored)!.render(24).join("\n"), /▾ Side question/);
 });
 
 test("side-answer fenced code uses the shared numbered Markdown renderer", () => {
@@ -129,6 +147,7 @@ test("side-answer fenced code uses the shared numbered Markdown renderer", () =>
         timestamp: 0,
       },
     }, { expanded: false }, theme);
+    assert.ok(component);
     assert.match(stripVTControlCharacters(component.render(80).join("\n")), /1 │ const answer = 42;/);
   } finally {
     restore();

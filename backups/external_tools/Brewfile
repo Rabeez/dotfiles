@@ -89,6 +89,7 @@ brew "git-delta"
 brew "git-lfs"
 # Render markdown on the CLI
 brew "glow"
+brew "mddog"
 # GNU version of the tar archiving utility
 brew "gnu-tar"
 # Open source programming language to build simple/reliable/efficient software
@@ -303,6 +304,8 @@ cask "parsec"
 cask "protonvpn"
 # Email client
 cask "readdle-spark"
+# Terminal multiplexer with persistent sessions
+cask "rex-app"
 # Music streaming service
 cask "spotify"
 # Video game digital distribution service

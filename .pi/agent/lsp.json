@@ -176,6 +176,18 @@
       "diagnosticsWaitMs": 10000
     },
     {
+      "id": "sourcekit-lsp",
+      "enabled": true,
+      "include": ["**/*.swift"],
+      "rootMarkers": ["buildServer.json", ".bsp", "Package.swift", ".git"],
+      "bin": "/usr/bin/xcrun",
+      "args": ["sourcekit-lsp"],
+      "cwd": "{root}",
+      "languageIdByExtension": { ".swift": "swift" },
+      "startupTimeoutMs": 45000,
+      "diagnosticsWaitMs": 15000
+    },
+    {
       "id": "clangd",
       "enabled": true,
       "include": ["**/*.c", "**/*.h", "**/*.cc", "**/*.cpp", "**/*.cxx", "**/*.hpp"],

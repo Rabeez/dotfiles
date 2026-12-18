@@ -2,8 +2,8 @@ import { UI_COLORS } from "./colors.ts";
 import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { contextPressureToken, quotaPressureToken, usagePercentLabel, type UsageColor } from "./usage-colors.ts";
 
-// Adapter for the pinned pi-quotas 0.5.0 status API. Consume its existing status
-// rather than reading credentials, adding API requests, or patching the package.
+// Adapter for the pinned pi-quotas 0.5.0 status API. Manual and automatic
+// refreshes both publish through the same package-owned status.
 export const QUOTA_STATUS_KEY = "pi-quotas-usage";
 export const TOKEN_STATUS_KEY = "pi-quotas-token-status";
 

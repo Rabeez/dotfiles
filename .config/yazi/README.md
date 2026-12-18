@@ -2,13 +2,9 @@
 
 ## Preview Markdown and images
 
-```text
-Markdown in Yazi -> Piper -> Glow text in the preview pane
-Image in Yazi    -> select the image directly
-Full Markdown    -> glow --tui outside Yazi
-```
+Select a `.md` or `.markdown` file to preview it. In Rex, Yazi uses mddog for an image preview with the global Catppuccin theme. Inside tmux, it uses Piper and Glow for a text preview without inline images. Press `+` to expand the preview; Markdown keeps a reading-width cap so Yazi doesn’t shrink the text to fit an oversized image. Outside Yazi, run `mdd` to browse Markdown files or `mdd README.md` to read one.
 
-Yazi's Markdown pane doesn't show Glow's inline images. For colors, check `glow` and the two [deployed style files](../glow/). Left `Option-p` opens macOS Quick Look when the terminal sends left Option as Alt.
+On a new Mac, restore the [Homebrew tools](../../dotbackup/docs/external-tools.md) and deploy the [mddog settings](../mddog/config.toml) with the dotfiles. Left `Option-p` opens macOS Quick Look when the terminal sends left Option as Alt.
 
 ## Rename or move from Neovim
 
@@ -18,4 +14,4 @@ Yazi's Markdown pane doesn't show Glow's inline images. For colors, check `glow`
 
 ## Maintain plugins and themes
 
-`update_yazi_plugins.sh` previews from any directory. Use `-f` to reinstall the pins in [package.toml](package.toml), or `-u` to update them. The installer only manages declared packages; keep local plugins intact. To change `theme.toml`, edit the [global switcher's source templates](../../scripts/global_theme_switcher/README.md) instead of the generated file.
+`update_yazi_plugins.sh` previews from any directory. Use `-f` to reinstall the pins in [package.toml](package.toml), or `-u` to update them. The installer manages Piper through the manifest and leaves the [local Markdown previewer](plugins/markdown-preview.yazi/main.lua) intact. To change `theme.toml`, edit the [global switcher's source templates](../../scripts/global_theme_switcher/README.md) instead of the generated file.

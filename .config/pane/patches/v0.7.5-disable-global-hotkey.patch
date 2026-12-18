@@ -1,0 +1,273 @@
+diff --git a/Sources/Pane/AppDelegate.swift b/Sources/Pane/AppDelegate.swift
+--- a/Sources/Pane/AppDelegate.swift
++++ b/Sources/Pane/AppDelegate.swift
+@@ -16,7 +16,6 @@
+     private var vault: VaultService!
+     private var pane: PaneController!
+     private var menuBar: MenuBarController!
+-    private var hotkey: GlobalHotkey!
+     private var watcher: VaultWatcher?
+     private var settingsWindow: SettingsWindowController?
+     private let updater = AppUpdater()
+@@ -43,14 +42,11 @@
+         pane.onSummoned = { [weak self] in self?.checkForUpdateIfDue() }
+ 
+         installMenuBarItem()
+-        installHotkey()
+         startWatching()
+         applyLaunchAtLogin()
+ 
+         settings.onChange = { [weak self] new in self?.settingsChanged(new) }
+-        // Decision 12's promise — "changing the hotkey is a one-line edit" — only holds if the edit
+-        // takes effect. The Settings window is the ordinary way in now, but the file is still there
+-        // and still documented, so it still has to work.
++        // A hand edit to settings.json applies while Pane is running, without a restart.
+         settings.watchForHandEdits()
+ 
+         pruneStateForMissingNotes()
+@@ -119,14 +115,13 @@
+             pane?.openLastUsedNote()
+         }
+ 
+-        if hotkey?.registered != new.summonHotkey { installHotkey() }
+         applyMenuShortcuts()
+         applyDockIcon()
+         applyLaunchAtLogin()
+         applyMenuBarIconVisibility()
+         pane?.applySettings()
+         settingsWindow?.settingsChanged(new)
+-        menuBar?.rebuild(hotkey: new.summonHotkey)
++        menuBar?.rebuild()
+         // Shortening the retention should take effect now rather than at the next launch — the
+         // reason someone reaches for that control is usually that they want something gone.
+         vault?.purgeDeleted(keepingDays: new.recentlyDeletedDays)
+@@ -337,29 +332,12 @@
+         }
+     }
+ 
+-    // MARK: - Hotkey
+-
+-    private func installHotkey() {
+-        hotkey = GlobalHotkey { [weak self] in self?.pane.toggle() }
+-
+-        guard hotkey.register(settings.value.summonHotkey) else {
+-            let combo = settings.value.summonHotkey.displayString
+-            NSLog("Pane: could not register %@ — another app already owns it", combo)
+-
+-            // Not fatal, and not a modal on launch either: the menu bar item still summons the pane,
+-            // and an app that blocks the screen at login over a hotkey conflict is worse than one
+-            // you have to click once.
+-            menuBar?.rebuild(hotkey: settings.value.summonHotkey)
+-            return
+-        }
+-    }
+-
+     // MARK: - Menu bar
+ 
+     private func installMenuBarItem() {
+         guard settings.value.showMenuBarIcon else { return }
+ 
+-        menuBar = MenuBarController(hotkey: settings.value.summonHotkey)
++        menuBar = MenuBarController()
+         menuBar.pinnedNotes = { [weak self] in self?.pinnedNotes() ?? [] }
+         menuBar.onShow = { [weak self] in self?.pane.summon() }
+         menuBar.onNewNote = { [weak self] in
+@@ -492,7 +470,7 @@
+         vault.titles { [weak self] titles in
+             guard let self else { return }
+             self.titles = titles
+-            self.menuBar?.rebuild(hotkey: self.settings.value.summonHotkey)
++            self.menuBar?.rebuild()
+         }
+     }
+ 
+diff --git a/Sources/Pane/MenuBarController.swift b/Sources/Pane/MenuBarController.swift
+--- a/Sources/Pane/MenuBarController.swift
++++ b/Sources/Pane/MenuBarController.swift
+@@ -25,13 +25,13 @@
+     /// Supplies the pinned notes as (filename, title) pairs, most recently used first.
+     var pinnedNotes: () -> [(filename: String, title: String)] = { [] }
+ 
+-    init(hotkey: Hotkey) {
++    override init() {
+         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+         super.init()
+ 
+         if let button = item.button {
+             button.image = Self.statusImage
+-            button.toolTip = "Pane — \(hotkey.displayString)"
++            button.toolTip = "Pane"
+             button.target = self
+             button.action = #selector(clicked)
+             // Both buttons, or the action fires on the left one only and a right-click does nothing
+@@ -42,16 +42,13 @@
+         menu.delegate = self
+         // Deliberately **not** `item.menu`: setting it hands AppKit both buttons and the status
+         // item's own action is never called. The menu is opened by hand in `showMenu` instead.
+-        rebuild(hotkey: hotkey)
++        rebuild()
+     }
+ 
+     /*
+      * Left summons, right opens the menu.
+      *
+-     * The convention every menu bar app with one primary action follows, and Pane has exactly one:
+-     * the icon is a second way to press the hotkey, for the machine where something else has claimed
+-     * it or the week you have not learned it yet. Before this both buttons opened the menu, so the
+-     * frequent thing was two clicks away from the icon and the rare thing was one.
++     * The icon opens or hides the pane directly; right-click exposes secondary actions.
+      *
+      * A control-click is a right-click on macOS and always has been, so it goes to the menu too — a
+      * trackpad with secondary click switched off has no other way in.
+@@ -74,8 +71,6 @@
+         item.menu = nil
+     }
+ 
+-    private var hotkey: Hotkey = .defaultSummon
+-
+     /// The newer version, when there is one — the menu item's title and the icon's dot.
+     ///
+     /// **Derived, never dismissed.** Nothing marks it as read: it is set from a version comparison
+@@ -88,35 +83,14 @@
+         guard version != updateAvailable else { return }
+         updateAvailable = version
+         item.button?.image = version == nil ? Self.statusImage : Self.badgedStatusImage
+-        rebuild(hotkey: hotkey)
+-    }
+-
+-    func rebuild(hotkey: Hotkey) {
+-        self.hotkey = hotkey
++        rebuild()
++    }
++
++    func rebuild() {
+         menu.removeAllItems()
+ 
+-        // The summon item's shortcut goes in AppKit's key column like every other item's.
+-        //
+-        // It used to be part of the title — first three spaces and the glyphs, then a right-aligned
+-        // tab stop — and both landed short of the column ⌘N, ⌘P and ⌘K sit in, because that column
+-        // is inset from the menu's right edge by an amount an item's own text never reaches; making
+-        // the item wider widens the menu and takes the column with it. So it is a real key
+-        // equivalent, and `toggle` ignores a second call within a quarter second: the combination is
+-        // registered globally with Carbon (decision 9), and while Pane is frontmost — which is only
+-        // ever the Settings window — both would fire for one press.
+         let show = NSMenuItem(title: "Show Pane", action: #selector(showPane), keyEquivalent: "")
+         show.target = self
+-        if let key = hotkey.menuKeyEquivalent {
+-            show.keyEquivalent = key
+-            var mask: NSEvent.ModifierFlags = []
+-            if hotkey.modifiers.contains(.command) { mask.insert(.command) }
+-            if hotkey.modifiers.contains(.shift) { mask.insert(.shift) }
+-            if hotkey.modifiers.contains(.option) { mask.insert(.option) }
+-            if hotkey.modifiers.contains(.control) { mask.insert(.control) }
+-            show.keyEquivalentModifierMask = mask
+-        } else {
+-            show.attributedTitle = Self.title("Show Pane", shortcut: hotkey.displayString)
+-        }
+         menu.addItem(show)
+ 
+         menu.addItem(action("New Note", key: "n", selector: #selector(newNote)))
+@@ -169,33 +143,6 @@
+         return item
+     }
+ 
+-    /// Right-aligned shortcut text in a menu item, for a combination that is not a key equivalent.
+-    /// "Show Pane" with its hotkey in the column AppKit puts every other item's key equivalent in.
+-    ///
+-    /// The shortcut used to be three spaces and the glyphs, so it landed wherever the title happened
+-    /// to end while ⌘N, ⌘P and ⌘K below it were right-aligned by AppKit — one item out of step in a
+-    /// six-item menu. A right-aligned tab stop puts it in the same column without making it a real
+-    /// key equivalent, which is what this must not become: the combination is a Carbon global hotkey
+-    /// (decision 9), and registering it twice in two systems is two owners for one keypress.
+-    private static func title(_ text: String, shortcut: String) -> NSAttributedString {
+-        let style = NSMutableParagraphStyle()
+-        style.tabStops = [NSTextTab(textAlignment: .right, location: 240)]
+-
+-        let result = NSMutableAttributedString(
+-            string: text, attributes: [.paragraphStyle: style]
+-        )
+-        result.append(
+-            NSAttributedString(
+-                string: "\t\(shortcut)",
+-                attributes: [
+-                    .foregroundColor: NSColor.tertiaryLabelColor,
+-                    .paragraphStyle: style,
+-                ]
+-            )
+-        )
+-        return result
+-    }
+-
+     /// The menu bar glyph — Pane's own mark, drawn as a template so macOS tints it for the current
+     /// menu bar rather than painting a black shape onto a dark background.
+     ///
+@@ -278,6 +225,6 @@
+     /// Rebuilt on open rather than on every pin change, so the pinned section is right without the
+     /// menu having to be told each time a note is pinned from inside a pane.
+     func menuWillOpen(_ menu: NSMenu) {
+-        rebuild(hotkey: hotkey)
++        rebuild()
+     }
+ }
+diff --git a/Sources/Pane/Settings/GeneralSettingsViewController.swift b/Sources/Pane/Settings/GeneralSettingsViewController.swift
+--- a/Sources/Pane/Settings/GeneralSettingsViewController.swift
++++ b/Sources/Pane/Settings/GeneralSettingsViewController.swift
+@@ -14,7 +14,6 @@
+ final class GeneralSettingsViewController: NSViewController {
+ 
+     private let settings: SettingsStore
+-    private var recorder: HotkeyRecorderView!
+     private var noteOrder: NSPopUpButton!
+ 
+     init(settings: SettingsStore) {
+@@ -29,28 +28,6 @@
+     override func loadView() {
+         let form = SettingsForm(labelWidth: 170)
+         let current = settings.value
+-
+-        // ---- summon ------------------------------------------------------------------------
+-        recorder = HotkeyRecorderView(hotkey: current.summonHotkey)
+-        recorder.onRecord = { [weak self] hotkey in
+-            self?.settings.update { $0.summonHotkey = hotkey }
+-        }
+-        let recorderRow = NSStackView(views: [recorder])
+-        recorderRow.orientation = .horizontal
+-        recorderRow.spacing = 8
+-        form.row("Summon hotkey", recorderRow)
+-
+-        // ---- dismiss -----------------------------------------------------------------------
+-        let toggles = SettingsForm.radio(
+-            "Same hotkey toggles", target: self, action: #selector(dismissModeChanged), tag: 0
+-        )
+-        let escOnly = SettingsForm.radio(
+-            "Esc only", target: self, action: #selector(dismissModeChanged), tag: 1
+-        )
+-        (current.dismissMode == .sameHotkeyToggles ? toggles : escOnly).state = .on
+-        form.row("Dismiss", stacked: [toggles, escOnly])
+-
+-        form.separator()
+ 
+         // ---- launch ------------------------------------------------------------------------
+         let login = SettingsForm.checkbox(
+@@ -109,20 +86,13 @@
+         settings.update { $0.noteOrder = cases[sender.indexOfSelectedItem] }
+     }
+ 
+-    /// Keeps the recorder honest when the hotkey changed somewhere else — a hand edit to
+-    /// `settings.json` while this window is open, or Restore Defaults on the Shortcuts tab.
+     func settingsChanged(_ new: Settings) {
+-        recorder?.setHotkey(new.summonHotkey)
+         if let index = Settings.NoteOrder.allCases.firstIndex(of: new.noteOrder) {
+             noteOrder?.selectItem(at: index)
+         }
+     }
+ 
+     // MARK: - Actions
+-
+-    @objc private func dismissModeChanged(_ sender: NSButton) {
+-        settings.update { $0.dismissMode = sender.tag == 0 ? .sameHotkeyToggles : .escapeOnly }
+-    }
+ 
+     @objc private func launchAtLoginChanged(_ sender: NSButton) {
+         settings.update { $0.launchAtLogin = sender.state == .on }

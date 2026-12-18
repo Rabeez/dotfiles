@@ -99,6 +99,7 @@ return {
         luau = { "stylua" },
         python = { "ruff_format" },
         rust = { "rustfmt" },
+        swift = { "swiftformat" },
         go = { "goimports", "gofmt" },
         templ = { "templ" },
         javascript = { "prettierd" },
@@ -140,7 +141,21 @@ return {
       lint.linters_by_ft = {
         markdown = { "vale" },
         jinja = { "djlint" },
+        swift = { "swiftlint" },
         zsh = { "zsh_syntax" },
+      }
+      -- Lint the saved file so SwiftLint can honor path-based exclusions.
+      lint.linters.swiftlint = {
+        cmd = "swiftlint",
+        args = { "lint", "--quiet", "--force-exclude", "--reporter", "xcode" },
+        stdin = false,
+        ignore_exitcode = true,
+        parser = require("lint.parser").from_pattern(
+          "[^:]+:(%d+):(%d+): (%w+): (.+)",
+          { "lnum", "col", "severity", "message" },
+          { error = vim.diagnostic.severity.ERROR, warning = vim.diagnostic.severity.WARN },
+          { source = "swiftlint" }
+        ),
       }
       lint.linters.zsh_syntax = {
         cmd = "zsh",
@@ -177,11 +192,12 @@ return {
           end
           local cwd = vim.fs.dirname(vim.api.nvim_buf_get_name(ev.buf))
           vim.api.nvim_buf_call(ev.buf, function()
-            -- Vale and djLint resolve project configuration relative to the file, not :pwd.
+            -- Resolve project configuration relative to the file, not :pwd.
             for _, name in ipairs(lint.linters_by_ft[vim.bo[ev.buf].filetype] or {}) do
               local linter = lint.linters[name]
               if linter and type(linter.cmd) == "string" and vim.fn.executable(linter.cmd) == 1 then
-                lint.try_lint(name, { cwd = cwd })
+                local lint_cwd = name == "swiftlint" and vim.fs.root(ev.buf, ".swiftlint.yml") or cwd
+                lint.try_lint(name, { cwd = lint_cwd })
               else
                 vim.diagnostic.reset(lint.get_namespace(name), ev.buf)
               end

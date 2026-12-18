@@ -10,6 +10,7 @@ local languages = {
   "python",
   "regex",
   "rust",
+  "swift",
   "go",
   "templ",
   "bash",

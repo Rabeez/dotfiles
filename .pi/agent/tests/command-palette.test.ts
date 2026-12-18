@@ -31,6 +31,7 @@ import commandPalette, {
   toggleLspServer,
 } from "../extensions/command-palette.ts";
 import sidebar from "../extensions/sidebar.ts";
+import { EVENTS } from "../lib/contracts/events.ts";
 
 const items = [
   { id: "switch", label: "Switch session", description: "Resume another session", category: "SESSION" },
@@ -1002,6 +1003,47 @@ test("the palette toggles sidebar visibility even while Pi is busy", async () =>
   await commands.get("palette").handler("", ctx);
   await commands.get("palette").handler("", ctx);
   assert.deepEqual(notices, ["Sidebar: show", "Sidebar: hide"]);
+});
+
+
+test("Refresh usage dispatches a provider refresh while busy without queueing chat", async () => {
+  const commands = new Map<string, any>();
+  const events = new EventEmitter();
+  const notices: Array<[string, string]> = [];
+  commandPalette({
+    events,
+    registerCommand(name: string, command: any) { commands.set(name, command); },
+    registerShortcut() {},
+    sendUserMessage() { assert.fail("usage refresh must not queue chat"); },
+  });
+  assert.deepEqual([...commands.keys()], ["palette"]);
+  const ctx = {
+    mode: "tui", isIdle: () => false,
+    waitForIdle() { assert.fail("usage refresh must not wait for the agent"); },
+    ui: {
+      confirm() { assert.fail("usage refresh must not prompt for confirmation"); },
+      notify(message: string, level: string) { notices.push([message, level]); },
+      async custom(factory: any) {
+        let selected: any;
+        const component = factory({ requestRender() {} }, {}, {
+          matches: (data: string, action: string) => data === "enter" && action === "tui.select.confirm",
+        }, (item: any) => { selected = item; });
+        component.handleInput("refresh usage");
+        component.handleInput("enter");
+        assert.equal(selected?.category, "VIEW");
+        return selected;
+      },
+    },
+  };
+  const refresh = ({ acknowledge }: { acknowledge: () => void }) => acknowledge();
+  events.on(EVENTS.providerUsageRefresh, refresh);
+  await commands.get("palette").handler("", ctx);
+  events.off(EVENTS.providerUsageRefresh, refresh);
+  await commands.get("palette").handler("", ctx);
+  assert.deepEqual(notices, [
+    ["Refreshing provider usage…", "info"],
+    ["Usage refresh is unavailable for the active provider", "warning"],
+  ]);
 });
 
 

@@ -3,5 +3,5 @@
   "activityIndicator": true,
   "responsiveFooter": true,
   "subagentRole": "delegate",
-  "reasoningDisplay": "full"
+  "reasoningDisplay": "minimized"
 }

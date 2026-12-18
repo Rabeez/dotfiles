@@ -12,7 +12,15 @@ M.tools = {
   "shfmt",
   "sleek",
   "stylua",
+  "swiftformat",
+  "swiftlint",
   "vale", -- prose linting, not formatting
+  {
+    "xcode-build-server",
+    condition = function()
+      return vim.fn.has("mac") == 1
+    end,
+  },
 }
 
 function M.setup()

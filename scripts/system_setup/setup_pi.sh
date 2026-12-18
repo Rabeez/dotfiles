@@ -92,6 +92,7 @@ npm install --prefix "$npm_dir" --save-exact --package-lock=true --legacy-peer-d
 # Reapply pinned package patches after installs, before Pi loads them.
 python3 "$SCRIPT_DIR/../lib/patch_pi_lsp.py" "$npm_dir/node_modules/pi-lsp"
 python3 "$SCRIPT_DIR/../lib/patch_pi_fleet.py" "$npm_dir/node_modules/pi-subagents"
+python3 "$SCRIPT_DIR/../lib/patch_pi_quotas.py" "$npm_dir/node_modules/@latentminds/pi-quotas"
 
 python3 "$SCRIPT_DIR/../lib/patch_pi_mcp.py" "$host_agent_dir"
 python3 "$SCRIPT_DIR/../lib/patch_pi_kitty_rows.py" "$host_agent_dir"

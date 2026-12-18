@@ -24,7 +24,8 @@ forecast=$(/usr/bin/curl -fsS --max-time 10 \
     {
         "0":  ["Clear sky",           (if $day then "\udb81\udd99" else "\udb81\udd94" end)],
         "1":  ["Mainly clear",        (if $day then "\udb81\udd99" else "\udb81\udd94" end)],
-        "2":  ["Partly cloudy",       (if $day then "\udb81\udd95" else "\udb83\udd7e" end)],
+        # U+F0595 md-weather_partly_cloudy / U+F0F31 md-weather_night_partly_cloudy
+        "2":  ["Partly cloudy",       (if $day then "\udb81\udd95" else "\udb83\udf31" end)],
         "3":  ["Overcast",            "\udb81\udd90"],
         "45": ["Fog",                 "\udb81\udd91"],
         "48": ["Freezing fog",        "\udb81\udd91"],

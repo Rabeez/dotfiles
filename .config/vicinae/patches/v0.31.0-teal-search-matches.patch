@@ -1,0 +1,398 @@
+diff --git a/src/server/CMakeLists.txt b/src/server/CMakeLists.txt
+index b62511a..0fb3a63 100644
+--- a/src/server/CMakeLists.txt
++++ b/src/server/CMakeLists.txt
+@@ -1415,6 +1415,7 @@ set(VICINAE_QML_FILES
+ 	src/ui/qml/list/HoverResetOnShow.qml
+ 	src/ui/qml/views/RootSearchList.qml
+ 	src/ui/qml/list/ListItemDelegate.qml
++	src/ui/qml/list/MatchLabel.qml
+ 	src/ui/qml/list/ListAccessory.qml
+ 	src/ui/qml/list/ListAccessoryRow.qml
+ 	src/ui/qml/list/SelectableDelegate.qml
+diff --git a/src/server/src/ui/qml/actions/ActionItemDelegate.qml b/src/server/src/ui/qml/actions/ActionItemDelegate.qml
+index bc99888..2c55806 100644
+--- a/src/server/src/ui/qml/actions/ActionItemDelegate.qml
++++ b/src/server/src/ui/qml/actions/ActionItemDelegate.qml
+@@ -5,6 +5,7 @@ import Vicinae
+ 
+ Item {
+     id: root
++    property string matchQuery: ""
+     height: 32
+ 
+     property bool selected: false
+@@ -70,8 +71,9 @@ Item {
+             }
+         }
+ 
+-        Text {
+-            text: root.title
++        MatchLabel {
++            label: root.title
++            query: root.matchQuery
+             color: {
+                 if (root.isDanger)
+                     return Theme.danger;
+diff --git a/src/server/src/ui/qml/actions/ActionListPanel.qml b/src/server/src/ui/qml/actions/ActionListPanel.qml
+index b498bd0..1e56b23 100644
+--- a/src/server/src/ui/qml/actions/ActionListPanel.qml
++++ b/src/server/src/ui/qml/actions/ActionListPanel.qml
+@@ -190,6 +190,7 @@ Item {
+                         popupStyle: root.popupStyle
+                         width: delegateLoader.width
+                         title: delegateLoader.title
++                        matchQuery: filterInput.text
+                         iconSource: delegateLoader.iconSource
+                         shortcutTokens: delegateLoader.shortcutTokens
+                         isSubmenu: delegateLoader.isSubmenu
+diff --git a/src/server/src/ui/qml/controls/CompletionPopup.qml b/src/server/src/ui/qml/controls/CompletionPopup.qml
+index 88db611..3a19061 100644
+--- a/src/server/src/ui/qml/controls/CompletionPopup.qml
++++ b/src/server/src/ui/qml/controls/CompletionPopup.qml
+@@ -338,8 +338,9 @@ Popup {
+                             Layout.preferredHeight: 16
+                         }
+ 
+-                        Text {
+-                            text: del.title
++                        MatchLabel {
++                            label: del.title
++                            query: root.showFilter ? filterField.text : ""
+                             color: del._isHighlighted ? itemBackground.selectedText : Theme.foreground
+                             font.pointSize: Theme.smallerFontSize
+                             elide: Text.ElideRight
+diff --git a/src/server/src/ui/qml/controls/TextBadge.qml b/src/server/src/ui/qml/controls/TextBadge.qml
+index 7bda103..5a3bd47 100644
+--- a/src/server/src/ui/qml/controls/TextBadge.qml
++++ b/src/server/src/ui/qml/controls/TextBadge.qml
+@@ -6,6 +6,7 @@ Item {
+     id: root
+ 
+     required property string text
++    property string matchQuery: ""
+     property color contentColor: Theme.textMuted
+ 
+     readonly property color _surfaceColor: Qt.rgba(root.contentColor.r, root.contentColor.g, root.contentColor.b, 0.08)
+@@ -30,11 +31,12 @@ Item {
+             border.color: root._borderColor
+         }
+ 
+-        Text {
++        MatchLabel {
+             id: badgeLabel
+             anchors.centerIn: parent
+             width: Math.min(implicitWidth, parent.width - 12)
+-            text: root.text
++            label: root.text
++            query: root.matchQuery
+             color: root.contentColor
+             font.family: Theme.fontFamily
+             font.pointSize: Theme.smallerFontSize - 0.25
+diff --git a/src/server/src/ui/qml/list/CalculatorResultDelegate.qml b/src/server/src/ui/qml/list/CalculatorResultDelegate.qml
+index f3a91ba..d38e25f 100644
+--- a/src/server/src/ui/qml/list/CalculatorResultDelegate.qml
++++ b/src/server/src/ui/qml/list/CalculatorResultDelegate.qml
+@@ -39,12 +39,12 @@ SelectableDelegate {
+             anchors.top: parent.top
+             anchors.bottom: parent.bottom
+ 
+-            Text {
++            MatchLabel {
+                 width: parent.width
+                 anchors.verticalCenter: parent.verticalCenter
+                 anchors.verticalCenterOffset: -10
+-                text: root.highlight(root.calcQuestion)
+-                textFormat: Text.StyledText
++                label: root.calcQuestion
++                formatUnmatched: root.highlight
+                 color: root.selected ? root.appearance.selectedText : Theme.foreground
+                 font.pointSize: Theme.regularFontSize * 1.5
+                 font.weight: Font.Medium
+@@ -99,11 +99,11 @@ SelectableDelegate {
+             anchors.top: parent.top
+             anchors.bottom: parent.bottom
+ 
+-            Text {
++            MatchLabel {
+                 width: parent.width
+                 anchors.verticalCenter: parent.verticalCenter
+                 anchors.verticalCenterOffset: -10
+-                text: root.calcAnswer
++                label: root.calcAnswer
+                 color: root.selected ? root.appearance.selectedText : Theme.foreground
+                 font.pointSize: Theme.regularFontSize * 1.5
+                 font.weight: Font.DemiBold
+diff --git a/src/server/src/ui/qml/list/ListItemDelegate.qml b/src/server/src/ui/qml/list/ListItemDelegate.qml
+index 3eed64d..8bee6fd 100644
+--- a/src/server/src/ui/qml/list/ListItemDelegate.qml
++++ b/src/server/src/ui/qml/list/ListItemDelegate.qml
+@@ -64,26 +64,26 @@ SelectableDelegate {
+             readonly property real availableForText: width - aliasSpace
+             readonly property real subtitleReserved: subtitleText.visible ? Math.min(subtitleText.implicitWidth + spacing, availableForText * 0.5) : 0
+ 
+-            Text {
++            MatchLabel {
+                 id: titleText
+                 anchors.left: parent.left
+                 anchors.verticalCenter: parent.verticalCenter
+                 width: Math.min(implicitWidth, textRow.availableForText - textRow.subtitleReserved)
+-                text: root.itemTitle
++                label: root.itemTitle
+                 color: root.selected ? root.appearance.selectedText : root.hovered ? root.appearance.hoveredText : Theme.foreground
+                 font.pointSize: Theme.regularFontSize
+                 elide: Text.ElideRight
+                 maximumLineCount: 1
+             }
+ 
+-            Text {
++            MatchLabel {
+                 id: subtitleText
+                 visible: root.itemSubtitle !== ""
+                 anchors.left: titleText.right
+                 anchors.leftMargin: visible ? textRow.spacing : 0
+                 anchors.baseline: titleText.baseline
+                 width: Math.min(implicitWidth, Math.max(0, textRow.availableForText - titleText.width - textRow.spacing))
+-                text: root.itemSubtitle
++                label: root.itemSubtitle
+                 color: root.selected ? root.appearance.selectedSecondaryText : root.hovered ? root.appearance.hoveredSecondaryText : Theme.textMuted
+                 font.pointSize: Theme.regularFontSize
+                 elide: Text.ElideRight
+@@ -97,6 +97,7 @@ SelectableDelegate {
+                 anchors.leftMargin: visible ? textRow.spacing : 0
+                 anchors.verticalCenter: parent.verticalCenter
+                 text: root.itemAlias
++                matchQuery: Launcher.searchRedacted ? "" : Launcher.matchQuery
+             }
+ 
+             ShortcutBadge {
+diff --git a/src/server/src/ui/qml/list/MatchLabel.qml b/src/server/src/ui/qml/list/MatchLabel.qml
+new file mode 100644
+index 0000000..d4d31e3
+--- /dev/null
++++ b/src/server/src/ui/qml/list/MatchLabel.qml
+@@ -0,0 +1,39 @@
++pragma ComponentBehavior: Bound
++import QtQuick
++import Vicinae
++
++Text {
++    id: root
++    required property string label
++    property string query: Launcher.searchRedacted || !Launcher.searchVisible ? "" : Launcher.matchQuery
++    property var formatUnmatched: null
++
++    function escapeText(value) {
++        return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
++    }
++
++    readonly property var styledLabel: {
++        const needle = query.trim();
++        const literal = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++        const matches = needle ? new RegExp(literal, "giu") : null;
++        let match = matches ? matches.exec(label) : null;
++        const format = formatUnmatched || escapeText;
++        if (!match)
++            return formatUnmatched ? format(label) : null;
++
++        const teal = Theme.isDark ? "#94e2d5" : "#088c93";
++        let result = "";
++        let end = 0;
++        while (match) {
++            result += format(label.slice(end, match.index));
++            result += `<font color="${teal}">${escapeText(match[0])}</font>`;
++            end = matches.lastIndex;
++            match = matches.exec(label);
++        }
++        return result + format(label.slice(end));
++    }
++
++    text: styledLabel === null ? label : styledLabel
++    textFormat: styledLabel === null ? Text.PlainText : Text.StyledText
++    Accessible.name: label
++}
+diff --git a/src/server/src/ui/qml/list/ThemeItemDelegate.qml b/src/server/src/ui/qml/list/ThemeItemDelegate.qml
+index 5e8088e..d8a4e01 100644
+--- a/src/server/src/ui/qml/list/ThemeItemDelegate.qml
++++ b/src/server/src/ui/qml/list/ThemeItemDelegate.qml
+@@ -41,8 +41,8 @@ SelectableDelegate {
+             Layout.fillWidth: true
+             spacing: 2
+ 
+-            Text {
+-                text: root.itemTitle
++            MatchLabel {
++                label: root.itemTitle
+                 color: root.selected ? root.appearance.selectedText : Theme.foreground
+                 font.pointSize: Theme.regularFontSize
+                 elide: Text.ElideRight
+@@ -50,9 +50,9 @@ SelectableDelegate {
+                 Layout.fillWidth: true
+             }
+ 
+-            Text {
++            MatchLabel {
+                 visible: root.itemSubtitle !== ""
+-                text: root.itemSubtitle
++                label: root.itemSubtitle
+                 color: Theme.textMuted
+                 font.pointSize: Theme.smallerFontSize
+                 elide: Text.ElideRight
+diff --git a/src/server/src/ui/qml/views/ClipboardHistoryView.qml b/src/server/src/ui/qml/views/ClipboardHistoryView.qml
+index 6afb49b..008a61b 100644
+--- a/src/server/src/ui/qml/views/ClipboardHistoryView.qml
++++ b/src/server/src/ui/qml/views/ClipboardHistoryView.qml
+@@ -151,8 +153,8 @@ Item {
+                                 Layout.fillWidth: true
+                                 spacing: 2
+ 
+-                                Text {
+-                                    text: delegateLoader.title
++                                MatchLabel {
++                                    label: delegateLoader.title
+                                     textFormat: Text.PlainText
+                                     color: itemDelegate.selected ? itemDelegate.appearance.selectedText : Theme.foreground
+                                     font.pointSize: Theme.regularFontSize
+@@ -179,8 +181,8 @@ Item {
+                                         Layout.preferredWidth: 14
+                                         Layout.preferredHeight: 14
+                                     }
+-                                    Text {
+-                                        text: delegateLoader.subtitle
++                                    MatchLabel {
++                                        label: delegateLoader.subtitle
+                                         color: Theme.textMuted
+                                         font.pointSize: Theme.smallerFontSize
+                                         elide: Text.ElideRight
+diff --git a/src/server/src/ui/qml/views/GenericGridView.qml b/src/server/src/ui/qml/views/GenericGridView.qml
+index 7febbc7..0bd5e20 100644
+--- a/src/server/src/ui/qml/views/GenericGridView.qml
++++ b/src/server/src/ui/qml/views/GenericGridView.qml
+@@ -293,12 +293,12 @@ Item {
+                                         borderColor: cellWrapper.cellSelected ? root.appearance.gridSelectionOutline : root.appearance.gridHoverOutline
+                                     }
+ 
+-                                    Text {
++                                    MatchLabel {
+                                         visible: rowItem.rowHasTitle
+                                         y: rowItem.cellHeight + root._textGap
+                                         width: rowItem.cellWidth
+                                         height: titleMetrics.height
+-                                        text: cellWrapper.cell?.title ?? ""
++                                        label: cellWrapper.cell?.title ?? ""
+                                         color: Theme.textMuted
+                                         font: titleMetrics.font
+                                         elide: Text.ElideRight
+@@ -306,12 +306,12 @@ Item {
+                                         horizontalAlignment: Text.AlignHCenter
+                                     }
+ 
+-                                    Text {
++                                    MatchLabel {
+                                         visible: rowItem.rowHasSubtitle
+                                         y: rowItem.cellHeight + root._textGap + (rowItem.rowHasTitle ? titleMetrics.height + root._textGap : 0)
+                                         width: rowItem.cellWidth
+                                         height: subtitleMetrics.height
+-                                        text: cellWrapper.cell?.subtitle ?? ""
++                                        label: cellWrapper.cell?.subtitle ?? ""
+                                         color: Theme.textMuted
+                                         font: subtitleMetrics.font
+                                         elide: Text.ElideRight
+diff --git a/src/server/src/ui/qml/views/StoreListingView.qml b/src/server/src/ui/qml/views/StoreListingView.qml
+index 467572f..ce8afac 100644
+--- a/src/server/src/ui/qml/views/StoreListingView.qml
++++ b/src/server/src/ui/qml/views/StoreListingView.qml
+@@ -94,8 +94,8 @@ Item {
+                             Layout.fillWidth: true
+                             spacing: 2
+ 
+-                            Text {
+-                                text: delegateLoader.title
++                            MatchLabel {
++                                label: delegateLoader.title
+                                 color: itemDelegate.selected ? itemDelegate.appearance.selectedText : Theme.foreground
+                                 font.pointSize: Theme.regularFontSize
+                                 elide: Text.ElideRight
+@@ -103,8 +103,8 @@ Item {
+                                 Layout.fillWidth: true
+                             }
+ 
+-                            Text {
+-                                text: delegateLoader.subtitle
++                            MatchLabel {
++                                label: delegateLoader.subtitle
+                                 color: Theme.textMuted
+                                 font.pointSize: Theme.smallerFontSize
+                                 elide: Text.ElideRight
+diff --git a/src/server/src/ui/windows/launcher-window.cpp b/src/server/src/ui/windows/launcher-window.cpp
+index 34c053e..fc08d1d 100644
+--- a/src/server/src/ui/windows/launcher-window.cpp
++++ b/src/server/src/ui/windows/launcher-window.cpp
+@@ -189,6 +193,7 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
+   });
+ 
+   // Search state: programmatic text changes (e.g. from extensions)
++  connect(this, &LauncherWindow::searchTextUpdated, this, &LauncherWindow::updateMatchQuery);
+   connect(nav, &NavigationController::searchTextTampered, this, [this](const QString &text) {
+     emit searchTextUpdated(text);
+     tryCompaction();
+@@ -636,7 +641,15 @@ void LauncherWindow::applyPendingWindowTitle(int framesRemaining) {
+       static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
+ }
+ 
++void LauncherWindow::updateMatchQuery(const QString &text) {
++  const auto query = text.trimmed();
++  if (m_matchQuery == query) return;
++  m_matchQuery = query;
++  emit matchQueryChanged();
++}
++
+ void LauncherWindow::forwardSearchText(const QString &text) {
++  updateMatchQuery(text);
+   m_ctx.navigation->broadcastSearchText(text);
+   tryCompaction();
+ }
+diff --git a/src/server/src/ui/windows/launcher-window.hpp b/src/server/src/ui/windows/launcher-window.hpp
+index 109c548..6ac5499 100644
+--- a/src/server/src/ui/windows/launcher-window.hpp
++++ b/src/server/src/ui/windows/launcher-window.hpp
+@@ -43,6 +43,7 @@ private:
+   Q_PROPERTY(bool canAskAI READ canAskAI NOTIFY canAskAIChanged)
+   Q_PROPERTY(QVariantList askAITokens READ askAITokens CONSTANT)
+   Q_PROPERTY(bool showBackButton READ showBackButton NOTIFY showBackButtonChanged)
++  Q_PROPERTY(QString matchQuery READ matchQuery NOTIFY matchQueryChanged)
+   Q_PROPERTY(QString searchPlaceholder READ searchPlaceholder NOTIFY searchPlaceholderChanged)
+   Q_PROPERTY(QUrl searchAccessoryUrl READ searchAccessoryUrl NOTIFY searchAccessoryChanged)
+   Q_PROPERTY(QObject *commandViewHost READ commandViewHost NOTIFY commandViewHostChanged)
+@@ -91,6 +92,7 @@ public:
+   bool canAskAI() const { return m_canAskAI; }
+   QVariantList askAITokens() const;
+   bool showBackButton() const { return m_showBackButton; }
++  QString matchQuery() const { return m_matchQuery; }
+   QString searchPlaceholder() const { return m_searchPlaceholder; }
+   QUrl searchAccessoryUrl() const { return m_searchAccessoryUrl; }
+   QObject *commandViewHost() const { return m_commandViewHost; }
+@@ -161,6 +163,7 @@ signals:
+   void searchPlaceholderChanged();
+   void searchAccessoryChanged();
+   void commandViewHostChanged();
++  void matchQueryChanged();
+   void searchTextUpdated(const QString &text);
+   void viewNavigatedBack();
+   void commandViewPushed(const QUrl &componentUrl, const QVariantMap &properties);
+@@ -195,6 +198,7 @@ private:
+   void replayViewStack();
+   void handleVisibilityChanged(bool visible);
+   void handleCurrentViewChanged();
++  void updateMatchQuery(const QString &text);
+   void handleViewPoped(const BaseView *view);
+   void updateWindowTitle();
+   void applyPendingWindowTitle(int framesRemaining);
+@@ -250,6 +256,7 @@ private:
+   bool m_dragOverlayVisible = false;
+   bool m_pendingLauncherFileChoice = false;
+   QString m_searchPlaceholder;
++  QString m_matchQuery;
+   QUrl m_searchAccessoryUrl;
+   QMetaObject::Connection m_searchAccessoryConnection;
+   QObject *m_commandViewHost = nullptr;

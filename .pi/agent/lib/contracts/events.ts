@@ -15,6 +15,7 @@ export const EVENTS = {
   mcpStatusRequest: "local-mcp/status-request/v1",
   footerStatus: "local-footer/status/v1",
   providerUsage: "local-context/provider-usage/v1",
+  providerUsageRefresh: "local-context/provider-usage-refresh/v1",
   reasoningDisplayToggle: "local-reasoning/toggle-display/v1",
   reasoningDisplay: "local-reasoning/display/v1",
   todoUpdated: "local-todo/updated/v1",

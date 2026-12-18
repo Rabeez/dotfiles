@@ -93,6 +93,8 @@ local settings: OmniWMSettings = {
         },
         {
             bundleId = "com.apple.iphonesimulator",
+            assignToWorkspace = "7",
+            assignToWorkspaceForAllWindows = true,
             id = "56C2AFDB-E0D5-4D34-855E-04A61D12D3D1",
             layout = "float",
         },
@@ -233,6 +235,14 @@ local settings: OmniWMSettings = {
             bundleId = "net.kovidgoyal.calibre",
             id = "F9AE627C-4B28-4CCB-8F28-36C8510E97A1",
             layout = "float",
+        },
+        {
+            assignToWorkspace = "6",
+            assignToWorkspaceForAllWindows = true,
+            axRole = "AXWindow",
+            axSubrole = "AXStandardWindow",
+            bundleId = "local.knowledge-atlas-app",
+            id = "BDABC477-34EE-440F-9FB6-C455BF577411",
         },
     },
     appTheming = {
@@ -563,7 +573,7 @@ local settings: OmniWMSettings = {
                 },
                 denied = false,
                 name = "status-indicator",
-                sha256 = "5ba05cf54a71231c228e886d1de177c02f038a94b22a88d88f212536e6c762ea",
+                sha256 = "59dac25a1e786447b4d664a95c0c21d6ebb67ad00d3b5d7e4da457cfd4c5cec0",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/status-indicator",
             },
             {
@@ -621,7 +631,7 @@ local settings: OmniWMSettings = {
         enabled = true,
         optionTab = "activeWorkspace",
         order = "lastUsed",
-        scope = "allWorkspaces",
+        scope = "activeWorkspace",
         showFooter = true,
     },
     workspaceBar = {

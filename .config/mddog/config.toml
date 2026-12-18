@@ -1,0 +1,21 @@
+theme = "light:catppuccin-latte.css,dark:catppuccin-mocha.css"
+copy_on_select = false
+line_numbers = false
+callouts = "obsidian"
+open_links = "auto"
+# link_click = "Cmd-click" # unset: your terminal's own click
+open_command = ["open"] # ["xdg-open"] on Linux
+max_width = 100
+window_title = "{file}"
+
+[file_list]
+extensions = ["md", "markdown"]
+
+[file_list.preview]
+position = "right"
+size = "50%"
+narrow_columns = 120
+narrow_position = "bottom"
+show_by_default = true
+
+[keys] # see Key bindings below

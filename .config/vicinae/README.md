@@ -37,7 +37,7 @@ The global theme switcher already changes macOS appearance. Vicinae selects Latt
 
 ## Build the native picker patch
 
-This is an app patch, not a TypeScript extension. It adds Quick Look file cards, link cards, and color swatches to the built-in clipboard preview. It also makes Copy the primary screenshot and recording action; Paste is still available in the actions menu. Copied calculator results, including time and currency conversions, appear in Clipboard History. The separate ranking patch puts matching aliases first and gives applications a head start over commands; enough recent or frequent use can still move a command ahead of an application.
+These are app patches, not TypeScript extensions. They add Quick Look file cards, link cards, and color swatches to the clipboard preview. They make Copy the primary screenshot and recording action and save copied calculator results in Clipboard History. The ranking patch puts matching aliases first and gives applications a head start over commands; usage can still move a command ahead of an app. The teal patch colors the literal matching text in launcher results, including rich rows and grids, without changing what matches or how results rank.
 
 On Apple Silicon, with Xcode Command Line Tools and Homebrew:
 
@@ -50,6 +50,7 @@ cd v0.31.0
 git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-native-picker-previews.patch
 git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-root-search-ranking.patch
 git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-focused-display.patch
+git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-teal-search-matches.patch
 cmake --preset macos-release -DLTO=OFF -DQT_DIR="$(brew --prefix qt)"
 cmake --build --preset macos-release --parallel 8
 PATH="$(brew --prefix qt)/bin:$PATH" make mac-bundle
