@@ -239,21 +239,22 @@ index 5e8088e..d8a4e01 100644
                  font.pointSize: Theme.smallerFontSize
                  elide: Text.ElideRight
 diff --git a/src/server/src/ui/qml/views/ClipboardHistoryView.qml b/src/server/src/ui/qml/views/ClipboardHistoryView.qml
-index 6afb49b..008a61b 100644
+index a3c3e0e..62a01d7 100644
 --- a/src/server/src/ui/qml/views/ClipboardHistoryView.qml
 +++ b/src/server/src/ui/qml/views/ClipboardHistoryView.qml
-@@ -151,8 +153,8 @@ Item {
+@@ -153,9 +153,8 @@ Item {
                                  Layout.fillWidth: true
                                  spacing: 2
  
 -                                Text {
 -                                    text: delegateLoader.title
+-                                    textFormat: Text.PlainText
 +                                MatchLabel {
 +                                    label: delegateLoader.title
-                                     textFormat: Text.PlainText
                                      color: itemDelegate.selected ? itemDelegate.appearance.selectedText : Theme.foreground
                                      font.pointSize: Theme.regularFontSize
-@@ -179,8 +181,8 @@ Item {
+                                     elide: Text.ElideRight
+@@ -181,8 +180,8 @@ Item {
                                          Layout.preferredWidth: 14
                                          Layout.preferredHeight: 14
                                      }
@@ -324,11 +325,45 @@ index 467572f..ce8afac 100644
                                  color: Theme.textMuted
                                  font.pointSize: Theme.smallerFontSize
                                  elide: Text.ElideRight
+diff --git a/src/server/src/ui/quick/match-highlighter.cpp b/src/server/src/ui/quick/match-highlighter.cpp
+index f697c3b..65eb149 100644
+--- a/src/server/src/ui/quick/match-highlighter.cpp
++++ b/src/server/src/ui/quick/match-highlighter.cpp
+@@ -1,6 +1,7 @@
+ #include "ui/quick/match-highlighter.hpp"
+ #include "fuzzy/normalize.hpp"
+ #include <QTextDocument>
++#include <cmath>
+ 
+ // case fold must stay 1:1 per UTF-16 unit so match offsets line up with the document
+ static QString foldForMatch(QStringView text) {
+@@ -53,7 +54,20 @@ void MatchHighlighter::highlightBlock(const QString &text) {
+   if (m_foldedTerms.isEmpty()) return;
+ 
+   QTextCharFormat fmt;
+-  fmt.setBackground(m_color);
++  if (m_color.isValid()) {
++    QColor background = m_color.toRgb();
++    background.setAlpha(255);
++    const auto linear = [](double value) {
++      return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
++    };
++    const double luminance = 0.2126 * linear(background.redF()) + 0.7152 * linear(background.greenF()) +
++                             0.0722 * linear(background.blueF());
++    // Choose the higher-contrast text color, independently of the app's text-selection colors.
++    const double blackContrast = (luminance + 0.05) / 0.05;
++    const double whiteContrast = 1.05 / (luminance + 0.05);
++    fmt.setBackground(background);
++    fmt.setForeground(blackContrast >= whiteContrast ? Qt::black : Qt::white);
++  }
+ 
+   QString const folded = foldForMatch(text);
+ 
 diff --git a/src/server/src/ui/windows/launcher-window.cpp b/src/server/src/ui/windows/launcher-window.cpp
-index 34c053e..fc08d1d 100644
+index 3fa9cb9..fc08d1d 100644
 --- a/src/server/src/ui/windows/launcher-window.cpp
 +++ b/src/server/src/ui/windows/launcher-window.cpp
-@@ -189,6 +193,7 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
+@@ -193,6 +193,7 @@ LauncherWindow::LauncherWindow(ApplicationContext &ctx, QObject *parent)
    });
  
    // Search state: programmatic text changes (e.g. from extensions)
@@ -336,7 +371,7 @@ index 34c053e..fc08d1d 100644
    connect(nav, &NavigationController::searchTextTampered, this, [this](const QString &text) {
      emit searchTextUpdated(text);
      tryCompaction();
-@@ -636,7 +641,15 @@ void LauncherWindow::applyPendingWindowTitle(int framesRemaining) {
+@@ -640,7 +641,15 @@ void LauncherWindow::applyPendingWindowTitle(int framesRemaining) {
        static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
  }
  
@@ -353,7 +388,7 @@ index 34c053e..fc08d1d 100644
    tryCompaction();
  }
 diff --git a/src/server/src/ui/windows/launcher-window.hpp b/src/server/src/ui/windows/launcher-window.hpp
-index 109c548..6ac5499 100644
+index e20f455..6ac5499 100644
 --- a/src/server/src/ui/windows/launcher-window.hpp
 +++ b/src/server/src/ui/windows/launcher-window.hpp
 @@ -43,6 +43,7 @@ private:
@@ -388,7 +423,7 @@ index 109c548..6ac5499 100644
    void handleViewPoped(const BaseView *view);
    void updateWindowTitle();
    void applyPendingWindowTitle(int framesRemaining);
-@@ -250,6 +256,7 @@ private:
+@@ -252,6 +256,7 @@ private:
    bool m_dragOverlayVisible = false;
    bool m_pendingLauncherFileChoice = false;
    QString m_searchPlaceholder;
