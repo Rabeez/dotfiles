@@ -28,8 +28,9 @@ TODO.md
 # Retained legacy Zsh plugin directories are not deployable configs.
 ^/\.config/(fsh|fzf-tab)(/|$)
 
-# Repo-only documentation and its assets.
+# Repo-only documentation, assets, and license.
 ^/docs
+^/LICENSE$
 
 ^/dotbackup
 ^/backups
