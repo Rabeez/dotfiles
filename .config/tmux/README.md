@@ -4,4 +4,4 @@ Ghostty and tmux provide a second route to the same terminal habits, not a layer
 
 The status line uses the shared Catppuccin appearance and makes prefix state visible without taking attention away from the panes.
 
-[Terminal workflow](../../docs/terminal.md#use-ghostty-and-tmux-instead) · [Plugin maintenance](../../docs/maintenance.md#install-or-update-plugins)
+[Terminal multiplexers](../../docs/multiplexers.md) · [Plugin maintenance](../../docs/maintenance.md#install-or-update-plugins)

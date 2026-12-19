@@ -45,13 +45,6 @@ local settings: OmniWMSettings = {
             minWidth = 500,
         },
         {
-            bundleId = "org.mozilla.firefox",
-            id = "005C00D3-F665-47F8-BDAE-D80790E9E46B",
-            minHeight = 120,
-            minWidth = 500,
-            assignToWorkspace = "1",
-        },
-        {
             bundleId = "company.thebrowser.dia",
             id = "C21156B1-0224-4998-97E3-8F4FA65B9F3B",
             minHeight = 420,

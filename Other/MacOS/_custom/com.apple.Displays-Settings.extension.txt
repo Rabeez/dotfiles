@@ -1,3 +1,0 @@
-{
-    showListByDefault = 0;
-}

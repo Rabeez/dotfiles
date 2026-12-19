@@ -18,7 +18,7 @@ I often start with the Yazi preview: hover over `README.md`, skim the headings, 
 
 When reading is the task, I have three terminal Markdown viewers:
 
-- **`mdview README.md`** opens one file in my read-only Neovim profile. I use it when I want the usual editor motions without editing.
+- **[`mdview README.md`](../.config/nvim-mdview/README.md)** opens one file in my read-only Neovim profile. I use it when I want the usual editor motions without editing.
 - **`mdd README.md`** opens a rendered view with mddog. I use it for a document with diagrams or more visual formatting.
 - **`glow`** gives me a text view for browsing a directory or reading in a terminal where I don’t need images.
 

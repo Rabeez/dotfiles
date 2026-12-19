@@ -8,4 +8,4 @@ The sidebar makes sessions visible without mixing them into terminal output. Sha
 
 Match shared chords with [tmux](../tmux/README.md) and [Neovim pane navigation](../nvim/lua/plugins/multiplexer.lua). Keep [Zsh's per-pane environment](../zsh/README.md) intact. The project and pane actions do not depend on OmniWM, and the Rex project list is separate from Sesh.
 
-[Terminal workflow](../../docs/terminal.md#open-a-project-in-rex) · [Observer and settings maintenance](../../docs/maintenance.md#maintain-rex)
+[Terminal multiplexers](../../docs/multiplexers.md) · [Observer and settings maintenance](../../docs/maintenance.md#maintain-rex)
