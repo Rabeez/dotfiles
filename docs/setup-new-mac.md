@@ -64,6 +64,12 @@ Step 2 saves rollback inputs and applies eligible macOS preferences. It then off
 - After restoring Sublime Text's package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if needed. For Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after app settings are applied.
 - Check the [manual install list](../backups/external_tools/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
 
+## Secrets and keys
+
+Git holds configuration, not credentials. Sign back into Pi providers through their supported login flows and let each tool manage its own credential store. For credentials you manage yourself, use macOS Keychain or a password manager. Supply an API key to the process that needs it, not to a tracked shell startup file, example, or saved command.
+
+Keep SSH private keys and rclone credentials outside this checkout and its backup snapshots. Use the SSH agent for Git and register only the public key with the service. For optional remote recovery, use separate, narrowly scoped credentials and follow the [Programming](../dotbackup/docs/programming.md) or [bookmark](../dotbackup/docs/bookmarks.md) guide. Do not copy a full browser profile, keychain, or auth directory into Git. If a secret is exposed, revoke and replace it; deleting it in a later commit is not enough.
+
 ## Recover or rerun
 
 | Problem | Next step |
