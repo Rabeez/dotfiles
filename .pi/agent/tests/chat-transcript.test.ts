@@ -110,7 +110,7 @@ test("compaction uses a green tool-style disclosure and retains native summary M
     card.invalidate();
     assert.ok(card.render(80)[header].includes(theme.fg("success", `▾ ${theme.bold("Compaction")}`)));
     for (const width of [4, 20, 80]) assert.ok(card.render(width).every((line) => visibleWidth(line) <= width));
-    card.setExpanded(false); // Pi's global Ctrl+O path.
+    card.handleMouse(leftClick(plain(card).findIndex(line => line.includes("Collapse ▴"))));
     assert.doesNotMatch(plain(card).join("\n"), /Preserved context/);
     card.setExpanded(true);
     assert.match(plain(card).join("\n"), /Preserved context/);
@@ -157,7 +157,7 @@ test("workflow drafts stay muted, then reveal source on header click without rew
     assistant.invalidate();
     for (const width of [4, 20, 80]) assert.ok(assistant.render(width).every((line) => visibleWidth(line) <= width));
     assert.match(plain(assistant).join("\n"), /const plan/);
-    assistant.handleMouse(leftClick(row));
+    assistant.handleMouse(leftClick(plain(assistant).findIndex(line => line.includes("Collapse ▴"))));
     assert.doesNotMatch(plain(assistant).join("\n"), /const plan/);
     assert.equal(reply.content[0].text, text);
     assert.equal(reply.content[1].arguments.workflow, true);

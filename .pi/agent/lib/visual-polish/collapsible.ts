@@ -1,7 +1,7 @@
 import { truncateToWidth, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { RoundedPanel } from "./panels.ts";
 
-/** Native Pi owns expansion state and the header click; detail clicks stay local. */
+/** Native Pi owns ordinary tool expansion; custom cards register their local toggle. */
 export class CollapsibleToolResultComponent {
   inner: any;
   private theme: any;
@@ -41,14 +41,15 @@ export class CollapsibleToolResultComponent {
     let lines: string[];
     if (this.expanded && available >= 6) {
       this.inner ??= this.createDetails();
-      this.panel ??= new RoundedPanel(this.inner, this.theme, title);
+      this.panel ??= new RoundedPanel(this.inner, this.theme, title, 1, "panel", "Collapse ▴");
       lines = this.panel.render(available);
     } else {
       lines = [truncateToWidth(title, available, "…")];
       // At very narrow widths keep details accessible without a broken frame.
       if (this.expanded) {
         this.inner ??= this.createDetails();
-        lines.push(...this.inner.render(available));
+        for (const line of this.inner.render(available)) lines.push(line);
+        lines.push(this.theme.fg("muted", "▴"));
       }
     }
     this.renderedHeight = lines.length;
@@ -56,8 +57,11 @@ export class CollapsibleToolResultComponent {
   }
 
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    // Let Pi's enclosing MouseRegion toggle only the summary/header.
-    if (event.type === "click" && event.button === "left" && event.y === 0) {
+    const click = event.type === "click" && event.button === "left";
+    const disclosure = event.y === 0 || (this.expanded && event.y === this.renderedHeight - 1);
+    if (click && disclosure) {
+      if (event.shift || event.alt || event.ctrl) return { handled: true, render: false };
+      // If there's no local toggle, let Pi's enclosing native tool region own it.
       if (!this.onToggle) return undefined;
       this.expanded = !this.expanded;
       if (this.expanded) this.inner = this.createDetails();
@@ -71,9 +75,9 @@ export class CollapsibleToolResultComponent {
       ...event, x: event.x - padding, width: this.renderedWidth - padding, height: this.renderedHeight,
     });
     if (result) return result;
-    // Keep selection, links and wheel scrolling native; don't collapse output
-    // when a plain click lands in its body or on its bottom border.
-    if (event.type === "click" && event.button === "left") return { handled: true, render: false };
+    // Keep selection, links and wheel scrolling native. Body clicks must not
+    // bubble into Pi's tool toggle unless the nested component handles them.
+    if (click) return { handled: true, render: false };
     return undefined;
   }
 

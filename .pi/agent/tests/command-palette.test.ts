@@ -438,6 +438,29 @@ test("local palette actions use events instead of slash commands", async () => {
   assert.equal(emitted[0]?.data.ctx, ctx);
 });
 
+test("Watcher Fleet uses the same action naming as Subagent Fleet and opens while busy without sending a command", async () => {
+  assert.deepEqual(PALETTE_ITEMS.filter(item => ["subagent.fleet", "watcher.fleet"].includes(item.id)).map(item => item.label), ["Open Subagent Fleet", "Open Watcher Fleet"]);
+  let paletteCommand: any;
+  let opened = false;
+  const ctx = {
+    mode: "tui",
+    isIdle: () => false,
+    ui: { notify: assert.fail, custom: async () => PALETTE_ITEMS.find(item => item.id === "watcher.fleet") },
+  };
+  commandPalette({
+    registerCommand(_name: string, options: any) { paletteCommand = options; },
+    registerShortcut() {},
+    sendUserMessage: assert.fail,
+    events: { emit(name: string, request: any) {
+      assert.equal(name, "local-live-work/open-watchers/v1");
+      assert.equal(request.ctx, ctx);
+      request.result = Promise.resolve().then(() => { opened = true; });
+    } },
+  });
+  await paletteCommand.handler("", ctx);
+  assert.equal(opened, true);
+});
+
 test("Rename session prefills the editable current title and ignores cancel, blank and unchanged submissions", async () => {
   let paletteCommand: any;
   let currentName: string | undefined = "Current session title";

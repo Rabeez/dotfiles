@@ -5,6 +5,8 @@ export const EVENTS = {
   autoApproveToggle: "local-security/auto-approve-toggle/v1",
   autoApprove: "local-security/auto-approve/v1",
   subagentRole: "local-subagent/role/v1",
+  liveWorkSnapshot: "local-live-work/snapshot/v1",
+  openWatcherFleet: "local-live-work/open-watchers/v1",
   editorControlHint: "local-editor/control-hint/v1",
   sidebarToggle: "local-sidebar/toggle/v1",
   sidebarMode: "local-sidebar/mode/v1",

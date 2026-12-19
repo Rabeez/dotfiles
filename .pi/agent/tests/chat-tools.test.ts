@@ -3,7 +3,7 @@ import test, { before } from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getPackageDir, SkillInvocationMessageComponent } from "@earendil-works/pi-coding-agent";
-import { Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { Container, Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { decorateCodemodeRenderer, decorateToolResultRenderer, createCompactToolRenderers, summarizeToolResult } from "../lib/visual-polish/tools.ts";
 import { createDiagnosticNoticeRenderer, diagnosticHeading, diagnosticSummary, diagnosticText } from "../lib/visual-polish/diagnostics.ts";
 
@@ -42,7 +42,7 @@ test("the compact row never invokes a downstream detail renderer", () => {
   assert.equal(calls, 1);
   assert.match(plain(expanded).join("\n"), /ALL DETAILS/);
   assert.match(plain(expanded)[0], /╭.*▾/);
-  assert.match(plain(expanded).at(-1)!, /╰─+╯/);
+  assert.match(plain(expanded).at(-1)!, /╰─+ Collapse ▴ ─╯/);
 });
 
 test("expanded output retains every available line instead of another preview", () => {
@@ -169,7 +169,7 @@ test("failure diagnostics win over pass counts and remain visible when collapsed
   assert.doesNotMatch(rows[0], /136 passed/);
 });
 
-test("native tool mouse routing toggles header only and keeps Ctrl+E expansion state", () => {
+test("native tool mouse routing collapses at the bottom and preserves body interactions", () => {
   const renderer = createCompactToolRenderers("read");
   const tool = new ToolExecutionComponent("read", "tool-1", { path: "a.ts" }, { showImages: false }, renderer, { requestRender() {} }, "/tmp");
   tool.updateResult(result("one\ntwo\nthree"), false);
@@ -183,8 +183,13 @@ test("native tool mouse routing toggles header only and keeps Ctrl+E expansion s
   tool.setExpanded(false);
   assert.equal(plain(tool).filter((line: string) => line.trim()).length, 1);
   tool.setExpanded(true);
-  assert.match(plain(tool).join("\n"), /three/);
-  tool.handleMouse(mouse(1));
+  tool.updateResult(result(Array.from({ length: 120 }, (_, i) => `line ${i}`).join("\n")));
+  rows = plain(tool);
+  const bottom = rows.findIndex((line: string) => line.includes("Collapse ▴"));
+  assert(bottom > 120);
+  tool.handleMouse(mouse(bottom, { shift: true }));
+  assert.match(plain(tool).join("\n"), /line 119/);
+  tool.handleMouse(mouse(bottom));
   assert.equal(plain(tool).filter((line: string) => line.trim()).length, 1);
 });
 
@@ -403,6 +408,52 @@ test("a broken detail renderer degrades to full raw output, not an empty card", 
   assert.match(rows, /retain me/); assert.match(rows, /raw output follows/); assert.match(rows, /first/); assert.match(rows, /last/);
 });
 
+test("expanded tool payloads use Markdown, JSON and shell syntax without reinterpreting terminal logs", () => {
+  const markdown = "# Results\n\n**Rendered prose**\n\n```ts\nconst example = 42;\n```";
+  const renderer = decorateToolResultRenderer({ renderResult: () => new Text(markdown, 0, 0) }, "collapse", "mcp__docs__lookup");
+  const md = renderer.renderResult(result(markdown), { expanded: true }, theme, context()).render(100) as string[];
+  const prose = md.map(stripTerminalSequences).join("\n");
+  assert.match(prose, /Rendered prose/);
+  assert.doesNotMatch(prose, /\*\*Rendered prose\*\*/);
+  assert.ok(md.some(line => line.includes(theme.getFgAnsi("syntaxKeyword") + "const")));
+  const native = new Container();
+  native.addChild(new Text("Native timing info", 0, 0));
+  native.addChild(new Text('{"value": 42}', 0, 0));
+  const structured = decorateToolResultRenderer({ renderResult: () => native }, "collapse", "codemode");
+  const json = structured.renderResult({ content: [{ type: "text", text: "Script completed\nWall time 0.1 seconds\nOutput:\n" }, ...result('{"value": 42}').content] }, { expanded: true }, theme, context()).render(100) as string[];
+  assert.match(json.map(stripTerminalSequences).join("\n"), /Native timing info/);
+  assert.ok(json.some(line => line.includes(theme.getFgAnsi("syntaxNumber") + "42")));
+  const bash = createCompactToolRenderers("bash").renderResult(result("# literal heading\n**literal**"), { expanded: true }, theme, context({ command: "printf 'here'" })).render(100) as string[];
+  assert.ok(bash.some(line => line.includes(theme.getFgAnsi("syntaxString") + "'here'")));
+  assert.match(bash.map(stripTerminalSequences).join("\n"), /\*\*literal\*\*/);
+});
+
+test("expanded tools wrap full paths, commands and change lines; the summary remains one row", () => {
+  const path = `nested/${"界".repeat(28)}${"q".repeat(80)}_path_tail.ts`;
+  const edit = decorateToolResultRenderer({ renderCall: () => new Text("edit nested/…", 0, 0) }, "collapse", "edit");
+  const word = `${"abc".repeat(50)}_edit_tail`;
+  const changed = { ...result("Updated"), details: { patch: `--- ${path}\n+++ ${path}\n@@ -1 +1 @@\n-before\n+${word}\n` } };
+  const bash = createCompactToolRenderers("bash");
+  const token = `${"z".repeat(135)}_command_tail`;
+  for (const width of [26, 67]) {
+    for (const [renderer, output, args, expected, marker] of [
+      [edit, changed, { path }, word, "+"],
+      [bash, result("no stdout"), { command: `printf '%s' '${token}'` }, token, "$"],
+    ] as const) {
+      const compact = renderer.renderResult(output, { expanded: false }, theme, context(args));
+      assert.equal(compact.render(width).length, 1);
+      assert.doesNotMatch(plain(compact, width).join(""), /_command_tail|_edit_tail|_path_tail/);
+      const card = renderer.renderResult(output, { expanded: true }, theme, context(args));
+      const rows: string[] = plain(card, width);
+      assert.ok(rows.every(row => visibleWidth(row) <= width));
+      const text = rows.slice(1, -1).map(row => row.trim().replace(/^│|│$/gu, "").trim()).join("");
+      assert.ok(text.includes(expected), text);
+      assert.ok(rows.some(row => row.trimStart().slice(1).trimStart().startsWith(marker)));
+      if (renderer === edit) assert.ok(text.includes(path));
+    }
+  }
+});
+
 test("an LSP execution failure is distinct from an unavailable filetype", () => {
   const rows = plain(createCompactToolRenderers("lsp_diagnostics").renderResult(result("Error: server disconnected"), {}, theme, { ...context(), isError: true })).join("\n");
   assert.match(rows, /failed/);
@@ -428,7 +479,7 @@ test("skill reads and slash invocations use blue clickable tool summaries", () =
     assert.ok(body > heading);
     skill.handleMouse(mouse(body));
     assert.match(plain(skill).join("\n"), /Full skill instructions/);
-    skill.setExpanded(false);
+    skill.handleMouse(mouse(rows.findIndex((line: string) => line.includes("Collapse ▴"))));
     assert.doesNotMatch(plain(skill).join("\n"), /Full skill instructions/);
   } finally {
     restore();
@@ -452,6 +503,6 @@ test("codemode MCP methods show live status and have independent tool-style card
   assert.ok(body > heading);
   tool.handleMouse(mouse(body));
   assert.match(plain(tool).join("\n"), /detail text/);
-  tool.handleMouse(mouse(heading));
+  tool.handleMouse(mouse(rows.findIndex((line: string) => line.includes("Collapse ▴"))));
   assert.doesNotMatch(plain(tool).join("\n"), /detail text/);
 });

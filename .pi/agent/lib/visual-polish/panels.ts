@@ -8,14 +8,16 @@ export class RoundedPanel {
   private title: string;
   private padding: number;
   private background: UIBackgroundRole;
+  private bottomLabel?: string;
   private cache?: { width: number; inset: number; title: string; style: string; source: string[]; lines: string[] };
 
-  constructor(inner: any, theme: any, title: string, padding = 1, background: UIBackgroundRole = "panel") {
+  constructor(inner: any, theme: any, title: string, padding = 1, background: UIBackgroundRole = "panel", bottomLabel?: string) {
     this.inner = inner;
     this.theme = theme;
     this.title = title;
     this.padding = padding;
     this.background = background;
+    this.bottomLabel = bottomLabel;
   }
 
   update(inner: any, theme: any, title: string, padding = this.padding): void {
@@ -40,7 +42,11 @@ export class RoundedPanel {
       const padded = " ".repeat(inset) + fitted + " ".repeat(Math.max(0, bodyWidth - visibleWidth(fitted)) + inset);
       return border("│") + uiBg(this.theme, this.background, padded) + border("│");
     });
-    const lines = [top, ...body, border(`╰${"─".repeat(width - 2)}╯`)];
+    const label = this.bottomLabel ? ` ${width >= visibleWidth(this.bottomLabel) + 6 ? this.bottomLabel : "▴"} ` : "";
+    const rule = width - 2 - visibleWidth(label);
+    const bottom = border(`╰${"─".repeat(Math.max(0, rule - Number(Boolean(label))))}`)
+      + (label ? this.theme.fg(UI_COLORS.muted, label) + border("─") : "") + border("╯");
+    const lines = [top, ...body, bottom];
     this.cache = { width, inset, title, style, source, lines };
     return lines;
   }

@@ -1,7 +1,8 @@
 import { AssistantMessageComponent } from "@earendil-works/pi-coding-agent";
-import { Container, Markdown, MouseRegion, truncateToWidth, type MarkdownTheme } from "@earendil-works/pi-tui";
+import { Container, Markdown, truncateToWidth, type MarkdownTheme } from "@earendil-works/pi-tui";
 import { UI_COLORS } from "./colors.ts";
 import { disclosure } from "./disclosure.ts";
+import { CollapsibleToolResultComponent } from "./collapsible.ts";
 
 const PATCH = Symbol.for("rabeez.pi.workflow-source");
 const TAGGED_FENCE = /^```(?:js|javascript) workflow[ \t]*$/;
@@ -49,36 +50,29 @@ class WorkflowSource extends Container {
     getTheme: () => any, padding: number, expanded: boolean, onToggle: (value: boolean) => void) {
     super();
     const pending = streaming && !closed;
-    const heading = {
-      render(width: number) {
-        const theme = getTheme();
-        const label = pending ? theme.fg(UI_COLORS.muted, " Preparing workflow…")
-          : theme.fg(UI_COLORS.secondary, `${disclosure(expanded)} Workflow source${closed ? "" : " (incomplete)"}`);
-        const indent = Math.min(padding, Math.max(0, width - 1));
-        return [" ".repeat(indent) + truncateToWidth(label, width - indent, "…")];
-      },
-      invalidate() {},
-    };
+    const theme = getTheme();
+    if (pending) {
+      this.addChild({
+        render(width: number) {
+          const indent = Math.min(padding, Math.max(0, width - 1));
+          return [" ".repeat(indent) + truncateToWidth(theme.fg(UI_COLORS.muted, " Preparing workflow…"), width - indent, "…")];
+        },
+        invalidate() {},
+      });
+      return;
+    }
+    const heading = (open: boolean) => theme.fg(UI_COLORS.secondary, `${disclosure(open)} Workflow source${closed ? "" : " (incomplete)"}`);
     const body = () => {
       // A longer fence keeps arbitrary source visible as literal JavaScript.
       let longest = 2;
       for (const match of source.matchAll(/`{3,}/g)) longest = Math.max(longest, match[0].length);
       const fence = "`".repeat(longest + 1);
-      return new Markdown(`${fence}js\n${source}\n${fence}`, padding, 0, markdownTheme);
+      return new Markdown(`${fence}js\n${source}\n${fence}`, 0, 0, markdownTheme);
     };
-    const header = pending ? heading : new MouseRegion(heading, (event) => {
-      if (event.type !== "click" || event.button !== "left") return undefined;
-      expanded = !expanded;
-      onToggle(expanded);
-      refresh();
-      return { handled: true, render: true };
-    });
-    const refresh = () => {
-      this.clear();
-      this.addChild(header);
-      if (!pending && expanded) this.addChild(body());
-    };
-    refresh();
+    const card = new CollapsibleToolResultComponent(heading, body, theme);
+    card.update(heading, body, theme, expanded, padding);
+    card.setToggleHandler(onToggle);
+    this.addChild(card);
   }
 }
 

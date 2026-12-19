@@ -139,6 +139,38 @@ test("wrapped file rows open one centered overlay and shutdown closes it", async
   assert.equal(closes, 1);
 });
 
+test("Modified Files popup wraps the full path and diff without clipping after resize", async (t) => {
+  const { root, write } = fixture(t);
+  const path = `nested/${"long-component-".repeat(4)}path-tail.txt`;
+  mkdirSync(join(root, "nested"));
+  const body = `${"new-content-".repeat(15)}change-tail`;
+  write(path, `${body}\n`);
+  const tui = { terminal: { rows: 18 }, requestRender() {} } as unknown as TUI;
+  let closed = false;
+  const overlay = new FileDiffOverlay(root, file(path), tui, plainTheme, () => { closed = true; });
+  t.after(() => overlay.dispose());
+  const read = (width: number) => {
+    const rows = overlay.render(width);
+    assert.ok(rows.every(row => visibleWidth(row) === width));
+    return rows.map(stripTerminalSequences);
+  };
+  for (const width of [40, 19, 120]) {
+    let rows = await waitFor(() => read(width), rows => rows.some(row => /Unified|Side by side/i.test(row)) || rows.some(row => row.includes("new-content")));
+    if (width === 120) assert.match(rows[0], /path-tail\.txt.*×/);
+    else {
+      const count = Math.ceil(path.length / (width - 4));
+      assert.equal(rows.slice(1, 1 + count).map(row => row.slice(1, -1).trim()).join(""), path);
+      assert.match(rows[0], /Diff.*×/);
+    }
+    overlay.handleInput("\x1b[F"); // End
+    rows = read(width);
+    assert.match(rows.map(row => row.slice(1, -1).trim()).join(""), /change-tail/);
+    overlay.handleInput("\x1b[H"); // Home
+  }
+  overlay.handleMouse({ type: "click", button: "left", x: 117, y: 0 } as TuiMouseEvent);
+  assert.ok(closed);
+});
+
 test("an unavailable Git scan is distinct from an empty worktree", async (t) => {
   const { root } = fixture(t);
   const scan = (cwd: string) => new Promise((resolve) => refreshModifiedFiles(cwd, new Set(["gone.txt"]), resolve));

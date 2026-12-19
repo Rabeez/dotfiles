@@ -173,9 +173,11 @@ test("installed footer renders compact and full layouts with Pi's real theme API
     mode: "tui",
     cwd: "/Users/example/project",
     model: { provider: "openai", id: "gpt-5.6-sol" },
+    sessionManager: { getSessionId: () => "test-session" },
     getContextUsage: () => ({ percent: 42 }),
     ui: {
       theme,
+      setWidget() {},
       setFooter(factory: typeof footerFactory) {
         footerFactory = factory;
       },
@@ -247,9 +249,11 @@ test("footer routes detailed provider quotas to Context and keeps minimized cont
     mode: "tui",
     cwd: "/Users/example/project",
     model: { provider: "openai-codex", id: "gpt-5.6-sol" },
+    sessionManager: { getSessionId: () => "test-session" },
     getContextUsage: () => ({ percent: 42 }),
     ui: {
       theme,
+      setWidget() {},
       setFooter(factory: any) {
         footerFactory = factory;
       },
@@ -383,7 +387,7 @@ test("subagent activity role names receive stable per-role colors", async () => 
     "scout and oracle then worker",
     roleTheme,
   );
-  assert.match(rendered, /<border>scout<\/border>/);
+  assert.match(rendered, /<mdLink>scout<\/mdLink>/);
   assert.match(rendered, /<accent>oracle<\/accent>/);
   assert.match(rendered, /<success>worker<\/success>/);
 });

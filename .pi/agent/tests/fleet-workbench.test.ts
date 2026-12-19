@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { registerHooks } from "node:module";
@@ -21,12 +21,18 @@ const hooks = registerHooks({ resolve(specifier, context, next) {
   }
   return next(specifier, context);
 } });
+test("Pi package discovery loads the patched source entry, not the unpatched bundle", () => {
+  const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));
+  assert.deepEqual(manifest.pi.extensions, ["./index.js"]);
+});
+
 const importPackage = (name: string) => import(pathToFileURL(join(installed, "src", name)).href);
 const { SubagentFleetComponent, collectFleetSnapshot } = await importPackage("tui/fleet.js");
 const { fleetAgentIdentityColor } = await importPackage("tui/fleet-status.js");
-const { assignmentFor, createFleetTimeline, countsText } = await importPackage("tui/fleet-workbench.js");
+const { assignmentFor, chatAgentRows, createChatFleetPresenter, createFleetTimeline, countsText } = await importPackage("tui/fleet-workbench.js");
 const { registerLivePromptAudit } = await importPackage("runs/foreground/prompt-audit.js");
 const { renderFleetTranscript } = await importPackage("tui/fleet-transcript.js");
+const { formatAsyncRunTranscript } = await importPackage("runs/background/fleet-view.js");
 const { readFleetTranscript } = await importPackage("shared/fleet-transcript-reader.js");
 const { getArtifactPaths, getArtifactsDir } = await importPackage("shared/artifacts.js");
 hooks.deregister();
@@ -69,14 +75,18 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
     const wide = draw(114).text;
     assert.match(wide, /worker.*Fix duplicated/);
     assert.match(wide, /reviewer.*Review keymaps/);
-    assert.match(wide, /Task: Audit the diagnostic overlap/);
-    assert.doesNotMatch(wide, /PRIVATE RUNTIME ADDITIONS/);
+    assert.match(wide, /▸.*worker · running · Foreground/);
+    assert.doesNotMatch(wide, /Task: Audit the diagnostic overlap|Run run-a|PRIVATE RUNTIME ADDITIONS/);
     assert.match(draw(45).text, /worker/);
     assert.doesNotMatch(draw(45).text, /Activity/);
     ui.handleInput("\r");
     const narrow = draw(45).text;
     assert.match(narrow, /Activity 33/);
-    assert.match(narrow, /Task: Audit the diagnostic overlap[^\n]*\n[^\n]*changing Neovim/);
+    ui.handleMouse({ type: "click", button: "left", x: 2, y: 3, width: 45 });
+    const expanded = draw(45).text;
+    assert.match(expanded, /▾.*worker/);
+    assert.match(expanded, /Task: Audit the diagnostic overlap[^\n]*\n[^\n]*changing Neovim/);
+    assert.match(expanded, /Run run-a · child 1/);
     ui.handleInput("\x1b[H");
     const top = draw(114);
     assert.match(top.text, /const color = 42/);
@@ -94,11 +104,11 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
     assert.match(draw(114).text, /PRIVATE TOOL OUTPUT/);
     ui.handleInput("\x1b");
     ui.handleInput("j");
-    assert.match(draw(114).text, /Task: Review keymaps[\s\S]*No child messages/);
+    assert.match(draw(114).text, /Task: Review keymaps[\s\S]*No activity recorded yet/);
     ui.handleInput("k");
     assert.match(draw(114).text, /const color = 42/);
     ui.handleInput("2");
-    assert.match(draw(114).text, /No final result yet/);
+    assert.match(draw(114).text, /No final response recorded yet/);
     ui.handleInput("\x1b");
     ui.handleInput("\x1b");
     assert(closed);
@@ -106,6 +116,75 @@ for (const scheme of ["latte", "mocha"]) test(`Fleet renders and navigates in ${
     ui.dispose();
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test("external output preview preserves Markdown and excludes report fields", () => {
+  const directory = mkdtempSync(join(tmpdir(), "pi-fleet-output-"));
+  try {
+    const text = "## Produced output\n\n- **Finished** compilation\n";
+    writeFileSync(join(directory, "output-0.log"), text);
+    const status = { runId: "test-run", state: "complete", mode: "single", steps: [{ index: 0, agent: "compiler", status: "complete" }] };
+    const report = formatAsyncRunTranscript(status, directory, { index: 0 });
+    assert.match(report, /Run: test-run[\s\S]*Transcript tail/);
+    const preview = formatAsyncRunTranscript(status, directory, { index: 0, contentOnly: true });
+    assert.equal(preview.trimEnd(), text.trimEnd());
+    assert.doesNotMatch(preview, /test-run|output-0\.log|Transcript tail/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("expanded Fleet procedures map the labeled bottom edge to the same tool", () => {
+  const theme = loadThemeFromPath(new URL("../themes/catppuccin-neutral-mocha.json", import.meta.url).pathname, "truecolor");
+  setThemeInstance(theme);
+  const toolRows = new Map();
+  const lines = renderFleetTranscript({ events: [{ kind: "tool", toolCallId: "cli", status: "done", name: "bash",
+    argsPayload: JSON.stringify({ command: "printf 'hi'" }), output: "hi", startedAt: 0, endedAt: 1500 }] },
+  40, theme, getMarkdownTheme(), { expandedTools: true, toolRows });
+  const bottom = lines.findIndex((line: string) => plain(line).includes("Collapse"));
+  assert.equal(toolRows.get(0), "cli");
+  assert.equal(toolRows.get(bottom), "cli");
+  assert.match(plain(lines[bottom]), /╰─ Collapse .*╯/);
+  assert.doesNotMatch(lines.map(plain).join("\n"), /Took 1.5s/);
+});
+
+test("chat roster projects live activity and opens the same retained Fleet identity", () => {
+  const item = { kind: "foreground-active", key: "foreground-active:run-a:2", runId: "run-a", agent: "worker", index: 2,
+    state: "running", updatedAt: 2000, activeChild: { currentTool: "read", currentPath: "/repo/file.ts" } };
+  assert.deepEqual(chatAgentRows([item], new Set(), 5000), [{ id: "foreground:run-a:2", phase: "running", label: "worker", task: "", status: "read file.ts" }]);
+  assert.equal(chatAgentRows([{ ...item, question: { message: "Which branch?" } }])[0].status, "Needs input: Which branch?");
+  const completed = { ...item, kind: "foreground-recent", state: "complete" };
+  assert.equal(chatAgentRows([completed], new Set(), 30_000).length, 0);
+  assert.equal(chatAgentRows([completed], new Set(), 4000)[0].id, "foreground:run-a:2");
+  assert.equal(chatAgentRows([{ ...completed, state: "failed" }], new Set(["foreground:run-a:2"])).length, 0);
+});
+
+test("watcher snapshots follow owned subscriptions and actual poll progress", () => {
+  const handlers = new Map<string, Function>();
+  let snapshot: any;
+  const pi = { on(name: string, run: Function) { handlers.set(name, run); }, events: { emit(name: string, payload: any) {
+    assert.equal(name, "local-live-work/snapshot/v1");
+    snapshot = payload;
+    payload.handled = true;
+  } } };
+  const state = { currentSessionId: "path", waitSubscriptions: new Map([
+    ["owned", { sessionId: "path", token: "owned", requestedId: "worker", runId: "run-1", targetKind: "async", createdAt: 1000, expiresAt: 6000 }],
+    ["foreign", { sessionId: "other", token: "foreign", requestedId: "other", runId: "run-2", targetKind: "async", createdAt: 1000, expiresAt: 6000 }],
+  ]) };
+  const ctx = { mode: "tui", sessionManager: { getSessionId: () => "id" } };
+  const present = createChatFleetPresenter(pi, state, () => {}, { enabled: true, defaultTimeoutMs: 12_000 });
+  const run = (name: string, event: object) => handlers.get(name)?.(event, ctx);
+  run("tool_execution_start", { toolName: "bg_wait", toolCallId: "1", args: { all: true, timeoutMs: 30_000 } });
+  run("tool_execution_start", { toolName: "bg_wait", toolCallId: "2", args: { id: "run-1", nonBlocking: true } });
+  run("tool_execution_update", { toolCallId: "1", partialResult: { content: [{ type: "text", text: "2 jobs running\nChecking again" }] } });
+  assert.equal(present(ctx), true);
+  assert.equal(snapshot.sessionId, "id");
+  assert.deepEqual(snapshot.watchers.map((row: any) => row.id), ["watch:owned", "poll:1"]);
+  const [watch, poll] = snapshot.watchers;
+  assert.equal(watch.deadlineAt, 6000);
+  assert.equal(poll.deadlineAt - poll.startedAt, 30_000);
+  assert.deepEqual(poll.preview, ["2 jobs running", "Checking again"]);
+  run("tool_execution_end", { toolCallId: "1" });
+  present(ctx);
+  assert.deepEqual(snapshot.watchers.map((row: any) => row.id), ["watch:owned"]);
 });
 
 test("Fleet prefers async child task descriptions and uses retained foreground session names", () => {

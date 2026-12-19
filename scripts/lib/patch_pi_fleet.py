@@ -16,9 +16,10 @@ def apply(root: Path, check_only: bool = False) -> None:
     meta = json.loads((root / "package.json").read_text())
     if meta.get("name") != "pi-subagents" or meta.get("version") != VERSION:
         raise ValueError(f"Expected pi-subagents {VERSION} in {root}; rebase the Fleet patch before upgrading.")
-    patch = ASSETS / f"pi-subagents-{VERSION}.patch"
-    assignments = ASSETS / f"assignments-{VERSION}.patch"
-    fleet = Path("src/tui/fleet.js")
+    # Pi discovers the extension via package.json, not the package exports.
+    # Switch that entry to the patched source while leaving child/API bundles alone.
+    names = ("pi-subagents", "assignments", "chat-status", "fleet-preview", "source-entry")
+    layers = [ASSETS / f"{name}-{VERSION}.patch" for name in names]
     helper = root / "src/tui/fleet-workbench.js"
 
     git = shutil.which("git")
@@ -34,32 +35,27 @@ def apply(root: Path, check_only: bool = False) -> None:
         if result.returncode:
             raise ValueError(f"Fleet patch does not match the installed package; reinstall the pinned version.\n{result.stderr.strip()}")
 
-    # Validate both layers before writing, whether the package is pristine,
-    # already has the workbench, or also has the assignment header.
-    forward = git_apply(patch, "--check")
-    updated = not git_apply(assignments, "--reverse", "--check").returncode
-    if updated:
-        require(git_apply(patch, "--reverse", "--check", f"--exclude={fleet}"))
-    elif forward.returncode:
-        require(git_apply(patch, "--reverse", "--check"))
-
+    # Validate the full chain without changing the installed package. Later
+    # layers can touch earlier hunks, so peel off installed layers newest first.
+    files = {Path(line.removeprefix("+++ b/").split("\t", 1)[0])
+             for layer in layers for line in layer.read_text().splitlines() if line.startswith("+++ b/")}
+    installed = set()
     with TemporaryDirectory(prefix="pi-fleet-check-") as temp:
         staging = Path(temp)
-        (staging / fleet).parent.mkdir(parents=True)
-        shutil.copyfile(root / fleet, staging / fleet)
-        if updated:
-            require(git_apply(assignments, "--reverse", cwd=staging))
-            require(git_apply(patch, "--reverse", "--check", f"--include={fleet}", cwd=staging))
-        else:
-            if not forward.returncode:
-                require(git_apply(patch, f"--include={fleet}", cwd=staging))
-            require(git_apply(assignments, "--check", cwd=staging))
+        for file in files:
+            (staging / file).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / file, staging / file)
+        for layer in reversed(layers):
+            if not git_apply(layer, "--reverse", "--check", cwd=staging).returncode:
+                require(git_apply(layer, "--reverse", cwd=staging))
+                installed.add(layer)
+        for layer in layers:
+            require(git_apply(layer, cwd=staging))
     if check_only:
         return
-    if not forward.returncode:
-        require(git_apply(patch))
-    if not updated:
-        require(git_apply(assignments))
+    for layer in layers:
+        if layer not in installed:
+            require(git_apply(layer))
     source = (ASSETS / "workbench.js").read_bytes()
     if not helper.exists() or helper.read_bytes() != source:
         helper.write_bytes(source)

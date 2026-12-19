@@ -639,6 +639,13 @@ async function runPalette(
     case "subagent.fleet":
       dispatchCommand(pi, "/subagents-fleet");
       break;
+    case "watcher.fleet": {
+      const request = { ctx, result: undefined as Promise<void> | undefined };
+      pi.events?.emit?.(EVENTS.openWatcherFleet, request);
+      if (request.result) await request.result;
+      else ctx.ui.notify("Watcher fleet is unavailable in this session", "warning");
+      break;
+    }
     case "model.favorites":
       await selectFavoriteModel(pi, ctx, showPalette);
       break;

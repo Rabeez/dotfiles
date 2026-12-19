@@ -1,3 +1,4 @@
+import { createLiveWorkPanel } from "../lib/visual-polish/live-work.ts";
 import { publishQuotaSnapshot } from "../lib/visual-polish/workbench-quota.ts";
 import { UI_COLORS } from "../lib/visual-polish/colors.ts";
 import { basename } from "node:path";
@@ -86,6 +87,7 @@ function sidebarVisible(
 }
 
 export default function visualPolish(pi: any): void {
+  const liveWork = createLiveWorkPanel(pi);
   let config = readAppearanceSync();
   let activeCtx: any = null;
   let activityTimer: ReturnType<typeof setInterval> | null = null;
@@ -455,6 +457,7 @@ export default function visualPolish(pi: any): void {
     restoreQueuedMessageColors = installQueuedMessageColors(() => ctx.ui.theme);
     applyThinkingLabel(ctx);
     installFooter(ctx);
+    liveWork.start(ctx);
     unsubscribeSidebar?.();
     unsubscribeSidebar =
       pi.events?.on?.(EVENTS.sidebarMode, (event: any) => {
@@ -506,6 +509,7 @@ export default function visualPolish(pi: any): void {
   });
 
   pi.on("session_shutdown", () => {
+    liveWork.stop();
     stopActivity();
     unsubscribeSidebar?.();
     unsubscribeSidebar = null;

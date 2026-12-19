@@ -1,10 +1,11 @@
 import { generateUnifiedPatch } from "@earendil-works/pi-coding-agent";
-import { MouseRegion, Text, replaceControlCharacters, stripTerminalSequences } from "@earendil-works/pi-tui";
+import { MouseRegion, replaceControlCharacters, stripTerminalSequences, type Component } from "@earendil-works/pi-tui";
 import { UI_COLORS } from "./colors.ts";
+import { wrapFileLine } from "./code-rendering.ts";
 
 // Render from the actual patch, not the downstream pi-diff preview (which
 // limits wrapped rows per line and cannot recover text after clipping it).
-export function wrappedToolDiff(tool: string, details: any, theme: any): Text | undefined {
+export function wrappedToolDiff(tool: string, details: any, theme: any): Component | undefined {
   let patches: string[] = [];
   if (tool === "edit" && typeof details?.patch === "string" && details.patch) {
     patches = [details.patch];
@@ -15,10 +16,14 @@ export function wrappedToolDiff(tool: string, details: any, theme: any): Text | 
   } else if (tool === "apply_patch" && details?._type === "applyPatchInfo" && Array.isArray(details.result?.applied)) {
     const changes = details.result.applied;
     for (const change of changes) {
-      const { action, path, movePath, oldContent, newContent } = change ?? {};
+      const { action, path, movePath, oldContent, newContent, diff } = change ?? {};
       if (typeof path !== "string") return undefined;
       if (action === "move" && typeof movePath === "string") {
         patches.push(`${path} → ${movePath}`);
+        continue;
+      }
+      if (typeof diff === "string" && diff) {
+        patches.push(diff);
         continue;
       }
       if (!["add", "update", "delete"].includes(action)
@@ -28,13 +33,28 @@ export function wrappedToolDiff(tool: string, details: any, theme: any): Text | 
     }
   }
   if (!patches.length) return undefined;
-  const body = patches.map((patch) => patch.replace(/\r?\n$/, "").split("\n").map((raw) => {
-    const line = replaceControlCharacters(raw.replace(/\t/g, "    "));
-    const color = /^(?:--- |\+\+\+ |@@)/.test(line) ? UI_COLORS.heading
-      : line.startsWith("+") ? UI_COLORS.addition : line.startsWith("-") ? UI_COLORS.removal : UI_COLORS.output;
-    return theme.fg(color, line);
-  }).join("\n")).join("\n\n");
-  return new Text(body, 0, 0);
+  const body = patches.map(patch => patch.replace(/\r?\n$/, "")).join("\n\n").split(/\r?\n/u).map(raw =>
+    replaceControlCharacters(stripTerminalSequences(raw).replace(/\t/g, "    ")));
+  let cached: { width: number; lines: string[] } | undefined;
+  return {
+    render(width: number) {
+      if (cached?.width === width) return cached.lines;
+      const lines = body.flatMap(line => {
+        const header = /^(?:--- |\+\+\+ |@@)/.test(line);
+        const color = header ? UI_COLORS.heading : line.startsWith("+") ? UI_COLORS.addition
+          : line.startsWith("-") ? UI_COLORS.removal : UI_COLORS.output;
+        // Leave the patch marker on the first row and align continuations
+        // beneath the code, not beneath the marker.
+        const hasMarker = width >= 4 && !header && /^[+ -]/u.test(line);
+        const content = hasMarker ? line.slice(1) : line;
+        return wrapFileLine(content, width - Number(hasMarker)).map((row, index) =>
+          theme.fg(color, `${hasMarker ? index === 0 ? line[0] : " " : ""}${row}`));
+      });
+      cached = { width, lines };
+      return lines;
+    },
+    invalidate() { cached = undefined; },
+  };
 }
 
 export function diffCountText(text: string, theme: any): string {

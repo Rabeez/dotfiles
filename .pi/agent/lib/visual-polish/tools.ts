@@ -2,9 +2,9 @@ import { disclosure } from "./disclosure.ts";
 import { UI_COLORS } from "./colors.ts";
 import { diffCountText, diffHeadingColors, wrappedToolDiff } from "./diff-colors.ts";
 import { Container, Text, stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { highlightCode } from "@earendil-works/pi-coding-agent";
+import { cleanToolText, enrichToolOutput, toolArguments, toolCode, toolOutput } from "./tool-content.ts";
 import { CollapsibleToolResultComponent } from "./collapsible.ts";
-import { numberedNewFileResult, numberedReadResult } from "./code-rendering.ts";
+import { numberedNewFileResult, numberedReadResult, wrapFileLine } from "./code-rendering.ts";
 import { diagnosticHeading, diagnosticText } from "./diagnostics.ts";
 import { subagentAssignments } from "./subagent-assignments.ts";
 export { renderLspDiagnosticNotice } from "./diagnostics.ts";
@@ -28,10 +28,30 @@ class OneLineComponent {
 export function highlightedBashCall(args: any, theme: any): any | undefined {
   const command = typeof args?.command === "string" ? args.command : "";
   if (!command) return undefined;
-  let lines: string[];
-  try { lines = highlightCode(command, "bash"); }
-  catch { lines = command.split("\n").map((line: string) => theme.fg(UI_COLORS.output, line)); }
-  return new Text(lines.map((line, index) => `${index === 0 ? theme.fg(UI_COLORS.primary, "$ ") : "  "}${line}`).join("\n"), 0, 0);
+  const lines = toolCode(command, "bash", theme);
+  return {
+    render(width: number) {
+      const gutter = width >= 6 ? 2 : 0;
+      return lines.flatMap((line, i) => wrapFileLine(line, width - gutter).map((row, j) =>
+        (gutter ? i === 0 && j === 0 ? theme.fg(UI_COLORS.primary, "$ ") : "  " : "") + row));
+    },
+    invalidate() {},
+  };
+}
+
+function longToolPaths(args: any, theme: any) {
+  const paths = [...new Set<string>([args?.path, args?.file_path,
+    ...(Array.isArray(args?.changes) ? args.changes.flatMap((change: any) => [change?.path, change?.movePath]) : []),
+  ].filter((value): value is string => typeof value === "string" && value !== "").map(cleanToolText))];
+  return {
+    render(width: number) {
+      return paths.flatMap(path => visibleWidth(path) + 16 <= width ? [] : [
+        theme.fg(UI_COLORS.muted, "Path"),
+        ...path.split("\n").flatMap(line => wrapFileLine(theme.fg(UI_COLORS.output, line), width)),
+      ]);
+    },
+    invalidate() {},
+  };
 }
 
 /** Kept for other local renderers: titles stay neutral; disclosure hints use Mauve. */
@@ -77,21 +97,23 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
   const source = renderer ?? {};
   const isSubagent = isSubagentTool(toolName);
   const isLaunch = (args: any) => toolName === "subagent_launch" || (toolName === "subagent" && !args?.action);
-  const inputs = (args: any, theme: any) => new Text(
-    theme.fg(UI_COLORS.heading, theme.bold("Arguments")) + "\n" +
-    theme.fg(UI_COLORS.output, JSON.stringify(args ?? {}, null, 2)), 0, 0);
+  const inputs = (args: any, theme: any) => toolArguments(toolName, args, theme);
   const pendingCard = (args: any, context: any, theme: any, result?: any) => {
     const summary = (expanded: boolean, width?: number) => toolSummary(toolName, args, undefined, context, theme, expanded, true, width);
     const body = () => {
       const container = new Container();
       container.addChild((isLaunch(args) ? subagentAssignments(toolName, args, result?.details, theme) : undefined) ?? inputs(args, theme));
       const progress = rawResultText(result).trim();
-      if (progress) container.addChild(new Text(theme.fg(UI_COLORS.output, stripTerminalSequences(progress)), 0, 0));
+      if (progress) container.addChild(toolOutput(toolName, progress, theme, result?.details));
       return container;
     };
-    const card = context.state?.[PENDING_SUBAGENT] ?? new CollapsibleToolResultComponent(summary, body, theme);
-    card.update(summary, body, theme, context.expanded === true, context.outputPad ?? 1);
-    if (context.state) context.state[PENDING_SUBAGENT] = card;
+    const global = context.expanded === true;
+    const view = context.state?.[PENDING_SUBAGENT] ?? { card: new CollapsibleToolResultComponent(summary, body, theme), expanded: global, global };
+    if (view.global !== global) view.expanded = view.global = global;
+    const { card } = view;
+    card.update(summary, body, theme, view.expanded, context.outputPad ?? 1);
+    card.setToggleHandler((open: boolean) => { view.expanded = open; });
+    if (context.state) context.state[PENDING_SUBAGENT] = view;
     return card;
   };
   return {
@@ -130,8 +152,11 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
           try {
             cache.call = typeof source.renderCall === "function" ? source.renderCall(context.args, detailTheme, { ...detailContext, lastComponent: cache.call }) : undefined;
           } catch { cache.call = undefined; }
-          if (typeof cache.call?.render === "function") container.addChild(diffHeadingColors(cache.call, result?.details, theme));
-          else if (!isSubagent && !assignments && context.args && Object.keys(context.args).length > 0) container.addChild(new Text(theme.fg(UI_COLORS.muted, JSON.stringify(context.args, null, 2)), 0, 0));
+          if (typeof cache.call?.render === "function") {
+            container.addChild(diffHeadingColors(cache.call, result?.details, theme));
+            container.addChild(longToolPaths(context.args, theme));
+          }
+          else if (!isSubagent && !assignments && context.args && Object.keys(context.args).length > 0) container.addChild(inputs(context.args, theme));
         }
         let output: any;
         if (toolName === "read") output = numberedReadResult(result, theme, detailContext, false);
@@ -155,17 +180,22 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
           }
         }
         if (!output && isSubagent && !isLaunch(context.args) && rawResultText(result).trim()) {
-          output = new Text(theme.fg(UI_COLORS.output, stripTerminalSequences(rawResultText(result))), 0, 0);
+          output = toolOutput(toolName, rawResultText(result), theme, result?.details);
         }
         if (!output && typeof source.renderResult === "function") {
           try {
             cache.result = source.renderResult(result, { ...options, expanded: true }, detailTheme, { ...detailContext, lastComponent: cache.result });
-            if (typeof cache.result?.render === "function") output = cache.result;
+            if (typeof cache.result?.render === "function") {
+              const raw = rawResultText(result);
+              const header = toolName === "codemode" && /^Script (?:completed|failed)\nWall time [\d.]+ seconds\nOutput:\n$/.test(result?.content?.[0]?.text ?? "");
+              const text = header ? rawResultText({ content: result.content.slice(1) }) : raw;
+              output = enrichToolOutput(cache.result, toolName, text, theme, result?.details);
+            }
           } catch {
             container.addChild(new Text(theme.fg(UI_COLORS.warning, "Detail renderer unavailable; raw output follows."), 0, 0));
           }
         }
-        if (!output) output = new Text(theme.fg(UI_COLORS.output, rawResultText(result) || (result?.content?.some((p: any) => p.type === "image") ? "Image output shown below" : "No text output")), 0, 0);
+        if (!output) output = toolOutput(toolName, rawResultText(result) || (result?.content?.some((p: any) => p.type === "image") ? "Image output shown below" : "No text output"), theme, result?.details);
         container.addChild(diffHeadingColors(output, result?.details, theme));
         return container;
       };
@@ -218,7 +248,14 @@ export function decorateCodemodeRenderer(source: any): any {
         const summary = (expanded: boolean, width?: number) => toolSummary(call.name, args,
           { content: [{ type: "text", text: failed ? call.error || "Failed" : call.status === "cancelled" ? "Cancelled" : "Completed" }] },
           { isError: failed, durationMs: call.durationMs }, theme, expanded, pending, width);
-        const details = () => new Text(theme.fg(UI_COLORS.output, [argsText, call.error ? stripTerminalSequences(call.error) : ""].filter(Boolean).join("\n") || "No arguments recorded"), 0, 0);
+        const details = () => {
+          const body = new Container();
+          body.addChild(args && typeof args === "object" && Object.keys(args).length ? toolArguments(call.name, args, theme)
+            : argsText ? new Text(toolCode(argsText, "json", theme).join("\n"), 0, 0)
+            : new Text(theme.fg(UI_COLORS.muted, "No arguments recorded"), 0, 0));
+          if (call.error) body.addChild(toolOutput(call.name, call.error, theme));
+          return body;
+        };
         let row = rows.cards[index];
         if (!row) {
           const card = new CollapsibleToolResultComponent(summary, details, theme);

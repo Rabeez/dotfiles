@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import {
-  matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth,
+  matchesKey, replaceControlCharacters, stripTerminalSequences, truncateToWidth, visibleWidth,
   type TUI, type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
 import { formatFileDiff, loadFileDiff, SPLIT_DIFF_WIDTH } from "./file-diff.ts";
@@ -18,6 +18,7 @@ export class FileDiffOverlay {
   private offset = 0;
   private page = 1;
   private frameWidth = 0;
+  private renderedLength = 0;
   private readonly file: ModifiedFile;
   private readonly tui: TUI;
   private readonly theme: Theme;
@@ -78,8 +79,9 @@ export class FileDiffOverlay {
     void format().catch(() => {}); // A newer width or dismissal can cancel the debounce.
   }
 
-  private move(offset: number) {
-    const end = Math.max(0, (this.view?.lines.length ?? 0) - this.page);
+  private move(offset: number, renderedLength = this.renderedLength) {
+    this.renderedLength = renderedLength;
+    const end = Math.max(0, renderedLength - this.page);
     this.offset = Math.max(0, Math.min(end, offset));
   }
 
@@ -109,20 +111,29 @@ export class FileDiffOverlay {
   render(width: number) {
     this.frameWidth = width;
     const height = Math.max(1, this.tui.terminal.rows - 2);
-    const title = ` Diff · ${replaceControlCharacters(this.file.path)} `;
+    const path = replaceControlCharacters(stripTerminalSequences(this.file.path));
+    const title = ` Diff · ${path} `;
     if (width < 6 || height < 4) return [truncateToWidth(title, width)];
     const inner = width - 2;
     this.reflow(inner);
-    this.page = height - 3;
-    this.move(this.offset);
+    const inlinePath = visibleWidth(title) <= inner - 3;
+    const titleRows = inlinePath ? [] : wrapFileLine(path, inner - 2).map((line) => this.theme.fg("accent", ` ${line}`));
+    // Keep ordinary paths in view during scrolling. Exceptional paths go into
+    // the scrollable document so their header can't crowd out the diff body.
+    const pinned = titleRows.length <= Math.floor((height - 4) / 2) ? titleRows : [];
+    const scrollable = pinned.length ? [] : titleRows;
+    this.page = height - 3 - pinned.length;
     const view = this.view?.width === inner ? this.view : undefined;
-    const lines = view?.lines ?? [this.theme.fg("muted", this.message)];
+    const content = view?.lines ?? wrapFileLine(this.theme.fg("muted", this.message), inner);
+    const lines = scrollable.length ? [...scrollable, ...content] : content;
+    this.move(this.offset, lines.length);
     const border = (text: string) => this.theme.fg("borderAccent", text);
     const row = (text: string) => `${border("│")}${truncateToWidth(text, inner, "…", true)}\x1b[0m${border("│")}`;
     const caption = view
       ? `${view.mode} · ${this.offset + 1}–${Math.min(lines.length, this.offset + this.page)}/${lines.length}  |  ` : "";
     return [
-      border("╭") + this.theme.fg("accent", truncateToWidth(title, inner - 3, "…", true)) + border(" × ╮"),
+      border("╭") + this.theme.fg("accent", truncateToWidth(inlinePath ? title : " Diff ", inner - 3, "", true)) + border(" × ╮"),
+      ...pinned.map(row),
       ...Array.from({ length: this.page }, (_, i) => row(lines[this.offset + i] ?? "")),
       row(this.theme.fg("muted", ` ${caption}↑↓ / PgUp PgDn scroll · Esc close`)),
       border(`╰${"─".repeat(inner)}╯`),

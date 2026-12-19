@@ -1,0 +1,644 @@
+--- a/src/tui/fleet.js
++++ b/src/tui/fleet.js
+@@ -6,7 +6,7 @@
+ import { FleetViewport } from "./fleet-viewport.js";
+ import { snapshotExternalRuns } from "../api/external-runs.js";
+ import { getArtifactPaths, getArtifactsDir } from "../shared/artifacts.js";
+-import { formatDuration, formatModelThinking, formatTokens, formatTokenUsage, shortenPath } from "../shared/formatters.js";
++import { formatDuration, formatModelThinking, formatTokens, formatTokenUsage } from "../shared/formatters.js";
+ import { DIRS } from "../shared/types.js";
+ import { decodeUtf8Tail } from "../shared/utf8.js";
+ import { readStatus } from "../shared/utils.js";
+@@ -16,8 +16,7 @@
+ import { stopAsyncRun } from "../runs/foreground/async-stop-action.js";
+ import { resolveWorkflowForegroundSteeringTarget, steerWorkflowForegroundTarget } from "../runs/foreground/workflow-foreground-steering.js";
+ import { contextModeLabel } from "../runs/shared/context-mode.js";
+-import { foregroundChildStateLabel } from "../runs/foreground/foreground-history.js";
+-import { assignmentFor, assignmentHeader, attachQuestions, countsText, isWrapper, oneLine, orderRoster, phaseFor, renderRosterRow, roleFor, stableKey, states } from "./fleet-workbench.js";
++import { assignmentFor, attachQuestions, countsText, fleetSource, isWrapper, oneLine, orderRoster, phaseFor, renderRosterRow, roleFor, stableKey, states } from "./fleet-workbench.js";
+ import { fleetAgentIdentityColor, FLEET_STATUS_WIDGET_KEY } from "./fleet-status.js";
+ import { reportSessionWarning } from "../shared/session-warnings.js";
+ import { stepTaskSummary } from "./render.js";
+@@ -32,7 +31,6 @@
+ const MAX_FLEET_HISTORY_CANDIDATES = 100;
+ const TRANSCRIPT_LINES = 200;
+ const OUTPUT_TAIL_BYTES = 64 * 1024;
+-const PROMPT_AUDIT_SUMMARY_WIDTH = 160;
+ export const DEFAULT_FLEET_KEYBINDINGS = {
+     close: ["escape", "ctrl+c", "q"],
+     scrollUp: ["K"],
+@@ -309,18 +307,6 @@
+ function promptAuditString(value) {
+     return typeof value === "string" ? value : undefined;
+ }
+-function authoredPromptSummary(text) {
+-    if (typeof text !== "string")
+-        return undefined;
+-    const summary = text.replace(/\s+/g, " ").trim();
+-    return summary ? truncateToWidth(summary, PROMPT_AUDIT_SUMMARY_WIDTH, "…") : undefined;
+-}
+-function foregroundAuthoredPromptSummary(item, state) {
+-    if (!state.currentSessionId || item.control.sessionId !== state.currentSessionId)
+-        return undefined;
+-    const prompt = getLivePromptAudit(item.control, item.index ?? 0);
+-    return prompt ? authoredPromptSummary(prompt.authoredTask) : undefined;
+-}
+ function promptAuditText(prompt, view) {
+     switch (view) {
+         case "authored": return promptAuditString(prompt.authoredTask);
+@@ -334,37 +320,6 @@
+         case "runtime": return "[2] Runtime additions";
+         case "effective": return "[3] Final effective prompt";
+     }
+-}
+-function foregroundActiveDetail(item, state) {
+-    const { control } = item;
+-    const live = item.activeChild ?? control;
+-    const modelThinking = formatModelThinking(live.model, live.thinking);
+-    const promptAuditCount = foregroundPromptAuditCount(item, state);
+-    const promptSummary = foregroundAuthoredPromptSummary(item, state);
+-    const lines = [
+-        `Run: ${item.runId}`,
+-        "Source: foreground",
+-        `State: running`,
+-        `Mode: ${control.mode}`,
+-        control.parentWorkflowRunId ? `Workflow child of: ${control.parentWorkflowRunId}${control.workflowKey ? ` (${control.workflowKey})` : ""}` : undefined,
+-        control.sourceRunId ? `Redo source: ${control.sourceRunId}` : undefined,
+-        control.supersededByRunId ? `Superseded by: ${control.supersededByRunId}` : undefined,
+-        item.index !== undefined ? `Child: ${item.index} (${item.agent})` : `Agent: ${item.agent}`,
+-        modelThinking ? `Model: ${modelThinking}` : undefined,
+-        promptSummary ? `Task: ${promptSummary}` : undefined,
+-        `Started: ${new Date(live.startedAt).toISOString()}`,
+-        live.currentTool ? `Current tool: ${live.currentTool}${live.currentPath ? ` · ${shortenPath(live.currentPath)}` : ""}` : undefined,
+-        live.turnCount !== undefined ? `Turns: ${live.turnCount}` : undefined,
+-        live.toolCount !== undefined ? `Tools: ${live.toolCount}` : undefined,
+-        live.tokens !== undefined
+-            ? `Tokens: ${formatTokenUsage({ input: live.inputTokens ?? 0, output: live.outputTokens ?? 0, total: live.tokens, ...(live.window !== undefined ? { window: live.window } : {}), ...(live.windowPeak !== undefined ? { windowPeak: live.windowPeak } : {}) }, "tokens")}`
+-            : undefined,
+-        promptAuditCount > 0 ? `Prompt audit: ${promptAuditCount} live · 3 views · p opens` : undefined,
+-        "",
+-        "Transcript",
+-        "Live foreground output remains in the expanded subagent tool result. Persisted output and session paths appear here after the child settles.",
+-    ];
+-    return lines.filter((line) => line !== undefined);
+ }
+ function pathWithin(base, candidate) {
+     const resolvedBase = path.resolve(base);
+@@ -408,7 +363,7 @@
+         return { warning: `output artifact could not be read: ${error instanceof Error ? error.message : String(error)}` };
+     }
+ }
+-function foregroundRecentOutputLines(item, state) {
++function foregroundRecentOutput(item, state) {
+     const outputPath = item.child.artifactPaths?.outputPath ?? item.child.savedOutputPath;
+     const output = item.child.finalOutput
+         ? { text: item.child.finalOutput }
+@@ -418,160 +373,30 @@
+                 fleetArtifactsRoot(state, state.baseCwd),
+             ]))
+             : undefined;
+-    if (output?.warning)
+-        return [`(${output.warning})`];
+-    if (output?.unavailable)
+-        return [`(${output.unavailable})`];
+-    const outputLines = (output?.text ?? "").split(/\r?\n/).filter((line) => line.trim()).slice(-TRANSCRIPT_LINES);
+-    return outputLines.length ? outputLines : ["(no recovered output available)"];
+-}
+-function foregroundRecentDetail(item, state) {
+-    const { child, run } = item;
+-    const outputPath = child.artifactPaths?.outputPath ?? child.savedOutputPath;
+-    const modelThinking = formatModelThinking(child.model, child.thinking);
+-    const lines = [
+-        `Run: ${item.runId}`,
+-        "Source: foreground",
+-        `State: ${foregroundChildStateLabel(run, child)}`,
+-        `Mode: ${run.mode}`,
+-        `Child: ${child.index} (${child.agent})${contextModeLabel(child.context) ? ` ${contextModeLabel(child.context)}` : ""}`,
+-        modelThinking ? `Model: ${modelThinking}` : undefined,
+-        `Updated: ${new Date(child.updatedAt ?? run.updatedAt).toISOString()}`,
+-        outputPath ? `Output: ${outputPath}` : undefined,
+-        child.sessionFile ? `Session: ${child.sessionFile}` : undefined,
+-        child.transcriptPath ? `Transcript file: ${child.transcriptPath}` : undefined,
+-        child.error ? `Error: ${child.error}` : undefined,
+-        child.outputSaveError ? `Output warning: ${child.outputSaveError}` : undefined,
+-        child.transcriptError ? `Transcript warning: ${child.transcriptError}` : undefined,
+-        "",
+-        "Result transcript tail",
+-    ];
+-    lines.push(...foregroundRecentOutputLines(item, state));
+-    return lines.filter((line) => line !== undefined);
+-}
+-function externalElapsedEnd(run) {
+-    const terminal = run.state !== "queued" && run.state !== "running";
+-    return terminal ? (run.endedAt ?? run.updatedAt ?? Date.now()) : Date.now();
+-}
+-function workflowStepLabel(step, index) {
+-    const key = step.workflowKey ?? `step ${index + 1}`;
+-    const label = step.label && step.label !== key ? ` · ${step.label}` : "";
+-    const phase = step.phase ? `${step.phase}: ` : "";
+-    return `${phase}${key}${label} (${step.agent})`;
++    return (output?.text ?? "").split(/\r?\n/).slice(-TRANSCRIPT_LINES).join("\n").trim();
+ }
+-function workflowStepActivity(step) {
+-    if (step.currentTool)
+-        return `tool ${step.currentTool}`;
+-    if (step.currentPath)
+-        return shortenPath(step.currentPath);
+-    if (step.activityState === "needs_attention")
+-        return "needs attention";
+-    if (step.activityState === "active_long_running")
+-        return "long-running";
+-    if (step.turnCount !== undefined)
+-        return `${step.turnCount} turns`;
+-    if (step.toolCount !== undefined)
+-        return `${step.toolCount} tools`;
+-    return undefined;
+-}
+-function visibleWorkflowProgressSteps(steps, visibleLimit) {
+-    if (steps.length <= visibleLimit)
+-        return steps.map((step, index) => ({ step, index }));
+-    const selected = new Set();
+-    for (const [index, step] of steps.entries()) {
+-        if (step.status !== "complete" && step.status !== "completed")
+-            selected.add(index);
+-        if (selected.size >= visibleLimit)
+-            break;
++function processOutput(item, state) {
++    if (item.kind === "external") return item.run.preview;
++    if (item.kind === "foreground-recent") return foregroundRecentOutput(item, state);
++    if (item.kind !== "async") return undefined;
++    if (isWrapper(item)) {
++        return item.run.steps.map(step => {
++            const label = oneLine(step.label ?? step.agent);
++            const activity = oneLine(step.currentTool || step.status);
++            return `- **${label}** — ${activity}`;
++        }).join("\n");
+     }
+-    for (let index = steps.length - 1; index >= 0 && selected.size < visibleLimit; index--)
+-        selected.add(index);
+-    const visible = [...selected].sort((left, right) => left - right).map((index) => ({ step: steps[index], index }));
+-    return [{ hidden: steps.length - visible.length }, ...visible];
+-}
+-function workflowProgressLines(steps) {
+-    if (!steps?.length)
+-        return [];
+-    const lines = ["Workflow progress:"];
+-    for (const row of visibleWorkflowProgressSteps(steps, 8)) {
+-        if ("hidden" in row) {
+-            lines.push(`  +${row.hidden} hidden workflow steps`);
+-            continue;
+-        }
+-        const activity = workflowStepActivity(row.step);
+-        const context = contextModeLabel(row.step.context);
+-        const details = [row.step.status, activity, context, row.step.tokens ? formatTokenUsage(row.step.tokens) : undefined].filter(Boolean).join(" · ");
+-        lines.push(`  ${row.index + 1}. ${workflowStepLabel(row.step, row.index)}${details ? ` — ${details}` : ""}`);
+-    }
+-    return lines;
+-}
+-function asyncDetail(item, state) {
+     const status = readStatus(item.run.asyncDir);
+-    if (status) {
+-        const trackedJob = state.fleetJobs?.get(item.runId) ?? state.asyncJobs.get(item.runId);
+-        const lines = formatAsyncRunTranscript(status, item.run.asyncDir, {
+-            index: item.index,
+-            lines: TRANSCRIPT_LINES,
+-            sessionRoots: uniquePaths([...(state.trustedSessionRoots ?? []), trackedJob?.sessionRoot]),
+-            trustedSessionFiles: [item.step?.sessionFile ?? item.run.sessionFile].filter((value) => Boolean(value)),
+-            trustedSessionFileRoot: state.trustedSessionFileRoot,
+-        }).split("\n");
+-        if (status.mode === "workflow" && item.index === undefined) {
+-            const progress = workflowProgressLines((status.steps ?? item.run.steps));
+-            if (progress.length) {
+-                const modeIndex = lines.findIndex((line) => line.startsWith("Mode:"));
+-                lines.splice(modeIndex >= 0 ? modeIndex + 1 : 0, 0, "", ...progress);
+-            }
+-        }
+-        return lines;
+-    }
+-    const outputPath = item.index !== undefined ? path.join(item.run.asyncDir, `output-${item.index}.log`) : undefined;
+-    return [
+-        `Run: ${item.runId}`,
+-        "Source: async",
+-        `State: ${item.state}`,
+-        `Mode: ${item.run.mode}${contextModeLabel(item.run.context) ? ` ${contextModeLabel(item.run.context)}` : ""}`,
+-        item.index !== undefined ? `Child: ${item.index} (${item.agent})${contextModeLabel(item.step?.context) ? ` ${contextModeLabel(item.step?.context)}` : ""}` : `Agent: ${item.agent}${contextModeLabel(item.run.context) ? ` ${contextModeLabel(item.run.context)}` : ""}`,
+-        outputPath ? `Output: ${outputPath}` : undefined,
+-        item.step?.sessionFile ? `Session: ${item.step.sessionFile}` : item.run.sessionFile ? `Session: ${item.run.sessionFile}` : undefined,
+-        "",
+-        "Transcript",
+-        "(status is no longer available)",
+-    ].filter((line) => line !== undefined);
+-}
+-function externalDetail(item) {
+-    return [
+-        `Run: ${item.runId}`,
+-        "Source: external · display-only",
+-        `Owner: ${item.run.source}`,
+-        `State: ${item.state}`,
+-        `Started: ${new Date(item.run.startedAt).toISOString()}`,
+-        item.run.updatedAt !== undefined ? `Updated: ${new Date(item.run.updatedAt).toISOString()}` : undefined,
+-        item.run.endedAt !== undefined ? `Ended: ${new Date(item.run.endedAt).toISOString()}` : undefined,
+-        `Elapsed: ${formatDuration(Math.max(0, externalElapsedEnd(item.run) - item.run.startedAt))}`,
+-        item.run.currentAction ? `Current action: ${item.run.currentAction}` : undefined,
+-        item.run.reportPath ? `Report path: ${item.run.reportPath}` : undefined,
+-        item.run.transcriptPath ? `Transcript path: ${item.run.transcriptPath}` : undefined,
+-        "",
+-        "Preview",
+-        item.run.preview ?? "(no preview supplied)",
+-        "",
+-        "The owning extension controls execution, persistence, cancellation, and results.",
+-    ].filter((line) => line !== undefined);
+-}
+-function detailLines(item, error, state) {
+-    if (!item)
+-        return [error ? `Fleet scan failed: ${error}` : "No current-session Fleet jobs.", "", "New jobs appear here automatically while this inspector remains open."];
+-    const lines = item.kind === "foreground-active"
+-        ? foregroundActiveDetail(item, state)
+-        : item.kind === "foreground-recent"
+-            ? foregroundRecentDetail(item, state)
+-            : item.kind === "external"
+-                ? externalDetail(item)
+-                : asyncDetail(item, state);
+-    if (error)
+-        lines.unshift(`Fleet scan warning: ${error}`, "");
+-    return lines;
++    if (!status) return undefined;
++    const trackedJob = state.fleetJobs?.get(item.runId) ?? state.asyncJobs.get(item.runId);
++    return formatAsyncRunTranscript(status, item.run.asyncDir, {
++        index: item.index,
++        lines: TRANSCRIPT_LINES,
++        contentOnly: true,
++        sessionRoots: uniquePaths([...(state.trustedSessionRoots ?? []), trackedJob?.sessionRoot]),
++        trustedSessionFiles: [item.step?.sessionFile ?? item.run.sessionFile].filter(Boolean),
++        trustedSessionFileRoot: state.trustedSessionFileRoot,
++    });
+ }
+ function isActionableAsyncState(state) {
+     return state === "running" || state === "queued" || state === "pending";
+@@ -674,7 +499,7 @@
+         model,
+         tokenUsage ? formatTokenUsage(tokenUsage) : tokens !== undefined ? `${formatTokens(tokens)} tok` : undefined,
+         tools !== undefined ? `${tools} tool${tools === 1 ? "" : "s"}` : undefined,
+-        durationMs !== undefined ? formatDuration(durationMs) : undefined,
++        Number.isFinite(durationMs) ? formatDuration(durationMs) : undefined,
+     ].filter((value) => Boolean(value));
+ }
+ function fit(text, width) {
+@@ -700,6 +525,8 @@
+     viewports = new Map();
+     order = [];
+     view = "chat";
++    metadataExpanded = false;
++    metadataHitRow;
+     focusChat = false;
+     needsAttention = false;
+     renderedLayout;
+@@ -999,7 +826,12 @@
+             return { handled: true, render: false };
+         if (event.type === "click" && event.button === "left" && !event.shift && !event.alt && !event.ctrl
+             && fleetContains(layout.output, event.x, event.y)) {
+-            const id = this.toolHitRows?.get(event.y - layout.output.y);
++            const row = event.y - layout.output.y;
++            if (row === this.metadataHitRow) {
++                this.metadataExpanded = !this.metadataExpanded;
++                return { handled: true, render: true };
++            }
++            const id = this.toolHitRows?.get(row);
+             if (id !== undefined) {
+                 const key = `${this.selectedKey}#${id}`;
+                 this.toolOverrides.set(key, !(this.toolOverrides.get(key) ?? this.expandedTools));
+@@ -1186,8 +1018,14 @@
+             this.tui.requestRender();
+             return;
+         }
+-        if (["1", "2", "3"].includes(data)) {
+-            this.view = ["chat", "result", "details"][Number(data) - 1];
++        if (data === "m" || data === "3") {
++            this.metadataExpanded = !this.metadataExpanded;
++            this.focusTranscript();
++            this.tui.requestRender();
++            return;
++        }
++        if (["1", "2"].includes(data)) {
++            this.view = data === "1" ? "chat" : "result";
+             this.useViewport();
+             this.focusTranscript();
+             return;
+@@ -1328,66 +1166,62 @@
+         const body = raw.filter((line) => line !== undefined).flatMap((line) => wrapTextWithAnsi(line, Math.max(1, width)));
+         return { header: [], body: this.withActionLines(body) };
+     }
+-    wrappedDetail(width) {
+-        if (this.promptAuditOpen)
+-            return this.promptAuditDetail(width);
++    wrappedDetail(width, height) {
++        if (this.promptAuditOpen) return this.promptAuditDetail(width);
+         const selected = this.snapshot.items[this.selected];
+-        let transcriptWarning;
+-        let header = [];
+-        if (selected) {
+-            const theme = this.theme;
+-            const tabs = ["chat", "result", "details"].map((view, i) => theme.fg(this.view === view ? "accent" : "dim", `${i + 1} ${view[0].toUpperCase()}${view.slice(1)}`)).join("   ");
+-            const role = roleFor(selected);
+-            const title = `${statusGlyph(selected, theme)} ${theme.fg(fleetAgentIdentityColor(role), theme.bold(role))}`;
+-            header = [truncateToWidth(title, width), truncateToWidth(tabs, width)];
+-            if (selected.question) header.push(truncateToWidth(theme.fg("warning", `! ${oneLine(selected.question.message)}`), width));
++        const theme = this.theme;
++        if (!selected) return { header: [], body: [theme.fg("muted", "No tracked subagents in this session.")] };
++        const role = roleFor(selected);
++        const phase = phaseFor(selected);
++        const target = transcriptTarget(selected, this.state);
++        const rendered = target ? this.renderedTranscript(target, width) : undefined;
++        const transcript = rendered?.transcript;
++        const source = fleetSource(selected);
++        const live = selected.activeChild ?? selected.step ?? selected.control ?? selected.child ?? selected.run;
++        const tabs = ["chat", "result"].map((view, i) => theme.fg(this.view === view ? "accent" : "dim", `${i + 1} ${view === "chat" ? "Activity" : "Result"}`)).join("    ");
++        const summary = `${theme.fg("accent", this.metadataExpanded ? "▾" : "▸")} ${statusGlyph(selected, theme)} ${theme.fg(fleetAgentIdentityColor(role), theme.bold(role))} ${theme.fg("muted", `· ${states[phase]?.[2] ?? selected.state} · ${source}`)}`;
++        const actions = this.actionLines().map(line => truncateToWidth(line, width, "…"));
++        const header = [...actions, summary];
++        const metaRow = actions.length;
++        if (this.metadataExpanded) {
+             const authored = selected.kind === "foreground-active" && this.state.currentSessionId === selected.control.sessionId
+                 ? getLivePromptAudit(selected.control, selected.index ?? 0)?.authoredTask : undefined;
+-            header.push(...assignmentHeader(assignmentFor(selected, authored), width, theme));
+-            if (this.view !== "details") {
+-                const target = transcriptTarget(selected, this.state);
+-                const rendered = target ? this.renderedTranscript(target, width) : undefined;
+-                const transcript = rendered?.transcript;
+-                transcriptWarning = transcript?.warning;
+-                if (this.view === "result") {
+-                    const phase = phaseFor(selected);
+-                    const finished = ["done", "failed", "stopped"].includes(phase);
+-                    const result = selected.child?.finalOutput ?? selected.step?.finalOutput
+-                        ?? (finished ? transcript?.events.findLast(event => event.kind === "assistant")?.text : undefined);
+-                    const links = [selected.child?.savedOutputPath ?? selected.step?.outputFile, target?.path].filter(Boolean);
+-                    const body = result ? new Markdown(safeTerminalText(result), 0, 0, this.markdownTheme).render(width)
+-                        : [theme.fg("muted", finished ? "No final response recorded. See Details for output and logs." : "No final result yet.")];
+-                    return { header, body: this.withActionLines([...body, ...links.flatMap(link => wrapTextWithAnsi(theme.fg("dim", oneLine(link)), width))]) };
+-                }
+-                if (rendered && transcript.events.length) return { header, body: this.withActionLines(rendered.body), toolRows: rendered.toolRows, revision: transcriptFingerprint(target.path) };
+-                if (selected.kind !== "external" && !isWrapper(selected) && selected.step?.runner?.type !== "external-cli") {
+-                    const body = [theme.fg("dim", transcriptWarning || "No child messages recorded yet.")];
+-                    return { header, body: this.withActionLines(body) };
+-                }
+-            }
+-        }
+-        const raw = detailLines(selected, this.snapshot.error, this.state);
+-        if (selected && this.view === "details") {
++            const assignment = assignmentFor(selected, authored);
+             const stats = itemStats(selected);
+-            if (stats.length) raw.unshift(stats.join(" · "), "");
++            const fields = [
++                assignment ? `Task: ${oneLine(assignment)}` : undefined,
++                live?.currentTool ? `Current action: ${oneLine(live.currentTool)}` : selected.run?.currentAction ? `Current action: ${oneLine(selected.run.currentAction)}` : undefined,
++                stats.length ? stats.join(" · ") : undefined,
++                `Run ${oneLine(selected.runId)}${selected.index === undefined ? "" : ` · child ${selected.index + 1}`}${contextModeLabel(live?.context) ? ` · ${contextModeLabel(live.context)}` : ""}`,
++                live?.error ? `Error: ${oneLine(live.error)}` : undefined,
++                transcript?.warning || this.snapshot.error ? `Preview: ${oneLine(transcript?.warning || this.snapshot.error)}` : undefined,
++            ].filter(Boolean);
++            const cap = Math.max(0, Math.min(8, height - actions.length - 3));
++            const cells = fields.flatMap(line => {
++                const wrapped = wrapTextWithAnsi(line, Math.max(1, width - 2));
++                return wrapped.length <= 2 ? wrapped : [wrapped[0], truncateToWidth(wrapped.slice(1).join(" "), Math.max(1, width - 2), "…")];
++            });
++            header.push(...cells.slice(0, cap).map(line => theme.fg("muted", `  ${line}`)));
+         }
+-        if (transcriptWarning)
+-            raw.unshift(`Transcript preview warning: ${transcriptWarning}`, "");
+-        const lines = [];
+-        for (const line of raw) {
+-            const styled = /^(Run|State|Mode|Source|Child|Agent|Model|Task):/.test(line)
+-                ? this.theme.bold(line)
+-                : /^(Transcript|Result transcript tail)/.test(line)
+-                    ? this.theme.fg("accent", line)
+-                    : /^(Output|Session|Transcript file|Artifacts):/.test(line)
+-                        ? this.theme.fg("muted", line)
+-                        : /^Transcript preview warning:/.test(line)
+-                            ? this.theme.fg("warning", line)
+-                            : line;
+-            const wrapped = wrapTextWithAnsi(styled, Math.max(1, width));
+-            lines.push(...(wrapped.length ? wrapped : [""]));
++        header.push(tabs);
++        const markdown = (text) => new Markdown(safeTerminalText(text), 0, 0, this.markdownTheme).render(width);
++        if (this.view === "result") {
++            const finished = ["done", "failed", "stopped"].includes(phase);
++            const result = selected.child?.finalOutput ?? selected.step?.finalOutput
++                ?? (finished ? transcript?.events.findLast(event => event.kind === "assistant")?.text ?? processOutput(selected, this.state) : undefined);
++            return { header, metaRow, body: result ? markdown(result) : [theme.fg("muted", "No final response recorded yet.")] };
+         }
+-        return { header, body: this.withActionLines(lines) };
++        const body = selected.question ? [...markdown(`**Needs input:** ${oneLine(selected.question.message)}`), ""] : [];
++        const offset = body.length;
++        if (rendered?.body.length) {
++            body.push(...rendered.body);
++            const toolRows = new Map([...rendered.toolRows].map(([line, id]) => [line + offset, id]));
++            return { header, metaRow, body, toolRows, revision: transcriptFingerprint(target.path) };
++        }
++        const output = processOutput(selected, this.state);
++        if (output) body.push(...markdown(output));
++        else if (!body.length) body.push(theme.fg("muted", "No activity recorded yet."));
++        return { header, metaRow, body };
+     }
+     render(width) {
+         // An inline dialog that took focus (a permission prompt, select, confirm) sits under this overlay and
+@@ -1409,14 +1243,16 @@
+         const roster = rosterWidth ? this.rosterLines(layout) : [];
+         const output = [];
+         this.toolHitRows = new Map();
++        this.metadataHitRow = undefined;
+         if (outputWidth) {
+-            const detail = this.wrappedDetail(outputWidth);
++            const detail = this.wrappedDetail(outputWidth, bodyHeight);
+             const pinned = detail.header.slice(0, Math.max(0, bodyHeight - 1));
++            if (detail.metaRow < pinned.length) this.metadataHitRow = detail.metaRow;
+             output.push(...pinned, ...this.viewport.render(detail.body, outputWidth, bodyHeight - pinned.length));
+             if (this.viewport.scroll.isFollowingEnd) this.viewport.latestSeen = detail.revision;
+             else if (this.viewport.latestSeen === undefined) this.viewport.latestSeen = detail.revision;
+             this.viewport.hasNewOutput = Boolean(detail.revision && this.viewport.latestSeen !== detail.revision);
+-            if (detail.toolRows && !this.actionLines().length) {
++            if (detail.toolRows) {
+                 for (const [row, id] of detail.toolRows) {
+                     const visible = row - this.viewport.scroll.scrollTop + pinned.length;
+                     if (visible >= pinned.length && visible < bodyHeight) this.toolHitRows.set(visible, id);
+@@ -1429,7 +1265,7 @@
+         const bar = (line) => border("│") + fit(line, inner) + border("│");
+         const filter = this.needsAttention ? "Attention" : "All";
+         const summary = countsText(this.allItems ?? [], theme);
+-        const lines = [horizontal("╭", "─", "╮"), bar(` ${theme.bold("Fleet")}  ${theme.fg("accent", filter)}${summary ? `  ${summary}` : ""}`), horizontal("├", "┬", "┤")];
++        const lines = [horizontal("╭", "─", "╮"), bar(` ${theme.bold("Subagent Fleet")}  ${theme.fg("accent", filter)}${summary ? `  ${summary}` : ""}`), horizontal("├", "┬", "┤")];
+         for (let index = 0; index < bodyHeight; index++) {
+             lines.push(border("│") + fit(roster[index] ?? "", rosterWidth)
+                 + (split ? border("│") : "") + fit(output[index] ?? "", outputWidth) + border("│"));
+@@ -1437,7 +1273,7 @@
+         lines.push(horizontal("├", "┴", "┤"));
+         const footer = this.promptAuditOpen
+             ? "j/k child · 1/2/3 view · g redo · c copy · Esc back"
+-            : this.focusChat ? "↑↓/PgUp/PgDn scroll · Esc roster · s message · x tools" : "↑↓ select · Enter chat · f filter · Esc close";
++            : this.focusChat ? "↑↓/PgUp/PgDn scroll · m metadata · Esc roster · x tools" : "↑↓ select · Enter activity · m metadata · Esc close";
+         lines.push(bar(` ${theme.fg("dim", footer)}`));
+         const position = this.snapshot.items.length ? `${this.selected + 1}/${this.snapshot.items.length}` : "0/0";
+         const following = outputWidth && this.view === "chat" && !this.promptAuditOpen ? (this.viewport.scroll.isFollowingEnd ? "Following" : this.viewport.hasNewOutput ? "New output ↓ · End live" : "Paused · End live") : "";
+--- a/src/tui/fleet-transcript.js
++++ b/src/tui/fleet-transcript.js
+@@ -1,6 +1,5 @@
+ import { getLanguageFromPath, highlightCode } from "@earendil-works/pi-coding-agent";
+ import { Markdown, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+-import { safeTerminalText as safeDisplayText } from "../shared/display-text.js";
+ import { objectValue, safeTranscriptEvent } from "../shared/fleet-transcript-reader.js";
+
+ function statusGlyph(event, theme) {
+@@ -27,12 +26,11 @@
+         return undefined;
+     }
+ }
+-function toolDuration(event) {
+-    if (event.startedAt === undefined || event.endedAt === undefined)
+-        return undefined;
+-    return `${((event.endedAt - event.startedAt) / 1000).toFixed(1)}s`;
++function syntax(text, language) {
++    try { return highlightCode(text, language); }
++    catch { return text.split(/\r?\n/u); }
+ }
+-function renderExpandedTool(event, width, theme) {
++function renderExpandedTool(event, width, theme, markdownTheme) {
+     const lines = [];
+     const args = parseToolArgs(event);
+     const glyph = statusGlyph(event, theme);
+@@ -41,8 +39,8 @@
+     if (event.name === "bash") {
+         const command = jsonScalar(args?.command);
+         let first = true;
+-        for (const commandLine of (command ?? event.args ?? "(unknown command)").split(/\r?\n/)) {
+-            for (const wrapped of renderWrapped(theme.fg("mdLink", theme.bold(first ? `$ ${commandLine}` : commandLine)), Math.max(1, width - 4))) {
++        for (const commandLine of syntax(command ?? event.args ?? "(unknown command)", "bash")) {
++            for (const wrapped of renderWrapped(`${first ? theme.fg("accent", "$ ") : "  "}${commandLine}`, Math.max(1, width - 4))) {
+                 lines.push(railLine(`${first ? glyph : " "} ${wrapped}`, width, theme));
+                 first = false;
+             }
+@@ -57,9 +55,6 @@
+                 }
+             }
+         }
+-        const duration = toolDuration(event);
+-        if (duration)
+-            lines.push(railLine(theme.fg("dim", `  Took ${duration}`), width, theme));
+         return lines;
+     }
+     if (event.name === "read") {
+@@ -70,7 +65,7 @@
+             : event.status === "error"
+                 ? output.split("\n").map((line) => theme.fg("error", line))
+                 : language
+-                    ? highlightCode(output, language)
++                    ? syntax(output, language)
+                     : output.split("\n");
+         lines.push(railLine(`${glyph} ${theme.fg("mdLink", theme.bold(`read ${filePath ?? event.args ?? ""}`))}`, width, theme));
+         for (const line of rendered) {
+@@ -84,8 +79,14 @@
+         lines.push(...renderArgsPayload(event.argsPayload, width, theme));
+     if (output) {
+         lines.push(railLine(theme.fg(event.status === "error" ? "error" : "dim", event.status === "error" ? "  error" : "  output"), width, theme));
+-        for (const outputLine of output.split(/\r?\n/)) {
+-            for (const wrapped of renderWrapped(theme.fg(outputColor, outputLine), Math.max(1, width - 4)))
++        let rendered;
++        if (event.status === "error") rendered = output.split(/\r?\n/u).map(line => theme.fg(outputColor, line));
++        else if (/^\s*[\[{]/u.test(output)) {
++            try { JSON.parse(output); rendered = syntax(output, "json"); } catch { /* ordinary output */ }
++        }
++        rendered ??= new Markdown(output, 0, 0, markdownTheme).render(Math.max(1, width - 4));
++        for (const outputLine of rendered) {
++            for (const wrapped of renderWrapped(outputLine, Math.max(1, width - 4)))
+                 lines.push(railLine(`  ${wrapped}`, width, theme));
+         }
+     }
+@@ -96,8 +97,8 @@
+ }
+ function renderArgsPayload(payload, width, theme) {
+     const lines = [railLine(theme.fg("dim", "  args"), width, theme)];
+-    for (const argLine of payload.split(/\r?\n/)) {
+-        for (const wrapped of renderWrapped(theme.fg("muted", argLine), Math.max(1, width - 4)))
++    for (const argLine of syntax(payload, "json")) {
++        for (const wrapped of renderWrapped(argLine, Math.max(1, width - 4)))
+             lines.push(railLine(`  ${wrapped}`, width, theme));
+     }
+     return lines;
+@@ -114,11 +115,6 @@
+     const lines = [];
+     if (transcript.truncated)
+         lines.push(bounded(theme.fg("dim", "↑ Earlier activity omitted"), width));
+-    if (transcript.warning) {
+-        for (const line of renderWrapped(safeDisplayText(transcript.warning), Math.max(1, width - 2))) {
+-            lines.push(bounded(`${theme.fg("warning", "!")} ${theme.fg("warning", line)}`, width));
+-        }
+-    }
+     if (options.task && !transcript.truncated) {
+         lines.push(theme.fg("muted", theme.bold("TASK")));
+         for (const line of new Markdown(options.task, 0, 0, markdownTheme).render(Math.max(1, width - 2))) lines.push(railLine(line, width, theme));
+@@ -130,15 +126,15 @@
+             const id = rawEvent.toolCallId ?? index;
+             options.toolRows?.set(lines.length, id);
+             if ((options.isExpanded?.(id) ?? options.expandedTools) && (event.output || event.argsPayload || event.error)) {
+-                lines.push(...renderExpandedTool(event, width, theme));
+-                lines.push(railLine(theme.fg("dim", "  x to collapse"), width, theme));
++                lines.push(...renderExpandedTool(event, width, theme, markdownTheme));
++                options.toolRows?.set(lines.length, id);
++                const label = width >= 16 ? " Collapse " : " ▴ ";
++                lines.push(bounded(theme.fg("borderMuted", "╰─") + theme.fg("muted", label) + theme.fg("borderMuted", `${"─".repeat(Math.max(0, width - visibleWidth(label) - 3))}╯`), width));
+                 continue;
+             }
+             const title = theme.fg("mdLink", theme.bold(event.name));
+             const args = event.args ? ` ${theme.fg("muted", event.args.replace(/\s+/g, " "))}` : "";
+-            const duration = toolDuration(event);
+-            const suffix = duration ? theme.fg("dim", `  ${duration}`) : "";
+-            lines.push(bounded(`${theme.fg("mdLink", "▸")} ${statusGlyph(event, theme)} ${title}${args}${suffix}`, width));
++            lines.push(bounded(`${theme.fg("mdLink", "▸")} ${statusGlyph(event, theme)} ${title}${args}`, width));
+             if (event.error) {
+                 const summary = event.error.split(/\r?\n/, 1)[0];
+                 lines.push(railLine(theme.fg("error", summary), width, theme));
+@@ -155,8 +151,7 @@
+         const assistant = event.kind === "assistant";
+         const label = assistant ? (options.agent || "Agent") : "Parent / operator";
+         const marker = assistant ? theme.fg(options.roleColor?.(label) ?? "accent", "◆") : theme.fg("userMessageText", "◇");
+-        const model = assistant && event.model ? theme.fg("dim", ` · ${event.model}`) : "";
+-        lines.push(bounded(`${marker} ${theme.bold(label)}${model}`, width));
++        lines.push(bounded(`${marker} ${theme.bold(label)}`, width));
+         {
+             const rendered = new Markdown(event.text, 0, 0, markdownTheme).render(Math.max(1, width - 2));
+             for (const markdownLine of rendered)
+--- a/src/runs/background/fleet-view.js
++++ b/src/runs/background/fleet-view.js
+@@ -476,10 +476,10 @@
+ function safeTranscriptLines(lines) {
+     return lines.map((line) => safeTerminalText(line)).join("\n");
+ }
+-function appendTranscriptBody(lines, sourceLabel, sourceLines, truncated) {
+-    lines.push(`${sourceLabel}${truncated ? " (tail truncated)" : ""}:`);
++function appendTranscriptBody(lines, sourceLabel, sourceLines, truncated, contentOnly = false) {
++    if (!contentOnly) lines.push(`${sourceLabel}${truncated ? " (tail truncated)" : ""}:`);
+     if (sourceLines.length === 0) {
+-        lines.push("  (no transcript lines available yet)");
++        if (!contentOnly) lines.push("  (no transcript lines available yet)");
+         return;
+     }
+     // Bound the rendered body, not the raw input: terminal escaping can expand it.
+@@ -491,7 +491,7 @@
+     for (let index = sourceLines.length - 1; index >= 0; index--) {
+         // Preserve assembled-line binary detection (including indentation). A
+         // binary placeholder replaces the whole line and must not be reindented.
+-        const safe = safeTerminalText(`  ${sourceLines[index]}`);
++        const safe = safeTerminalText(contentOnly ? sourceLines[index] : `  ${sourceLines[index]}`);
+         const lineLimit = MAX_TRANSCRIPT_LINE_CHARS + 2;
+         const line = safe.length <= lineLimit
+             ? safe
+@@ -602,6 +602,11 @@
+         for (const warning of warnings)
+             lines.push(`  ${warning}`);
+     }
++    if (options.contentOnly) {
++        const body = [];
++        appendTranscriptBody(body, transcriptSource, transcriptLines, truncated, true);
++        return body.join("\n");
++    }
+     appendTranscriptBody(lines, transcriptSource, transcriptLines, truncated);
+     return safeTranscriptLines(lines);
+ }

@@ -1,0 +1,9 @@
+--- a/package.json
++++ b/package.json
+@@ -126,5 +126,5 @@
+   },
+   "pi": {
+     "extensions": [
+-      "./bundle/index.js"
++      "./index.js"
+     ],
