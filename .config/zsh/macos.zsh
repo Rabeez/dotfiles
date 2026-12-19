@@ -18,11 +18,41 @@ dotfiles_homebrew_completions() {
 
 dotfiles_macos_commands() {
     mdopen() {
-        pandoc "$1" -o /tmp/mdpreview.html \
-            --standalone \
-            --css ~/.config/pandoc/github-dark.css \
-            --syntax-highlighting=idiomatic &&
-            open /tmp/mdpreview.html
+        if [ "$#" -ne 1 ]; then
+            printf 'Usage: mdopen <markdown-file>\n' >&2
+            return 1
+        fi
+
+        local source_file=${1:a}
+        local stylesheet=${XDG_CONFIG_HOME:-$HOME/.config}/pandoc/catppuccin-mocha.css
+        local preview_dir
+        if [ ! -f "$source_file" ]; then
+            printf 'mdopen: file not found: %s\n' "$1" >&2
+            return 1
+        fi
+        if ! command -v pandoc >/dev/null 2>&1; then
+            printf 'mdopen: Pandoc is required (brew install pandoc).\n' >&2
+            return 1
+        fi
+        if [ ! -r "$stylesheet" ]; then
+            printf 'mdopen: cannot read stylesheet: %s\n' "$stylesheet" >&2
+            return 1
+        fi
+        preview_dir=$(mktemp -d "${TMPDIR:-/tmp}/mdopen.XXXXXXXX") || return
+
+        # Embed images from the source directory so the temporary HTML can open anywhere.
+        (
+            builtin cd -q -- "${source_file:h}" &&
+                pandoc "$source_file" -o "$preview_dir/preview.html" \
+                    --standalone --embed-resources --css "$stylesheet" \
+                    --syntax-highlighting=idiomatic
+        ) || {
+            local result=$?
+            rm -f "$preview_dir/preview.html"
+            rmdir "$preview_dir"
+            return "$result"
+        }
+        open "$preview_dir/preview.html"
     }
 
     export CLIPBOARD_THEME=ansi
