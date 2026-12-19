@@ -4,7 +4,7 @@
 
 Use the same directions where possible: `h` left, `j` down, `k` up, `l` right. The modifier tells you what you are moving. `Ctrl+Option+h` focuses a desktop window to the left; `Ctrl+h` is for panes or editor splits.
 
-![Keystroke route through macOS, global bindings, the focused terminal, and the prompt or TUI](assets/diagrams/key-routing.png)
+![Two key families across desktop, apps, and terminal: number keys jump to workspaces, tabs, or Harpoon files, while HJKL moves across tiles, panes, and Neovim splits](assets/diagrams/key-families-rails.png)
 
 ## Who handles the key?
 

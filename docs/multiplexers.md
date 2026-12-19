@@ -1,6 +1,6 @@
 # Terminal multiplexers
 
-[Contents](../README.md) · [Terminal workflow](terminal.md) · [Keyboard shortcuts](keyboard.md)
+[Contents](../README.md) · [Project management](project-management.md) · [Keyboard shortcuts](keyboard.md)
 
 **Rex is my primary terminal and multiplexer. Ghostty with tmux is my backup.** The core project and pane keys are intentionally the same. When I switch setups, I can open a project, find a running agent, or move between splits without learning a different keymap. The sessions and saved project lists are separate.
 

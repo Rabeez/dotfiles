@@ -8,10 +8,11 @@ My Mac setup for launching apps, switching projects, and working in the terminal
 | --- | --- |
 | [Daily workflows](docs/workflows.md) | Examples of how I code, read, preview files, and move work between apps |
 | [Desktop](docs/desktop.md) | OmniWM, the menu bar, Vicinae, notes, and appearance |
-| [Projects in the terminal](docs/terminal.md) | Rex, Ghostty and tmux, Zsh, Neovim, and Yazi |
-| [Terminal multiplexers](docs/multiplexers.md) | Rex as the primary setup, Ghostty and tmux as backup, with shared project and pane keys |
-| [Coding agents](docs/agents.md) | Pi, the command palette, Neovim integration, and local work instructions |
 | [Keyboard shortcuts](docs/keyboard.md) | Which layer handles each key, from macOS to the focused TUI |
+| [Terminal multiplexers](docs/multiplexers.md) | Rex as the primary setup, Ghostty and tmux as backup, with shared project and pane keys |
+| [Project management](docs/project-management.md) | Open, switch, create, and clone persistent workspaces, or jump straight to an agent |
+| [Terminal usage](docs/terminal.md) | Everyday shell, editing, file browsing, Markdown, Git, and local tools |
+| [Coding agents](docs/agents.md) | Pi, the command palette, Neovim integration, and local work instructions |
 | [Set up a Mac](docs/setup-new-mac.md) | Dependencies, installation order, and migration |
 | [Back up and restore](docs/backup-and-restore.md) | Packages, app settings, macOS preferences, projects, and bookmarks |
 | [Maintain tools](docs/maintenance.md) | App and plugin updates, patched apps, and Neovim builds from source |

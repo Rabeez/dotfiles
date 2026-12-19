@@ -1,6 +1,6 @@
 # Daily workflows
 
-[Contents](../README.md) · [Terminal](terminal.md) · [Keyboard shortcuts](keyboard.md)
+[Contents](../README.md) · [Terminal usage](terminal.md) · [Project management](project-management.md) · [Keyboard shortcuts](keyboard.md)
 
 Examples of how I use this setup day to day. Each starts with a piece of work and follows it across the apps I use to finish it.
 

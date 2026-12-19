@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 721" role="img" aria-labelledby="title desc">
+<title id="title">Two key families</title><desc id="desc">Number keys select desktop workspaces with Control, Helium or Rex tabs with Command, and Neovim Harpoon files with Option. H J K L moves across desktop tiles with Control Option and across Rex or tmux panes and Neovim splits with Control.</desc>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"DejaVu Sans",sans-serif;fill:#242940;font-size:20px} .title{font-size:42px;font-weight:750} .sub{font-size:22px;fill:#535873} .label{font-size:16px;font-weight:750;letter-spacing:1.4px;fill:#444d73} .head{font-size:25px;font-weight:750} .key{font-size:25px;font-weight:750;fill:#204580} .move{font-size:25px;font-weight:750;fill:#176354} .small{font-size:17px;fill:#494f6a} .dim{font-size:17px;fill:#5e6580} .rule{stroke:#bac4db;stroke-width:1.5}</style>
+<rect x="1" y="1" width="1038" height="719" rx="30" fill="#f6f7fb" stroke="#d7dced" stroke-width="2"/>
+<text x="45" y="63" class="title" text-anchor="start">Two key families</text><text x="46" y="97" class="sub" text-anchor="start">Read down each column: keep the keys, change the modifier.</text>
+<rect x="34" y="123" width="972" height="570" rx="27" fill="#edf1fb" stroke="#a6b7db" stroke-width="2"/><text x="60" y="165" class="label" text-anchor="start">SCOPE ↓</text><text x="330" y="166" class="label" text-anchor="start">NUMBER KEYS</text><text x="693" y="166" class="label" text-anchor="start">DIRECTION KEYS</text><text x="330" y="203" class="key" text-anchor="start">1…9</text><text x="693" y="203" class="move" text-anchor="start">H J K L</text><text x="330" y="230" class="small" text-anchor="start">Jump to a numbered item</text><text x="693" y="230" class="small" text-anchor="start">Left  ·  Down  ·  Up  ·  Right</text><rect x="53" y="248" width="934" height="108" rx="15" fill="#fff" stroke="#c0cbe0" stroke-width="2"/><rect x="53" y="368" width="934" height="172" rx="15" fill="#fff" stroke="#c0cbe0" stroke-width="2"/><text x="75" y="289" class="head" text-anchor="start">01  Desktop</text><text x="75" y="319" class="small" text-anchor="start">OmniWM</text><text x="330" y="290" class="key" text-anchor="start">⌃</text><text x="330" y="318" class="small" text-anchor="start">Workspaces</text><text x="693" y="290" class="move" text-anchor="start">⌃⌥</text><text x="693" y="318" class="small" text-anchor="start">Desktop tiles</text><text x="75" y="407" class="head" text-anchor="start">02  Apps</text><text x="75" y="437" class="small" text-anchor="start">Helium and Rex</text><text x="330" y="409" class="key" text-anchor="start">⌘</text><text x="330" y="437" class="small" text-anchor="start">Tabs in either app</text><path class="rule" d="M75,465 L964,465"/>
+<text x="75" y="505" class="dim">⌘T New tab</text>
+<text x="330" y="505" class="dim">⌘W Close tab in Helium · pane in Rex</text>
+<text x="693" y="505" class="dim">⌘S Toggle sidebar</text>
+<rect x="53" y="552" width="934" height="119" rx="15" fill="#edf8f4" stroke="#c0cbe0" stroke-width="2"/>
+<text x="75" y="593" class="head">03  Inside terminal</text>
+<text x="330" y="593" class="key">⌥</text>
+<text x="330" y="621">Marked files · 1–5</text>
+<text x="330" y="647" class="dim">Harpoon in Neovim</text>
+<text x="693" y="593" class="move">⌃</text>
+<text x="693" y="621">Panes and editor splits</text>
+<text x="693" y="647" class="dim">Rex / tmux panes · Neovim splits</text>
+</svg>
