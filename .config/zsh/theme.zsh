@@ -25,9 +25,17 @@ _dotfiles_vivid_mtime() {
     fi
 }
 
+_dotfiles_fzf_theme() {
+    local fzf_color_opts
+    source "$HOME/dotfiles/scripts/global_theme_switcher/fzf-${1}.sh" || return
+    export FZF_DEFAULT_OPTS="$fzf_color_opts --multi --border"
+    # fzf-tab ignores FZF_DEFAULT_OPTS by default. Give it colors, not layout flags.
+    zstyle ':fzf-tab:*' fzf-flags ${(z)fzf_color_opts}
+}
+
 dotfiles_theme_init() {
     typeset -g _current_theme="$(_dotfiles_theme_mode)"
-    source "$HOME/dotfiles/scripts/global_theme_switcher/fzf-${_current_theme}.sh"
+    _dotfiles_fzf_theme "$_current_theme"
     _set_cli_theme_env "$_current_theme"
 
     source "$HOME/dotfiles/scripts/global_theme_switcher/vivid_cache.sh"
@@ -48,7 +56,7 @@ _refresh_theme_env() {
         _ls_colors_mtime="$current_mtime"
     fi
     if [[ "$now_theme" != "$_current_theme" ]]; then
-        source "$HOME/dotfiles/scripts/global_theme_switcher/fzf-${now_theme}.sh"
+        _dotfiles_fzf_theme "$now_theme"
         _set_cli_theme_env "$now_theme"
         _current_theme="$now_theme"
     fi

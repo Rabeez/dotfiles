@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
 
 gui:
+  splitDiff: always
+  mainPanelSplitMode: horizontal
   # Use the mocha catppuccin theme
   theme:
     activeBorderColor:
@@ -34,5 +36,5 @@ git:
   log:
     showGraph: always
   diffRenderers:
-    - colorArg: always
-      command: delta --paging=never
+    - command: delta --paging=never
+      colorArg: always
