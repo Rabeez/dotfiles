@@ -10,7 +10,7 @@ Run `pi` from the project directory. `Ctrl+P` opens the command palette. Search 
 
 Use the sidebar to check session context and modified files. Review changes in Git before committing. In Rex, the local resume hook associates the pane with the persisted Pi session ID. Resuming opens the conversation again; the hook does not send a prompt.
 
-Pi has its own [install, sign-in, and troubleshooting guide](../.pi/agent/README.md). [Shared agent configuration](../custom_agent_stuff/README.md) explains how common skills and manifests are adapted for different hosts. OpenCode has separate settings; it does not share Pi session state.
+See [Pi configuration](../.pi/agent/README.md) for the design or [maintenance](maintenance.md#maintain-pi) for install, sign-in, and troubleshooting. [Shared agent configuration](../custom_agent_stuff/README.md) explains how common skills and manifests are adapted for different hosts. OpenCode has separate settings; it does not share Pi session state.
 
 ## Review proposed edits in Neovim
 

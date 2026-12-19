@@ -29,6 +29,19 @@ Pi explains the Neovim statusline with its read of the lualine configuration exp
 
 ![Pi showing an expanded read of the lualine config and explaining its mode, Harpoon, and diagnostic sections](docs/assets/showcase/pi-lualine.png)
 
+## Local plugins
+
+| App configuration | Local plugins and extensions |
+| --- | --- |
+| [Neovim](.config/nvim/README.md) | [Pi Workbench](.config/nvim/local/pi-workbench/README.md) |
+| [Yazi](.config/yazi/README.md) | [Markdown Preview](.config/yazi/plugins/markdown-preview.yazi/README.md), [Bat Preview](.config/yazi/plugins/bat-preview.yazi/README.md), [PDF Preview](.config/yazi/plugins/pdf-preview.yazi/README.md), [EXIF Preview](.config/yazi/plugins/exif-preview.yazi/README.md), [Zoom Toggle](.config/yazi/plugins/zoom-toggle.yazi/README.md), [Toggle Status](.config/yazi/plugins/toggle-status.yazi/README.md) |
+| [Pi](.pi/agent/README.md) | [Command Palette](.pi/agent/lib/command-palette/README.md), [Sidebar](.pi/agent/lib/sidebar/README.md), [Visual Polish](.pi/agent/lib/visual-polish/README.md), [Subagents](.pi/agent/lib/subagents/README.md), and [local conversation and host extensions](.pi/agent/extensions/README.md) |
+| [Vicinae](.config/vicinae/README.md) | [Colors](.config/vicinae/local-extensions/colors/README.md), [Keyboard Brightness](.config/vicinae/local-extensions/keyboard/README.md), [Window Management](.config/vicinae/local-extensions/omniwm/README.md), [Pane Notes](.config/vicinae/local-extensions/pane-notes/README.md), [User actions](.config/vicinae/local-extensions/user-actions/README.md) |
+| [OmniWM](.config/omniwm/README.md) | [Local OmniShell widgets](.config/omniwm/shell/widgets/README.md) |
+| [OpenCode](.config/opencode/README.md) | [LSP integration](.config/opencode/lsp-support/LOCAL.md), [Rex Agent](.config/opencode/rex-agent/README.md), [Prepare Handoff](.config/opencode/prepare-handoff/README.md) |
+
+Related configurations: [Rex](.config/rex/README.md), [Ghostty](.config/ghostty/README.md), [tmux](.config/tmux/README.md), [Zsh](.config/zsh/README.md), and [Superfile](.config/superfile/README.md).
+
 ## Inspiration
 
 - [ThePrimeagen's power fingers](https://lexfridman.com/theprimeagen-transcript/) and [Harpoon shortcuts](https://github.com/ThePrimeagen/neovimrc/blob/master/lua/theprimeagen/lazy/local.lua) for keeping frequently used actions under easy-to-reach keys.

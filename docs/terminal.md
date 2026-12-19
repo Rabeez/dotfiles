@@ -14,13 +14,13 @@ Rex is my usual terminal. A Rex session contains tabs and terminal panes. Ghostt
 
 ![Rex Command Palette showing session, tab, directory, and window actions](assets/terminal/rex-palette.png)
 
-`Cmd+Shift+P` opens the Rex Command Palette. To change the projects shown by **Open Project**, edit the [Rex saved projects](../.config/rex/saved-projects.lua) and reload its config. A new session can run a saved startup command. Switching to an existing session does not rerun it. See [Rex settings and the last-session observer](../.config/rex/README.md).
+`Cmd+Shift+P` opens the Rex Command Palette. To change the projects shown by **Open Project**, edit the [Rex saved projects](../.config/rex/saved-projects.lua) and reload its config. Entries name a project and its directory, with an optional `startup_command`. Missing directories are hidden. A new session runs the startup command in interactive login Zsh; switching to an existing session does not rerun it. Plain zoxide directories start a shell without a startup command. See [Rex settings and the last-session observer](maintenance.md#maintain-rex).
 
 ## Use Ghostty and tmux instead
 
 Open Ghostty and run `tt` in Zsh. It starts or attaches to tmux; an attached tmux shell is not nested. Use the same `Ctrl+A`, then `f`, `w`, or `a` for the project, workspace, and agent pickers. `Ctrl+A`, then `?` opens the tmux keybind palette. Sesh has its [own saved projects](../.config/sesh/sesh.toml).
 
-Zsh owns command history, vi editing, and fzf completion while the shell prompt has focus. At a running TUI, that program receives keys the terminal and multiplexer did not handle. Zsh also reports directory changes to supported terminals with OSC 7. See [Zsh startup and plugin notes](../.config/zsh/README.md).
+Zsh owns command history, vi editing, and fzf completion while the shell prompt has focus. At a running TUI, that program receives keys the terminal and multiplexer did not handle. Zsh also reports directory changes to supported terminals with OSC 7. See [Zsh configuration](../.config/zsh/README.md).
 
 ## Edit and browse files
 
@@ -32,7 +32,7 @@ Open `yazi` in a pane to browse files, or press `Space`, `e`, `e` in Neovim to o
 
 ![Yazi in tmux showing the same Markdown file as a text preview](assets/terminal/yazi-tmux.png)
 
-When Yazi is opened from Neovim, a rename or move can notify the project's language server. If it supports file renames, Neovim applies corresponding edits such as updated imports. Review and save those buffers yourself. See [Yazi usage and plugin notes](../.config/yazi/README.md).
+When Yazi is opened from Neovim, a rename or move can notify the project's language server. If it supports file renames, Neovim applies corresponding edits such as updated imports. Review and save those buffers yourself. See [Yazi configuration](../.config/yazi/README.md).
 
 ## Other tools
 

@@ -4,7 +4,7 @@ In Pi, try: “Ingest this documentary into Obsidian Main. Pull out the useful i
 
 ## Set up on another Mac
 
-Start with the normal [Pi setup](../../../.pi/agent/README.md#install-and-sign-in) and confirm the `obsidian-main` skill and live vault are in place. Set up the [local transcript helper](../youtube-transcript/README.md), including its on-device Whisper fallback. From the dotfiles root:
+Start with the normal [Pi setup](../../../docs/maintenance.md#install-and-sign-in-to-pi) and confirm the `obsidian-main` skill and live vault are in place. Set up the [local transcript helper](../youtube-transcript/README.md), including its on-device Whisper fallback. From the dotfiles root:
 
 ```sh
 mkdir -p "$HOME/.agents/skills"

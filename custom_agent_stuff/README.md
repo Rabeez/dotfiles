@@ -4,7 +4,7 @@ Edit the shared source here, then sync it into the target harness. Keep runtime 
 
 ## Deploy and sync
 
-Pi is deployed file-by-file by [setup_pi.sh](../scripts/system_setup/setup_pi.sh), not Stow. See [Pi install and sign-in](../.pi/agent/README.md#install-and-sign-in). Do not adopt Pi runtime files with Stow.
+Pi is deployed file-by-file by [setup_pi.sh](../scripts/system_setup/setup_pi.sh), not Stow. See [Pi install and sign-in](../docs/maintenance.md#install-and-sign-in-to-pi). Do not adopt Pi runtime files with Stow.
 
 Change the appropriate manifest under [config/](config/). From the repo root, check what needs syncing:
 

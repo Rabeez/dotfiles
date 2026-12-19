@@ -58,9 +58,9 @@ Step 2 saves rollback inputs and applies eligible macOS preferences. It then off
 
 ## Finish manually
 
-- Open a new interactive Zsh. If it reports a missing tool or pin, see [Zsh startup](../.config/zsh/README.md).
-- Open Rex and check the [saved Rex settings](../.config/rex/README.md#sync-rex-settings). If the cask was unavailable, install Rex separately first. Enable app permissions in macOS when prompted; they are not copied from another Mac.
-- Check [Pi sign-in](../.pi/agent/README.md#install-and-sign-in) and [Vicinae local extensions and native patches](../.config/vicinae/README.md). Installing the stock app does not install the local native patches.
+- Open a new interactive Zsh. If it reports a missing tool or pin, see [Zsh plugin maintenance](maintenance.md#install-or-update-plugins).
+- Open Rex and check the [saved Rex settings](maintenance.md#sync-rex-settings). If the cask was unavailable, install Rex separately first. Enable app permissions in macOS when prompted; they are not copied from another Mac.
+- Check [Pi sign-in](maintenance.md#install-and-sign-in-to-pi) and [Vicinae local extensions and native patches](maintenance.md#maintain-vicinae). Installing the stock app does not install the local native patches.
 - After restoring Sublime Text's package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if needed. For Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after app settings are applied.
 - Check the [manual install list](../backups/external_tools/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
 
