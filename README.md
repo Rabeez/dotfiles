@@ -2,8 +2,6 @@
 
 My Mac setup for launching apps, switching projects, and working in the terminal. OmniWM manages windows, Vicinae opens apps and pickers, and Rex hosts my shell, editor, and coding agents. Ghostty and tmux are the fallback.
 
-![OmniShell menu bar with workspace numbers, status icons, battery, and clock](docs/assets/desktop/omnishell-bar.png)
-
 ## Contents
 
 | Guide | What it covers |
@@ -16,6 +14,20 @@ My Mac setup for launching apps, switching projects, and working in the terminal
 | [Set up a Mac](docs/setup-new-mac.md) | Dependencies, installation order, and migration |
 | [Back up and restore](docs/backup-and-restore.md) | Packages, app settings, macOS preferences, projects, and bookmarks |
 | [Maintain tools](docs/maintenance.md) | App and plugin updates, patched apps, and Neovim builds from source |
+
+## Screenshots
+
+Rex with the session sidebar open, Neovim editing the pane navigation config, and Yazi previewing the workflow guide.
+
+![Rex session sidebar next to Neovim and a rendered Markdown preview in Yazi](docs/assets/showcase/rex-workspace.png)
+
+Vicinae converts USD to CAD over an OmniWM split with Rex on the left and the dotfiles README in macOS Preview on the right.
+
+![Vicinae currency conversion over tiled Rex and Preview windows](docs/assets/showcase/vicinae-currency.png)
+
+Pi explains the Neovim statusline with its read of the lualine configuration expanded.
+
+![Pi showing an expanded read of the lualine config and explaining its mode, Harpoon, and diagnostic sections](docs/assets/showcase/pi-lualine.png)
 
 ## Inspiration
 
