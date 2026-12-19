@@ -1,0 +1,15 @@
+// Regenerate: dot -Tpng docs/assets/diagrams/theme-switch.dot -o docs/assets/diagrams/theme-switch.png
+digraph theme_switch {
+  graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.38, ranksep=.34, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=13,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".19,.12", penwidth=1.2];
+  edge [color="#7c7f93", arrowsize=.65, penwidth=1.2];
+  triggers [label="Rex, Vicinae, tmux, or CLI"];
+  switcher [label="set-theme.sh\nLatte or Mocha", fillcolor="#dce7ff", color="#1e66f5"];
+  system [label="macOS appearance\nVicinae follows the system"];
+  tools [label="Tool adapters\nOmniWM, Yazi, and others"];
+  stamp [label="Publish mode on success\nZsh reads at next prompt"];
+  { rank=same; system; tools; }
+  triggers -> switcher -> {system tools};
+  {system tools} -> stamp;
+}

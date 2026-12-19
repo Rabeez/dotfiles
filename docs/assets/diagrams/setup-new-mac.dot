@@ -1,0 +1,17 @@
+// Regenerate: dot -Tpng docs/assets/diagrams/setup-new-mac.dot -o docs/assets/diagrams/setup-new-mac.png
+digraph setup {
+  graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.35, ranksep=.32, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=13,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".19,.12", penwidth=1.2];
+  edge [color="#7c7f93", arrowsize=.65, penwidth=1.2];
+  old [label="Migrating? Capture on the old Mac"];
+  bootstrap [label="0 · Globals", fillcolor="#dce7ff", color="#1e66f5"];
+  configure [label="1 · Configure"];
+  local [label="Local only\nRestore macOS preferences"];
+  recovery [label="2 · Recovery\nmacOS + optional downloads"];
+  finish [label="Finish in the apps"];
+  old -> bootstrap [style=dashed];
+  bootstrap -> configure -> {local recovery};
+  {local recovery} -> finish;
+  { rank=same; local; recovery; }
+}

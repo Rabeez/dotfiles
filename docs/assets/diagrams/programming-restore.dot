@@ -1,4 +1,4 @@
-// Regenerate: dot -Tpng docs/programming-restore.dot -o docs/programming-restore.png
+// Regenerate: dot -Tpng docs/assets/diagrams/programming-restore.dot -o docs/assets/diagrams/programming-restore.png
 digraph restore {
   graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.32, ranksep=.36, dpi=144];
   node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=12,

@@ -1,53 +1,76 @@
-# Set up a new Mac
+# Set up a Mac
 
-Work as the macOS login user, not root. Clone the repo to `~/dotfiles`. For a private SSH clone, set up GitHub access and finish Apple's Command Line Tools installer (`xcode-select --install`) first. If the checkout is already present, setup can request the tools and tell you when to retry.
+[Contents](../README.md) · [Back up and restore](backup-and-restore.md) · [Maintain tools](maintenance.md)
+
+Run setup from macOS Terminal as the login user, not root. Use `~/dotfiles` for the checkout. The scripts are for this macOS setup, not a general installer for Linux or Windows.
+
+## Before you start
+
+| Required for | Dependencies |
+| --- | --- |
+| Clone and bootstrap | macOS, Apple Command Line Tools, Git, network access for the clone and package downloads |
+| Base setup | Homebrew, Go, and the base build tools. Step 0 installs these and builds `dotbackup`. Step 1 restores GNU Stow before deployment. |
+| Daily workflow | OmniWM and Vicinae for the desktop; Rex or Ghostty, tmux, and Sesh for terminal sessions. Step 1 restores missing entries from the [Brewfile](../backups/external_tools/Brewfile). |
+| Developer tools | Neovim builds with CMake, Ninja, Make, and gettext. Node/npm is used for Pi and local extensions. The setup scripts and package manifests are the install sources. |
+| Optional recovery | App Store sign-in for `mas` apps; matching credentials and rclone/B2 configuration only for remote project or bookmark recovery. |
+
+If Command Line Tools are missing, run `xcode-select --install` and finish Apple's installer. Then clone:
+
+```sh
+git clone https://github.com/Rabeez/dotfiles.git ~/dotfiles
+```
+
+For a private checkout, authenticate to GitHub first. If the checkout is already present, skip cloning.
 
 ## Capture on the old Mac
 
-If you're migrating, preview both [backup targets](../dotbackup/README.md) from Zsh on the old Mac:
+Skip this section for a fresh setup without migration. On the old Mac, run:
 
 ```sh
 dotbackup backup external_tools
 dotbackup backup mac_system
 ```
 
-Review the previews, quit apps that need to flush their preferences (such as Helium), then run the same commands with `--apply`. Review the package changes, portable app settings, and macOS snapshots before carrying them to the new checkout. The [App settings section](../dotbackup/docs/external-tools.md) covers selected settings stored outside dotfiles, not whole app profiles.
+Review the plans. Quit apps that save settings on exit, then rerun the relevant commands with `--apply`. Review what was captured before carrying it to the new checkout. Use the separate [remote recovery guides](backup-and-restore.md#programming-and-bookmarks) if moving more than dotfiles and portable settings.
 
 ## Run the three steps
 
-![Setup proceeds from Step 0 Globals to Step 1 Configure to Step 2 Recovery](setup-new-mac.png)
+![Setup proceeds from Step 0 Globals to Step 1 Configure, then local or optional remote recovery](assets/diagrams/setup-new-mac.png)
 
-From macOS Terminal, run each step from `~/dotfiles`. Without `--apply`, the scripts print a plan. Steps 1 and 2 require the installed CLI.
+Run the steps in order from `~/dotfiles`. Each launcher previews when called without `--apply`; Steps 1 and 2 need the CLI installed by Step 0.
 
 ```sh
 cd ~/dotfiles
 ./scripts/system_setup/step0-globals.sh --apply
 ./scripts/system_setup/step1-configure.sh --apply
-./scripts/system_setup/step2-recovery.sh --apply
 ```
 
 1. **Globals:** Check Apple Command Line Tools, install Homebrew and the base tools, then build, check, and install `dotbackup` and its Zsh completion.
-2. **Configure:** Restore package groups and eligible settings, then deploy dotfiles and configure Neovim, shell plugins, and Pi. Homebrew failures don't suppress independent package groups and settings checks.
-3. **Recovery:** Save macOS rollback inputs, apply eligible preferences, and offer Programming and bookmark recovery. Confirm each remote transfer separately. Neither writes into live data.
+2. **Configure:** Restore missing packages and eligible app settings, simulate Stow, deploy the dotfiles, then configure Neovim, plugins, and Pi. A Homebrew failure does not suppress independent package groups or settings checks. Stow links files; it does not install apps or bring back their live state.
 
-Step 2 summarizes the saved results from all steps. An incomplete run exits nonzero and prints retry commands. For local-only setup, decline the transfers or run `dotbackup restore mac_system --apply` separately.
+For local-only recovery, preview `dotbackup restore mac_system` and add `--apply` after review. For **Step 2 Recovery** with remote staging, use:
+
+```sh
+./scripts/system_setup/step2-recovery.sh --apply
+```
+
+Step 2 saves rollback inputs and applies eligible macOS preferences. It then offers Programming and bookmark recovery as separate, confirmed transfers. Neither writes into live project or browser data. Follow the [remote recovery prerequisites](backup-and-restore.md#programming-and-bookmarks) first. Declining or failing a remote transfer can leave Step 2 incomplete even if local settings were applied.
 
 ## Finish manually
 
-- Install Rex separately while it is in closed beta, then [apply the saved Rex preferences](../.config/rex/README.md#sync-rex-settings).
-- After setup restores Sublime Text’s package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if it isn’t installed.
-- For automatic Catppuccin in Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after saved app settings are applied.
-- Start a new interactive Zsh after setup; see [Zsh startup](../.config/zsh/README.md) if it reports a missing tool or pin.
-- Sign into the Mac App Store before restoring `mas` apps. Pi setup can open browser sign-in for OpenAI Codex and checks OpenCode Zen/Go; follow [Pi sign-in](../.pi/agent/README.md#install-and-sign-in). Accounts, API keys, and other credentials are not restored from Git.
+- Open a new interactive Zsh. If it reports a missing tool or pin, see [Zsh startup](../.config/zsh/README.md).
+- Open Rex and check the [saved Rex settings](../.config/rex/README.md#sync-rex-settings). If the cask was unavailable, install Rex separately first. Enable app permissions in macOS when prompted; they are not copied from another Mac.
+- Check [Pi sign-in](../.pi/agent/README.md#install-and-sign-in) and [Vicinae local extensions and native patches](../.config/vicinae/README.md). Installing the stock app does not install the local native patches.
+- After restoring Sublime Text's package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if needed. For Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after app settings are applied.
 - Check the [manual install list](../backups/external_tools/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
 
 ## Recover or rerun
 
 | Problem | Next step |
-|---|---|
-| Command Line Tools installer opened | Finish installation, then rerun Step 0. |
-| Stow reports a conflict | Back up or move the conflicting file, then retry Step 1. Don't use `stow --adopt` to bypass the check. |
-| A phase failed midway | Fix the reported dependency or approval, then rerun that phase. Completed writes aren't rolled back. |
-| A single app needs repair | Use [standalone app settings recovery](../dotbackup/docs/external-tools.md), not a full reinstall. |
+| --- | --- |
+| Command Line Tools installer opened | Finish the installation, then rerun Step 0. |
+| Stow reports a conflict | Back up or move the conflicting file, then retry Step 1. Do not use `stow --adopt` to bypass the check. |
+| A phase failed midway | Fix the reported prerequisite and rerun that phase or use the reported retry command. Completed writes are not rolled back. |
+| One app needs repair | Use [standalone app settings recovery](backup-and-restore.md#packages-app-settings-and-macos) instead of reinstalling the whole setup. |
 
-For remote prerequisites, see the [Programming](../dotbackup/docs/programming.md) and [bookmark](../dotbackup/docs/bookmarks.md) guides. Credentials are not restored from Git. There is no one-shot uninstall or whole-machine rollback.
+Accounts, credentials, and app permissions are not restored from Git. There is no one-shot uninstall or whole-machine rollback. Before adapting the setup, read the [repo maintenance rules](../AGENTS.md).

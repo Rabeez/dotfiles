@@ -1,32 +1,28 @@
-# Personal dotfiles
+# macOS dotfiles
 
-Personal macOS configuration. [Set up a new Mac](docs/setup-new-mac.md), or find the task you need below. Read [AGENTS.md](AGENTS.md) before editing or deploying on another machine.
+My Mac setup for launching apps, switching projects, and working in the terminal. OmniWM manages windows, Vicinae opens apps and pickers, and Rex hosts my shell, editor, and coding agents. Ghostty and tmux are the fallback.
 
-```text
-~/dotfiles/
-|-- .config/            App and shell config, deployed by Stow
-|-- .pi/agent/          Pi config, deployed by setup_pi.sh
-|-- custom_agent_stuff/ Shared agent manifests, skills, and helpers
-|-- scripts/
-|   |-- system_setup/   Install and deploy
-|   `-- utilities/      Public commands on the shell PATH
-|-- dotbackup/          Backup and recovery CLI
-|-- backups/            Saved inventories and portable snapshots
-`-- docs/               Guides and diagram sources
-```
+![OmniShell menu bar with workspace numbers, status icons, battery, and clock](docs/assets/desktop/omnishell-bar.png)
 
-## Find a task
+## Contents
 
-| I want to… | Go to |
-|---|---|
-| Install or migrate a Mac | [New Mac setup](docs/setup-new-mac.md) |
-| Refresh plugins, Neovim, or Pi | [Maintenance commands](scripts/system_setup/README.md) |
-| Back up or restore packages, preferences, or projects | [Backup and restore](dotbackup/README.md) |
-| Open projects or switch panes | [Rex and tmux](.config/rex/README.md) |
-| Change shell startup or fix a missing pin | [Zsh](.config/zsh/README.md) |
-| Change appearance | [Theme switcher](scripts/global_theme_switcher/README.md) and [SketchyBar](.config/sketchybar/README.md) |
-| Preview Markdown or move files | [Yazi](.config/yazi/README.md) |
-| Use or configure coding agents | [Shared agent guide](custom_agent_stuff/README.md), [Pi](.pi/agent/README.md), [Pi Workbench for Neovim](.config/nvim/local/pi-workbench/README.md) |
-| Set up vault preferences | [Obsidian](Obsidian/Readme.md) |
+| Guide | What it covers |
+| --- | --- |
+| [Daily workflows](docs/workflows.md) | Examples of how I code, read, preview files, and move work between apps |
+| [Desktop](docs/desktop.md) | OmniWM, the menu bar, Vicinae, notes, and appearance |
+| [Projects in the terminal](docs/terminal.md) | Rex, Ghostty and tmux, Zsh, Neovim, and Yazi |
+| [Coding agents](docs/agents.md) | Pi, the command palette, Neovim integration, and local work instructions |
+| [Keyboard shortcuts](docs/keyboard.md) | Which layer handles each key, from macOS to the focused TUI |
+| [Set up a Mac](docs/setup-new-mac.md) | Dependencies, installation order, and migration |
+| [Back up and restore](docs/backup-and-restore.md) | Packages, app settings, macOS preferences, projects, and bookmarks |
+| [Maintain tools](docs/maintenance.md) | App and plugin updates, patched apps, and Neovim builds from source |
 
-Of the repo's script directories, only `scripts/utilities/` is on `PATH`. The [Stow ignore file](.stow-local-ignore) defines what Stow leaves out. Stow links files; it doesn't install plugins or restore machine state.
+## Inspiration
+
+- [ThePrimeagen's power fingers](https://lexfridman.com/theprimeagen-transcript/) and [Harpoon shortcuts](https://github.com/ThePrimeagen/neovimrc/blob/master/lua/theprimeagen/lazy/local.lua) for keeping frequently used actions under easy-to-reach keys.
+- [Hyprland](https://hypr.land/) for keyboard-driven tiling and workspace navigation.
+- [Catppuccin](https://github.com/catppuccin/catppuccin) and its [style guide](https://github.com/catppuccin/catppuccin/blob/main/docs/style-guide.md) for consistent colors across apps; [Maple Mono](https://github.com/subframe7536/maple-font) for the terminal font.
+
+## License
+
+This project is [MIT licensed](LICENSE). Third-party code, fonts, themes, and other assets retain their own licenses.

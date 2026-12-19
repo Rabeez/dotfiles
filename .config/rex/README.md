@@ -1,6 +1,6 @@
 # Work in Rex or tmux
 
-Install Rex manually while it is in closed beta. Open the Rex command palette and choose:
+Install Rex from the [Homebrew tools group](../../dotbackup/docs/external-tools.md), or install it separately if the cask is unavailable. See the [terminal workflow](../../docs/terminal.md) for the Rex and tmux paths. Open the Rex command palette and choose:
 
 | Action | Use it to… |
 |---|---|
@@ -49,4 +49,4 @@ Reopen Rex afterward. The installer merges the saved keys without replacing sess
 
 - [init.lua](init.lua) owns Rex bindings; [workspaces.lua](workspaces.lua) owns project actions. Match shared terminal chords and [Neovim pane navigation](../nvim/lua/plugins/multiplexer.lua) with tmux.
 - [terminal.zsh](../zsh/terminal.zsh) owns OSC 7 and `tt`. Keep [Zsh startup order and per-pane environment](../zsh/README.md#where-to-make-changes) intact, including Ctrl-S and fzf bindings.
-- AeroSpace is optional: [Leader Key](../leader_key/config.json) can launch tools directly, and [SketchyBar](../sketchybar/README.md) must work without workspace events.
+- Rex project and pane actions don't depend on OmniWM. See [keyboard ownership](../../docs/keyboard.md) when changing a shortcut shared with tmux, Ghostty, or the desktop.

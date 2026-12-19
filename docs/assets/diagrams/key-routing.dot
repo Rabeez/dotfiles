@@ -1,0 +1,16 @@
+// Regenerate: dot -Tpng docs/assets/diagrams/key-routing.dot -o docs/assets/diagrams/key-routing.png
+digraph key_routing {
+  graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.42, ranksep=.34, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=13,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".19,.12", penwidth=1.2];
+  edge [color="#7c7f93", fontcolor="#4c4f69", fontname="Menlo", fontsize=12, arrowsize=.65, penwidth=1.2];
+  keyboard [label="macOS shortcuts and remapping\nCaps Lock: Esc or Ctrl", fillcolor="#dce7ff", color="#1e66f5"];
+  global [label="Global bindings\nOmniWM, Vicinae"];
+  terminal [label="Focused terminal\nRex or Ghostty + tmux"];
+  prompt [label="Zsh at its prompt"];
+  app [label="Foreground TUI\nNeovim, Yazi, Pi"];
+  { rank=same; prompt; app; }
+  keyboard -> global;
+  global -> terminal [label="If not handled"];
+  terminal -> {prompt app};
+}

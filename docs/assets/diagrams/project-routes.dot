@@ -1,0 +1,19 @@
+// Regenerate: dot -Tpng docs/assets/diagrams/project-routes.dot -o docs/assets/diagrams/project-routes.png
+digraph project_routes {
+  graph [rankdir=TB, bgcolor="#eff1f5", pad=.24, nodesep=.55, ranksep=.35, dpi=144];
+  node [shape=box, style="rounded,filled", fontname="Menlo", fontsize=13,
+        color="#9ca0b0", fontcolor="#4c4f69", fillcolor="#ffffff", margin=".19,.12", penwidth=1.2];
+  edge [color="#7c7f93", arrowsize=.65, penwidth=1.2];
+  rex [label="Rex", fillcolor="#dce7ff", color="#1e66f5", group=rex];
+  ghostty [label="Ghostty", fillcolor="#dce7ff", color="#1e66f5", group=fallback];
+  open [label="Open Project\nSaved projects + zoxide", group=rex];
+  tt [label="Zsh: tt\ntmux + Sesh", group=fallback];
+  rex_session [label="Rex session\nTabs and panes", group=rex];
+  tmux_session [label="tmux session\nWindows and panes", group=fallback];
+  work [label="Zsh prompt or foreground app", fillcolor="#eaf0ff"];
+  { rank=same; rex; ghostty; }
+  { rank=same; open; tt; }
+  { rank=same; rex_session; tmux_session; }
+  rex -> open -> rex_session -> work;
+  ghostty -> tt -> tmux_session -> work;
+}

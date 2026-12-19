@@ -1,4 +1,6 @@
-# Local Vicinae extensions
+# Vicinae extensions and patches
+
+See the [desktop guide](../../docs/desktop.md#launch-search-and-copy) for everyday shortcuts and screenshots.
 
 ## Set up or rebuild
 
@@ -37,7 +39,7 @@ The global theme switcher already changes macOS appearance. Vicinae selects Latt
 
 ## Build the native picker patch
 
-These are app patches, not TypeScript extensions. They add Quick Look file cards, link cards, and color swatches to the clipboard preview. They make Copy the primary screenshot and recording action and save copied calculator results in Clipboard History. The ranking patch puts matching aliases first and gives applications a head start over commands; usage can still move a command ahead of an app. The teal patch colors the literal matching text in launcher results, including rich rows and grids, without changing what matches or how results rank.
+These are app patches, not TypeScript extensions. They add Quick Look file cards, link cards, and color swatches to the clipboard preview. They make Copy the primary screenshot and recording action and save copied calculator results in Clipboard History. The ranking patch puts matching aliases first and gives applications a head start over commands; usage can still move a command ahead of an app. The teal patch colors matching text in launcher results, including rich rows and grids, without changing what matches or how results rank. Clipboard text previews choose a contrasting foreground for search matches.
 
 On Apple Silicon, with Xcode Command Line Tools and Homebrew:
 
