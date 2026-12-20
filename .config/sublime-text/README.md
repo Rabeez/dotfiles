@@ -12,8 +12,8 @@ Install Sublime Text, then quit it and run:
 dotbackup restore external_tools --group app_settings --apply
 ```
 
-Reopen Sublime. If Package Control isn't installed yet, choose **Install Package Control** from the command palette. It uses the restored package list to install missing packages, including Catppuccin and NeoVintageous. No packages, licenses, sessions, or package caches are copied from the old machine.
+Restore installs a pinned Package Control bootstrap if needed. When you next open Sublime, Package Control uses the restored package list to install packages such as Catppuccin and NeoVintageous. No installed package caches, licenses, or sessions are copied from the old Mac.
 
 ## Capture changes
 
-Run `dotbackup backup external_tools --group app_settings --apply` and review the changes under [`backups/external_tools/sublime-text`](../../backups/external_tools/sublime-text/). Missing live files don't delete saved copies.
+Edit the checked-in settings, mappings, and helper here. Restore merges the tracked preference keys into the live file. Run `dotbackup backup external_tools --group app_settings --apply` to capture the installed package list; the backup does not duplicate these dotfiles.

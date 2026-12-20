@@ -167,12 +167,28 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 				} else {
 					a.record(r, "Restore", "proposed", "Install missing packages or apply selected settings; no Homebrew upgrades requested", "")
 				}
+				if o.Group == "" || o.Group == "hooks" {
+					detail := "Assess installed apps and record eligible exact-build exceptions"
+					if op == "restore" {
+						detail = "Check app quarantine and report uncovered blockers; apply only verified saved exceptions"
+					}
+					a.record(r, "Gatekeeper", "proposed", detail, "")
+				}
+				if o.Group == "" || o.Group == "app_settings" {
+					detail := "Quit before capturing portable app and theme preferences"
+					if op == "restore" {
+						detail = "Restore and verify portable settings; initialize Markdown Preview when needed"
+					}
+					a.record(r, markdownPreview, "proposed", detail, "")
+					a.record(r, "Default file and URL handlers", "proposed", "Web and mail schemes and explicit registered document types", "")
+				}
 			case "mac_system":
 				if op == "backup" {
 					a.record(r, "Preference snapshots", "proposed", "Export only allowlisted keys; Finder favorites stay private", "")
 				} else {
 					a.record(r, "Rollback and merge", "proposed", "Save same-Mac rollback inputs before applying curated and captured keys", "")
 				}
+				a.record(r, "Display and screen saver", "proposed", "Capture or restore display timeout and screen-saver idle time; changing display timeout requires administrator authorization", "")
 			case "programming_data":
 				if op == "backup" {
 					a.record(r, "Backblaze transfer", "proposed", "Copy changed files without deleting remote-only files; confirm before uploading", "")

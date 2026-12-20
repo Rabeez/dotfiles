@@ -25,9 +25,11 @@ Commands without `--apply` preview locally. `--online` makes remote requests for
 | Restore only portable app settings | `dotbackup restore external_tools --group app_settings` |
 | Capture or restore macOS preferences | `dotbackup backup mac_system` or `dotbackup restore mac_system` |
 
-After checking the plan, repeat the relevant command with `--apply`. Review files under `backups/` before committing a capture. For apps whose preferences are saved on quit, quit the app before capture. For restore, install and quit the affected apps first. The settings group covers selected data such as Rex preferences, Helium settings, and Obsidian plugin preferences, not full profiles. See [what each package and settings group restores](../dotbackup/docs/external-tools.md).
+After checking the plan, repeat the relevant command with `--apply`. Review files under `backups/` before committing a capture. For apps whose preferences are saved on quit, quit the app before capture. For restore, install and quit the affected apps first. The settings group covers selected data such as Rex preferences, Helium settings, and Obsidian plugin preferences, not full profiles. See [what each package and settings group restores](../dotbackup/docs/external-tools.md) and the [remaining recovery gaps](../dotbackup/docs/recovery-blockers.md).
 
 macOS restore saves same-machine rollback inputs first and reports the directory under `~/.local/state/dotfiles/mac-restore/`. Keep those files private. They are recovery inputs, not an automatic undo or a backup for a different Mac. Only [allowlisted macOS preferences](../backups/README.md) are applied.
+
+Display timeout, screen-saver idle time, Control Center choices, Finder preferences, keyboard/trackpad settings, Preview, and Safari preferences are part of `mac_system`. Finder favorites are a private archive; keep it in a protected backup alongside Git and restore only to the same home path and macOS major version. If display timeout differs, authorize the administrator operation with `sudo -v` before applying as your normal user. Sound, updates, general power profiles, and Spotlight are out of scope.
 
 ## Programming and bookmarks
 

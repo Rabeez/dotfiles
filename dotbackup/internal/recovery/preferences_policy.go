@@ -9,27 +9,35 @@ var preferenceDomains = []string{
 	"com.apple.driver.AppleBluetoothMultitouch.trackpad",
 	"com.apple.universalaccess",
 	"com.apple.screencapture",
+	"com.apple.symbolichotkeys",
+	"com.apple.WindowManager",
 	"com.apple.controlcenter",
 	"com.apple.menuextra.clock",
 	"com.apple.HIToolbox",
 	"com.apple.loginwindow",
-	"com.apple.ActivityMonitor",
+	"com.apple.Terminal",
+	"com.apple.Preview",
+	"com.apple.Safari",
 	"com.apple.CloudSubscriptionFeatures.optIn",
 }
 
 var portableKeys = map[string]string{
-	"NSGlobalDomain":                                     "AppleLanguages AppleLocale AppleInterfaceStyle AppleIconAppearanceTheme AppleMiniaturizeOnDoubleClick AppleReduceDesktopTinting AppleScrollerPagingBehavior NSGlassTintAmount _HIHideMenuBar NSUserDictionaryReplacementItems",
-	"com.apple.dock":                                     "persistent-apps persistent-others showAppExposeGestureEnabled showMissionControlGestureEnabled springboard-columns springboard-rows wvous-br-corner wvous-br-modifier",
-	"com.apple.finder":                                   "ShowExternalHardDrivesOnDesktop ShowHardDrivesOnDesktop ShowMountedServersOnDesktop ShowRemovableMediaOnDesktop ShowSidebar SidebarWidth SidebarWidth2 _FXSortFoldersFirst _FXSortFoldersFirstOnDesktop FavoriteTagNames StandardViewSettings DesktopViewSettings NewWindowTarget NewWindowTargetPath",
+	"com.apple.Preview":                                  "PVImageSizeSizeUnit PVMarkupToolbarVisibleForPDFs PVImageSizeResolutionUnit PVContactSheetThumbnailSize PVSidebarViewModeForNewDocuments PVPDFLastSidebarWidth PVInspectorPanelForDoctype_PDFDocument PVMarkupToolbarVisibleForImages PVInspectorWindowOpenOnStart",
+	"com.apple.Safari":                                   "ShowFavoritesBar ShowStatusBar AutoOpenSafeDownloads IncludeDevelopMenu NewWindowBehavior NewTabBehavior AlwaysShowTabBar ShowFullURLForSmartSearchField ShowRecentlyClosedTabsPreferenceKey ShowTabGroupFavoritesPreferenceKey ShowDevelopMenu HighlightLinksWithTabKey SafariGeolocationPermissionPolicy WebKitRespectStandardStyleKeyEquivalents",
+	"NSGlobalDomain":                                     "AppleLanguages AppleLocale AppleInterfaceStyle AppleIconAppearanceTheme AppleMiniaturizeOnDoubleClick AppleReduceDesktopTinting AppleScrollerPagingBehavior NSGlassTintAmount _HIHideMenuBar NSUserDictionaryReplacementItems KB_SpellingLanguage com.apple.trackpad.scaling com.apple.trackpad.scrolling com.apple.trackpad.forceClick AppleEnableSwipeNavigateWithScrolls com.apple.swipescrolldirection",
+	"com.apple.dock":                                     "showAppExposeGestureEnabled showMissionControlGestureEnabled springboard-columns springboard-rows wvous-br-corner wvous-br-modifier",
+	"com.apple.finder":                                   "ShowExternalHardDrivesOnDesktop ShowHardDrivesOnDesktop ShowMountedServersOnDesktop ShowRemovableMediaOnDesktop ShowSidebar SidebarWidth SidebarWidth2 FK_SidebarWidth2 FXPreferredSearchViewStyle FXPreferredSearchViewStyleVersion FXArrangeGroupViewBy FinderSpawnTab _FXSortFoldersFirst _FXSortFoldersFirstOnDesktop FavoriteTagNames StandardViewSettings DesktopViewSettings NewWindowTarget NewWindowTargetPath",
 	"com.apple.screencapture":                            "location type disable-shadow show-thumbnail showsClicks showsCursor",
+	"com.apple.symbolichotkeys":                          "AppleSymbolicHotKeys",
+	"com.apple.WindowManager":                            "AppWindowGroupingBehavior AutoHide EnableStandardClickToShowDesktop EnableTiledWindowMargins GloballyEnabled HideDesktop StageManagerHideWidgets StandardHideDesktopIcons StandardHideWidgets",
 	"com.apple.HIToolbox":                                "AppleEnabledInputSources AppleSelectedInputSources AppleCurrentKeyboardLayoutInputSourceID AppleFnUsageType",
 	"com.apple.controlcenter":                            "AutoHideMenuBarOption",
 	"com.apple.menuextra.clock":                          "ShowAMPM ShowDayOfWeek TimeAnnouncementsEnabled TimeAnnouncementsIntervalIdentifier",
 	"com.apple.universalaccess":                          "closeViewHotkeysEnabled closeViewZoomFactor FontSizeCategory grayscale hoverColorEnabled hoverTextEnabled hoverTypingEnabled liveSpeechEnabled slowKey slowKeyDelay stickyKey useStickyKeysShortcutKeys",
-	"com.apple.ActivityMonitor":                          "OpenMainWindow SelectedTab ShowCategory",
+	"com.apple.Terminal":                                 "SecureKeyboardEntry",
 	"com.apple.loginwindow":                              "ClockFontIdentifier ClockFontWeight TALLogoutSavesState",
-	"com.apple.AppleMultitouchTrackpad":                  "ActuateDetents Dragging DragLock ForceSuppressed TrackpadCornerSecondaryClick TrackpadFiveFingerPinchGesture TrackpadFourFingerHorizSwipeGesture TrackpadFourFingerPinchGesture TrackpadFourFingerVertSwipeGesture TrackpadHorizScroll TrackpadMomentumScroll TrackpadPinch TrackpadRightClick TrackpadScroll TrackpadThreeFingerTapGesture TrackpadTwoFingerDoubleTapGesture TrackpadTwoFingerFromRightEdgeSwipeGesture USBMouseStopsTrackpad",
-	"com.apple.driver.AppleBluetoothMultitouch.trackpad": "ActuateDetents Dragging DragLock ForceSuppressed TrackpadCornerSecondaryClick TrackpadFiveFingerPinchGesture TrackpadFourFingerHorizSwipeGesture TrackpadFourFingerPinchGesture TrackpadFourFingerVertSwipeGesture TrackpadHorizScroll TrackpadMomentumScroll TrackpadPinch TrackpadRightClick TrackpadScroll TrackpadThreeFingerTapGesture TrackpadTwoFingerDoubleTapGesture TrackpadTwoFingerFromRightEdgeSwipeGesture USBMouseStopsTrackpad",
+	"com.apple.AppleMultitouchTrackpad":                  "ActuateDetents Dragging DragLock ForceSuppressed TrackpadCornerSecondaryClick TrackpadFiveFingerPinchGesture TrackpadFourFingerHorizSwipeGesture TrackpadFourFingerPinchGesture TrackpadFourFingerVertSwipeGesture TrackpadHorizScroll TrackpadMomentumScroll TrackpadPinch TrackpadRightClick TrackpadHandResting TrackpadScroll TrackpadThreeFingerTapGesture TrackpadTwoFingerDoubleTapGesture TrackpadTwoFingerFromRightEdgeSwipeGesture USBMouseStopsTrackpad",
+	"com.apple.driver.AppleBluetoothMultitouch.trackpad": "ActuateDetents Dragging DragLock ForceSuppressed TrackpadCornerSecondaryClick TrackpadFiveFingerPinchGesture TrackpadFourFingerHorizSwipeGesture TrackpadFourFingerPinchGesture TrackpadFourFingerVertSwipeGesture TrackpadHorizScroll TrackpadMomentumScroll TrackpadPinch TrackpadRightClick TrackpadHandResting TrackpadScroll TrackpadThreeFingerTapGesture TrackpadTwoFingerDoubleTapGesture TrackpadTwoFingerFromRightEdgeSwipeGesture USBMouseStopsTrackpad",
 }
 
 var curatedPreferences = []struct{ domain, key, kind, value string }{
@@ -94,3 +102,7 @@ var curatedPreferences = []struct{ domain, key, kind, value string }{
 	{"com.apple.CloudSubscriptionFeatures.optIn", "545129924", "-bool", "false"},
 	{"com.apple.loginwindow", "SHOWFULLNAME", "-bool", "true"},
 }
+
+// Terminal profile keys deliberately omit shell commands, bookmarks, paths,
+// URL handlers, and other machine-bound or potentially private payloads.
+const terminalProfileKeys = `name type ProfileCurrentVersion Font FontAntialias fontAllowsDisableAntialias FontWidthSpacing FontHeightSpacing rowCount columnCount CursorType CursorBlink CursorColor SelectionColor TextColor BoldTextColor TextBoldColor BackgroundColor BackgroundBlur BackgroundBlurInactive BackgroundAlphaInactive BackgroundSettingsForInactiveWindows Bell UseBrightBold DisableANSIColor shellExitAction ShowWindowSettingsNameInTitle ANSIBlackColor ANSIRedColor ANSIGreenColor ANSIYellowColor ANSIBlueColor ANSIMagentaColor ANSICyanColor ANSIWhiteColor ANSIBrightBlackColor ANSIBrightRedColor ANSIBrightGreenColor ANSIBrightYellowColor ANSIBrightBlueColor ANSIBrightMagentaColor ANSIBrightCyanColor ANSIBrightWhiteColor`

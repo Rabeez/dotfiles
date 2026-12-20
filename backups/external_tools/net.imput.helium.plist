@@ -109,7 +109,7 @@
 					<key>show_media_button</key>
 					<true/>
 					<key>show_reload_button</key>
-					<false/>
+					<true/>
 					<key>zen_mode</key>
 					<true/>
 					<key>zen_mode_sidebar_pinned</key>
@@ -129,10 +129,12 @@
 				</dict>
 				<key>services</key>
 				<dict>
+					<key>disable_schema_alerts</key>
+					<true/>
 					<key>ext_proxy</key>
 					<true/>
 					<key>schema_version</key>
-					<integer>1</integer>
+					<integer>3</integer>
 					<key>user_consented</key>
 					<true/>
 				</dict>
@@ -173,8 +175,6 @@
 				</dict>
 			</dict>
 		</dict>
-		<key>themeSetup</key>
-		<string>catppuccin-auto-mocha-latte</string>
 		<key>version</key>
 		<integer>1</integer>
 		<key>webStoreExtensions</key>

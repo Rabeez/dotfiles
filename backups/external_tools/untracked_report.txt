@@ -1,33 +1,24 @@
-# Untracked Report — 2026-12-16 20:42:34
-# Items below are NOT managed by brew, cargo, go, uv, npm, pnpm, Yarn, Bun, or listed in Miscfile.
-# Add items to backups/Miscfile to suppress these warnings.
+# Install sources outside the verified manifests
+# This is a review list, not an installer. Portable settings may still be
+# tracked in dotfiles or under backups/ even when an app has no reinstall path.
 
-## Applications (/Applications)
-  .Karabiner-VirtualHIDDevice-Manager
-  Annotate
-  BetterDiscord
-  Disk Inspector
-  Emacs
-  Harbor
-  Karabiner-Elements
-  Karabiner-EventViewer
-  Loom
-  Nuvio
-  Parsec
-  qdigidoc4
-  RetroArch
-  Rex
-  Safari
-  Seanime Denshi
-  TinkerTool
-  web-eid-safari
-  Windscribe
-  zoom.us
+## Applications
+Annotate — verified current installer not recorded
+BetterDiscord — installer source/build not verified; do not bypass Gatekeeper
+Disk Inspector — verified current installer not recorded
+Harbor — eligible signed distribution not verified
+Knowledge Atlas — local build source not recorded; appearance preferences are captured
+Nuvio — verified current installer not recorded
+qdigidoc4 — verified current installer not recorded
+RetroArch — current cask is Intel-only; installed app is universal. UI and core options are tracked.
+Seanime Denshi — verified current installer not recorded
+TinkerTool — verified current installer not recorded
+web-eid-safari — verify the parent installer before listing it separately
+YouTube Music / Pear Desktop — verified installer not recorded; settings and CSS already backed up
 
-## Binaries (/usr/local/bin, ~/.local/bin)
-  /usr/local/bin/codecrafters
-  /usr/local/bin/nvim
-  /usr/local/bin/windscribe-cli
-  /Users/rabeezriaz/.local/bin/latex2text
-  /Users/rabeezriaz/.local/bin/latexencode
-  /Users/rabeezriaz/.local/bin/latexwalker
+## Standalone tools
+codecrafters — local executable; verified reinstall source not recorded
+
+# Not gaps: Neovim has a setup build; pylatexenc's three shims come from UVfile;
+# Windscribe CLI comes from its app; Parsec, Loom, Zoom and managed GUI tools
+# are already in Brewfile. Apple's bundled apps are not package entries.

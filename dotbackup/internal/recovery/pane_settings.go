@@ -31,7 +31,9 @@ func (a App) paneSettings(ctx context.Context, op, dir string, r *report) error 
 	src, dst := live, saved
 	if op == "restore" {
 		if !a.desktopInstalled("Pane") {
-			a.record(r, "Pane", "skipped", "Install Pane, then rerun the app settings restore", saved)
+			if _, err := os.Lstat(filepath.Join(saved, "settings.json")); !errors.Is(err, fs.ErrNotExist) {
+				return errors.New("saved settings require Pane; install it and retry app settings")
+			}
 			return nil
 		}
 		src, dst = saved, live

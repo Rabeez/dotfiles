@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+	<dict>
+		<key>chargeVal</key>
+		<real>90</real>
+		<key>colorMode</key>
+		<integer>0</integer>
+		<key>heatProtectMode</key>
+		<false/>
+		<key>lowChargeLimitWarning</key>
+		<false/>
+		<key>lpmPreference</key>
+		<false/>
+		<key>menuBarIconStyle</key>
+		<integer>0</integer>
+		<key>noMenubarIcon</key>
+		<false/>
+		<key>reduceTransparency</key>
+		<false/>
+		<key>sailingMode</key>
+		<false/>
+		<key>selectedMenubarItems</key>
+		<data>YnBsaXN0MDChAV8QD21haW5NZW51YmFySWNvbggKAAAAAAAAAQEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAABw=</data>
+		<key>showDockIcon</key>
+		<false/>
+		<key>showPercentage</key>
+		<false/>
+		<key>useRealPercentage</key>
+		<false/>
+		<key>useTahoeNativeLimit</key>
+		<true/>
+	</dict>
+</plist>

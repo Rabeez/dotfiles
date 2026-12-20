@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+	<dict>
+		<key>PVContactSheetThumbnailSize</key>
+		<integer>120</integer>
+		<key>PVImageSizeResolutionUnit</key>
+		<integer>10</integer>
+		<key>PVImageSizeSizeUnit</key>
+		<integer>5</integer>
+		<key>PVInspectorPanelForDoctype_PDFDocument</key>
+		<string>PVInspectorPDFFileInfo</string>
+		<key>PVInspectorWindowOpenOnStart</key>
+		<true/>
+		<key>PVMarkupToolbarVisibleForImages</key>
+		<true/>
+		<key>PVMarkupToolbarVisibleForPDFs</key>
+		<true/>
+		<key>PVPDFLastSidebarWidth</key>
+		<real>178</real>
+		<key>PVSidebarViewModeForNewDocuments</key>
+		<integer>1</integer>
+	</dict>
+</plist>

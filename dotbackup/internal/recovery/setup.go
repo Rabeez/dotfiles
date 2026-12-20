@@ -57,7 +57,7 @@ func (a App) setupTasks(m registry.Manifest) []setupTask {
 		return a.packages(ctx, "restore", packages, Options{Apply: true, Group: "homebrew"}, r)
 	}})
 	for _, g := range packages.Groups {
-		if g.ID == "homebrew" {
+		if g.ID == "homebrew" || g.ID == "app_settings" {
 			continue
 		}
 		name := g.ID
@@ -68,7 +68,17 @@ func (a App) setupTasks(m registry.Manifest) []setupTask {
 	ts = append(ts,
 		setupTask{"stow_tools", "Stow and GNU utilities", 1, nil, required("stow", "gstat", "ggrep")},
 		setupTask{"deploy", "Stow dry-run and deploy dotfiles", 1, []string{"stow_tools"}, script("deploy_dotfiles.sh")},
+		setupTask{"packages_app_settings", "Restore and verify app preferences and associations", 1, []string{"homebrew", "deploy"}, func(ctx context.Context, r *report) error {
+			return a.packages(ctx, "restore", packages, Options{Apply: true, Group: "app_settings"}, r)
+		}},
+		setupTask{"obsidian_knowledge_cli", "Install the pinned Obsidian retrieval CLI", 1, []string{"homebrew", "packages_npm"}, func(ctx context.Context, r *report) error {
+			return a.progress(ctx, "Installing and verifying the Obsidian retrieval CLI", func() error {
+				_, err := commandOutput(ctx, filepath.Join(a.Repo, "scripts/integrations/obsidian-knowledge-cli/install.sh"), nil, 1<<20)
+				return err
+			})
+		}},
 		setupTask{"plugins", "Configure shell and terminal plugins", 1, []string{"deploy"}, script("install_plugins.sh")},
+		setupTask{"patched_apps", "Build and install the pinned Pane and Vicinae patches", 1, []string{"homebrew"}, script("install_patched_apps.sh", "--apply")},
 		setupTask{"neovim", "Build and install Neovim", 1, nil, script("install_nvim.sh", "--apply")},
 		setupTask{"neovim_plugins", "Configure Neovim plugins", 1, []string{"deploy", "neovim"}, script("setup_nvim_plugins.sh")},
 		setupTask{"pi_check", "Check Pi runtime compatibility", 1, nil, script("setup_pi.sh", "--check")},

@@ -4,6 +4,22 @@
 	<dict>
 		<key>AutoHideMenuBarOption</key>
 		<integer>0</integer>
+		<key>NSStatusItem Preferred Position Battery</key>
+		<real>195</real>
+		<key>NSStatusItem Preferred Position BentoBox</key>
+		<real>76</real>
+		<key>NSStatusItem Preferred Position BentoBox-0</key>
+		<real>84</real>
+		<key>NSStatusItem Preferred Position Bluetooth</key>
+		<real>292</real>
+		<key>NSStatusItem Preferred Position FocusModes</key>
+		<real>516</real>
+		<key>NSStatusItem Preferred Position KeyboardBrightness</key>
+		<real>351</real>
+		<key>NSStatusItem Preferred Position ScreenMirroring</key>
+		<real>501</real>
+		<key>NSStatusItem Preferred Position Sound</key>
+		<real>254</real>
 		<key>NSStatusItem Visible Battery</key>
 		<false/>
 		<key>NSStatusItem Visible BentoBox</key>

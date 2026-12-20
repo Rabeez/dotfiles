@@ -25,9 +25,6 @@ const heliumDomain = "net.imput.helium"
 
 var extensionID = regexp.MustCompile(`^[a-p]{32}$`)
 var heliumMAC = map[string]string{"SUEnableAutomaticChecks": "bool", "SUAutomaticallyUpdate": "bool", "NSUserKeyEquivalents": "dict"}
-var catppuccinIDs = []string{"maliigfbfppgdnpehanjabbgpokcejlh", "bkkmolkhemgaeaeggcmfbghljjjoofoh", "jhjnalhegpceacdhbplhnakmkdliaddd"}
-
-const catppuccinRecipe = "catppuccin-auto-mocha-latte"
 
 func closed(ctx context.Context, name string) error {
 	e := exec.CommandContext(ctx, "pgrep", "-u", strconv.Itoa(os.Getuid()), "-x", name).Run()
@@ -87,12 +84,6 @@ func set(m map[string]any, path string, value any) {
 		m = child
 	}
 	m[keys[len(keys)-1]] = value
-}
-func unset(m map[string]any, path, key string) {
-	v, _ := get(m, path)
-	if child, ok := v.(map[string]any); ok {
-		delete(child, key)
-	}
 }
 func selectSettings(m map[string]any, policy map[string]string) (map[string]any, error) {
 	result := map[string]any{}
@@ -197,10 +188,30 @@ func (a App) appSettings(ctx context.Context, op, dir string, r *report) error {
 		}
 	}
 	run("Rex", func() error { return a.rexSettings(ctx, op, dir, r) })
+	var xcodeAssetsErr error
+	run("Xcode native settings", func() error {
+		xcodeAssetsErr = a.xcodeAssets(ctx, op, r)
+		return xcodeAssetsErr
+	})
+	run("calibre native assets", func() error { return a.calibreAssets(ctx, op, r) })
+	run("calibre", func() error { return a.calibreSettings(ctx, op, dir, r) })
+	run("IINA subtitle plugin", func() error { return a.iinaSubtitleSettings(ctx, op, dir, r) })
+	run("RetroArch", func() error { return a.retroarchSettings(ctx, op, r) })
+	run("VLC interface", func() error { return a.vlcSettings(ctx, op, dir, r) })
 	run("Sublime Text", func() error { return a.sublimeSettings(ctx, op, dir, r) })
 	run("Helium", func() error { return a.heliumSettings(ctx, op, dir, r) })
+	run(markdownPreview, func() error { return a.markdownPreviewSettings(ctx, op, dir, r) })
+	run("Finder file associations", func() error { return a.fileHandlers(ctx, op, dir, r) })
 	run("Pane", func() error { return a.paneSettings(ctx, op, dir, r) })
 	run("YouTube Music", func() error { return a.musicSettings(ctx, op, dir, r) })
+	for _, policy := range appDefaultsPolicies {
+		run(policy.name, func() error {
+			if op == "restore" && policy.name == "Xcode" && xcodeAssetsErr != nil {
+				return errors.New("Xcode selection not changed because native asset restore failed")
+			}
+			return a.portableAppDefaults(ctx, op, dir, policy, r)
+		})
+	}
 	a.record(r, "Tracked GUI configs", "managed", "Ghostty, Karabiner, Leader Key, LinearMouse, OmniWM, Vicinae and Zed deploy through Stow; no duplicate snapshots", "")
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -289,31 +300,24 @@ func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) erro
 		extensions, _ := get(secure, "extensions.settings")
 		exts, _ := extensions.(map[string]any)
 		var ids []string
-		themes := map[string]bool{}
 		for id, value := range exts {
 			item, ok := value.(map[string]any)
-			if !ok || !extensionID.MatchString(id) || item["location"] != json.Number("1") || item["from_webstore"] != true {
-				continue
-			}
-			if _, theme := get(item, "manifest.theme"); theme {
-				themes[id] = true
-			} else {
-				ids = append(ids, id)
+			if ok && extensionID.MatchString(id) && item["location"] == json.Number("1") && item["from_webstore"] == true {
+				if _, theme := get(item, "manifest.theme"); !theme {
+					ids = append(ids, id)
+				}
 			}
 		}
 		slices.Sort(ids)
 		doc["webStoreExtensions"] = ids
-		if slices.Contains(ids, catppuccinIDs[0]) && themes[catppuccinIDs[1]] && themes[catppuccinIDs[2]] {
-			doc["themeSetup"] = catppuccinRecipe
+		if e := a.heliumExports(ctx, dir, exts); e != nil {
+			return e
 		}
+		a.record(r, "Helium extension exports", "saved", "Named inventory and reviewed exports", filepath.Join(dir, "helium-extensions", "manifest.json"))
 		if e := savePlist(snapshot, doc); e != nil {
 			return e
 		}
 		a.record(r, "Helium", "saved", "Portable settings and Web Store IDs only", snapshot)
-		return nil
-	}
-	if !regularDir("/Applications/Helium.app") && !regularDir(filepath.Join(a.Home, "Applications/Helium.app")) {
-		a.record(r, "Helium", "skipped", "Not installed; rerun after installation", "")
 		return nil
 	}
 	raw, e := safefile.ReadBounded(snapshot, snapshotLimit)
@@ -323,6 +327,9 @@ func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) erro
 	}
 	if e != nil {
 		return e
+	}
+	if !a.desktopInstalled("Helium") {
+		return errors.New("saved settings require Helium; install it and retry app settings")
 	}
 	doc, e := decodePlist(raw)
 	if e != nil {
@@ -357,13 +364,6 @@ func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) erro
 		}
 		ids = append(ids, id)
 	}
-	if v, ok := doc["themeSetup"]; ok {
-		if v != catppuccinRecipe || !slices.Contains(ids, catppuccinIDs[0]) {
-			return errors.New("unrecognized Helium theme recipe")
-		}
-		ids = slices.Concat(catppuccinIDs, slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(catppuccinIDs, id) }))
-		a.record(r, "Helium theme", "manual", "Set System appearance. Install Auto Switch (Auto / Mocha), then Mocha (wait until Ready), then Latte", "")
-	}
 	if e := closed(ctx, "Helium"); e != nil {
 		return e
 	}
@@ -391,17 +391,6 @@ func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) erro
 			next, _, _ = decodeAppJSON(raw)
 		}
 		mergeSettings(next, JSONCompatible(sections[i]).(map[string]any))
-		if i == 1 {
-			id, _ := get(old, "extensions.theme.id")
-			idStr, _ := id.(string)
-			if !extensionID.MatchString(idStr) {
-				for k, v := range map[string]any{"browser.theme.color_scheme2": 0, "browser.theme.color_variant2": 1, "browser.theme.follows_system_colors": false, "browser.theme.is_grayscale2": false, "browser.theme.user_color2": 0xe5d5fc - 0x1000000, "extensions.theme.id": "user_color_theme_id"} {
-					set(next, k, v)
-				}
-				unset(next, "extensions.theme", "pack")
-				unset(next, "autogenerated.theme", "color")
-			}
-		}
 		changed[i] = !reflect.DeepEqual(next, old)
 		updates[i] = next
 		name := filepath.Base(path) + ".before"
@@ -477,11 +466,11 @@ func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) erro
 		}
 		return errors.New("Helium restore failed; profile changes rolled back, macOS rollback inputs retained")
 	}
-	a.record(r, "Helium", "complete", "Portable settings merged; extension installs and imports remain manual", rollback)
-	for _, id := range ids {
-		a.record(r, "Helium extension", "manual", "Install from the Chrome Web Store", "https://chromewebstore.google.com/detail/"+id)
+	a.record(r, "Helium", "applied", "Portable preferences merged", rollback)
+	if len(ids) > 0 {
+		a.record(r, "Helium extensions", "manual", "Install by name/ID, then import the listed files; theme is owned by the global switcher", filepath.Join(dir, "helium-extensions", "manifest.json"))
 	}
-	a.record(r, "Helium native extension settings", "manual", "Import native exports only; never copy browser profile state", filepath.Join(dir, "helium-exports"))
+
 	return nil
 }
 
@@ -502,9 +491,6 @@ func (a App) packageHooks(ctx context.Context, dir string, brewfile []byte, r *r
 			}
 		}
 		return false
-	}
-	if err := a.restoreQuarantine(ctx, dir, r); err != nil {
-		return err
 	}
 	if _, e := exec.LookPath("rustup"); e == nil || contains("brew", "rustup") {
 		if _, e := commandOutput(ctx, "rustup", nil, 1<<20, "default"); e != nil {
@@ -532,7 +518,7 @@ func (a App) packageHooks(ctx context.Context, dir string, brewfile []byte, r *r
 		}
 		a.record(r, "Obsidian CLI", "complete", "Open Obsidian before using the CLI", "")
 	}
-	return nil
+	return a.restoreQuarantine(ctx, dir, r)
 }
 func (a App) enableObsidianCLI(ctx context.Context) error {
 	raw, e := commandOutput(ctx, "brew", nil, 4096, "--prefix")

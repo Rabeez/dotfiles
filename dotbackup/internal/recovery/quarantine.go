@@ -163,7 +163,7 @@ func (a App) captureQuarantine(ctx context.Context, dir string, r *report) error
 		}
 	}
 	rows := []quarantineEntry{}
-	candidates, e := a.quarantineCandidates(ctx, nil)
+	candidates, e := a.quarantineCandidates(ctx)
 	if e != nil {
 		return e
 	}
@@ -198,22 +198,45 @@ func (a App) restoreQuarantine(ctx context.Context, dir string, r *report) error
 		return nil
 	}
 	raw, e := safefile.ReadBounded(filepath.Join(dir, "app-quarantine.json"), 2<<20)
-	if errors.Is(e, fs.ErrNotExist) {
-		return nil
+	allowed := map[string][]quarantineEntry{}
+	if e == nil {
+		allowed, e = parseQuarantine(raw)
 	}
+	if e != nil && !errors.Is(e, fs.ErrNotExist) {
+		return e
+	}
+	candidates, e := a.quarantineCandidates(ctx)
 	if e != nil {
 		return e
 	}
-	allowed, e := parseQuarantine(raw)
-	if e != nil || len(allowed) == 0 {
-		return e
-	}
+	return a.restoreQuarantineApps(ctx, r, allowed, candidates, quarantineOps{
+		attributes: func(ctx context.Context, path string) (string, error) {
+			raw, err := commandOutput(ctx, "/usr/bin/xattr", nil, 1<<20, path)
+			return string(raw), err
+		},
+		accepted: func(ctx context.Context, path string) bool {
+			_, status := assessment(ctx, "/usr/sbin/spctl", "--assess", "--type", "execute", "-vv", path)
+			return status == 0
+		},
+		exception: assessApp,
+		clear: func(ctx context.Context, path string) error {
+			_, err := commandOutput(ctx, "/usr/bin/xattr", nil, 1<<20, "-drs", "com.apple.quarantine", path)
+			return err
+		},
+	})
+}
+
+type quarantineOps struct {
+	attributes func(context.Context, string) (string, error)
+	accepted   func(context.Context, string) bool
+	exception  func(context.Context, string, string) (quarantineEntry, bool)
+	clear      func(context.Context, string) error
+}
+
+func (a App) restoreQuarantineApps(ctx context.Context, r *report, allowed map[string][]quarantineEntry, candidates []appCandidate, ops quarantineOps) error {
 	seen := map[string]bool{}
-	candidates, e := a.quarantineCandidates(ctx, allowed)
-	if e != nil {
-		return e
-	}
-	if e := a.counted(r, "Verifying saved Gatekeeper exceptions", len(candidates), func(a App, next func(string)) error {
+	var unresolved int
+	if e := a.counted(r, "Checking installed apps for Gatekeeper blockers", len(candidates), func(a App, next func(string)) error {
 		for _, app := range candidates {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -221,15 +244,40 @@ func (a App) restoreQuarantine(ctx context.Context, dir string, r *report) error
 			path, rel := app.path, app.rel
 			next(rel)
 			seen[rel] = true
-			row, ok := assessApp(ctx, path, rel)
-			if !ok || !slices.Contains(allowed[rel], row) {
-				a.record(r, rel, "manual", "Quarantine unchanged: installed build or assessment did not match", "")
+			attrs, err := ops.attributes(ctx, path)
+			if err != nil {
+				a.record(r, rel, "failed", "Could not inspect app quarantine; left unchanged", "")
+				unresolved++
 				continue
 			}
-			if _, e := commandOutput(ctx, "/usr/bin/xattr", nil, 1<<20, "-drs", "com.apple.quarantine", path); e != nil {
-				return fmt.Errorf("could not apply matched Gatekeeper exception: %s", a.localCause(e))
+			if !slices.Contains(strings.Fields(attrs), "com.apple.quarantine") {
+				continue
 			}
-			a.record(r, rel, "complete", "Applied only to the recorded signed build", "")
+			if ops.accepted(ctx, path) {
+				continue
+			}
+			if len(allowed[rel]) == 0 {
+				a.record(r, rel, "failed", "Quarantined and not accepted by Gatekeeper; no saved exception. Install a trusted build or review the source Mac assessment", "")
+				unresolved++
+				continue
+			}
+			row, ok := ops.exception(ctx, path, rel)
+			if !ok || !slices.Contains(allowed[rel], row) {
+				a.record(r, rel, "failed", "Quarantine unchanged: the installed build or assessment did not match the saved exception", "")
+				unresolved++
+				continue
+			}
+			if e := ops.clear(ctx, path); e != nil {
+				a.record(r, rel, "failed", "Could not apply matched Gatekeeper exception: "+a.localCause(e), "")
+				unresolved++
+				continue
+			}
+			if attrs, err := ops.attributes(ctx, path); err != nil || slices.Contains(strings.Fields(attrs), "com.apple.quarantine") {
+				a.record(r, rel, "failed", "Could not verify quarantine removal; inspect the app and retry hooks", "")
+				unresolved++
+				continue
+			}
+			a.record(r, rel, "complete", "Verified app quarantine removed only for the recorded signed build", "")
 		}
 		return ctx.Err()
 	}); e != nil {
@@ -244,20 +292,23 @@ func (a App) restoreQuarantine(ctx context.Context, dir string, r *report) error
 	}
 	slices.Sort(missing)
 	for _, name := range missing {
-		a.record(r, name, "manual", "Not installed; rerun hooks after installing manually", "")
+		a.record(r, name, "failed", "App in the saved Gatekeeper inventory is missing; install it and retry hooks", "")
+		unresolved++
 	}
+	if unresolved > 0 {
+		return fmt.Errorf("%d Gatekeeper checks require attention; no unmatched app was changed", unresolved)
+	}
+	a.record(r, "Gatekeeper audit", "complete", fmt.Sprintf("Checked %d installed app bundles for app-level quarantine", len(candidates)), "")
 	return nil
 }
 
 type appCandidate struct{ path, rel string }
 
-func (a App) quarantineCandidates(ctx context.Context, filter map[string][]quarantineEntry) ([]appCandidate, error) {
+func (a App) quarantineCandidates(ctx context.Context) ([]appCandidate, error) {
 	var candidates []appCandidate
 	err := a.progress(ctx, "Finding installed apps for the Gatekeeper audit", func() error {
 		return scanApps(a.Home, func(path, rel string) error {
-			if filter == nil || len(filter[rel]) > 0 {
-				candidates = append(candidates, appCandidate{path, rel})
-			}
+			candidates = append(candidates, appCandidate{path, rel})
 			return ctx.Err()
 		})
 	})

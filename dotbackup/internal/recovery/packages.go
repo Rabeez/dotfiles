@@ -297,18 +297,23 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 			}
 			a.record(r, p.ID, "complete", "No upgrades requested", p.path)
 		}
+	}
+	failed := 0
+	if op == "restore" {
 		if o.Group == "" || o.Group == "hooks" {
 			if err := a.packageHooks(ctx, dir, brewfile, r); err != nil {
-				return err
+				failed++
+				a.record(r, "hooks", "failed", a.localCause(err), "")
 			}
 		}
 		if o.Group == "" || o.Group == "app_settings" {
 			if err := a.appSettings(ctx, op, dir, r); err != nil {
-				return err
+				failed++
+				a.record(r, "app settings", "failed", a.localCause(err), "")
 			}
 		}
 	}
-	failed := 0
+	preflightFailed := false
 	if len(plan) > 0 {
 		a.section("Package inventories")
 	}
@@ -323,6 +328,7 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 		if _, e := exec.LookPath(p.Tool); e != nil {
 			if op == "restore" {
 				failed++
+				preflightFailed = true
 				a.record(r, p.ID, "failed", "Required installer is unavailable; no language installs started", p.path)
 			} else {
 				a.record(r, p.ID, "skipped", "Installer unavailable; previous inventory retained", p.path)
@@ -354,12 +360,13 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 		}
 		if e != nil {
 			failed++
+			preflightFailed = true
 			a.record(r, p.ID, "failed", a.localCause(e), p.path)
 		} else if op == "backup" {
 			a.record(r, p.ID, "saved", "Installed package names only", p.path)
 		}
 	}
-	if failed > 0 && op == "restore" {
+	if preflightFailed && op == "restore" {
 		return errors.New("language package preflight failed; no language installs started")
 	}
 	if op == "backup" && (o.Group == "" || o.Group == "hooks") {
@@ -414,6 +421,49 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 	return nil
 }
 
+const keepCask = "# dotbackup: keep"
+
+var keepCaskLine = regexp.MustCompile(`^cask "([a-zA-Z0-9@+./_-]+)"$`)
+
+// Homebrew only dumps currently managed packages. Preserve explicit, reviewed
+// cask intent for apps that were installed independently on the source machine.
+func preserveExplicitCasks(capture, prior []byte) ([]byte, error) {
+	var marked []string
+	old := strings.Split(string(prior), "\n")
+	for i, line := range old {
+		if strings.TrimSpace(line) != keepCask {
+			continue
+		}
+		if i+1 == len(old) || !keepCaskLine.MatchString(strings.TrimSpace(old[i+1])) {
+			return nil, errors.New("dotbackup: keep must precede a plain cask declaration")
+		}
+		line := strings.TrimSpace(old[i+1])
+		if !slices.Contains(marked, line) {
+			marked = append(marked, line)
+		}
+	}
+	if len(marked) == 0 {
+		return capture, nil
+	}
+	lines := strings.Split(strings.TrimRight(string(capture), "\n"), "\n")
+	for _, intent := range marked {
+		found := false
+		for i, line := range lines {
+			if line == intent || strings.HasPrefix(line, intent+",") {
+				// Use the reviewed declaration rather than live install flags.
+				lines = slices.Insert(lines, i, keepCask)
+				lines[i+1] = intent
+				found = true
+				break
+			}
+		}
+		if !found {
+			lines = append(lines, keepCask, intent)
+		}
+	}
+	return []byte(strings.Join(lines, "\n") + "\n"), nil
+}
+
 func (a App) captureBrewfile(ctx context.Context, destination string) error {
 	tmp, err := os.MkdirTemp("", "dotbackup-bundle-")
 	if err != nil {
@@ -453,6 +503,14 @@ func (a App) captureBrewfile(ctx context.Context, destination string) error {
 	data = []byte(strings.Join(kept, "\n"))
 	if len(strings.TrimSpace(string(data))) == 0 {
 		return errors.New("Homebrew produced an empty Brewfile")
+	}
+	prior, err := safefile.ReadBounded(destination, 2<<20)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read existing package intent: %w", err)
+	}
+	data, err = preserveExplicitCasks(data, prior)
+	if err != nil {
+		return err
 	}
 	if err := safefile.ReplaceRegular(destination, data); err != nil {
 		return fmt.Errorf("save Brewfile: %w", err)

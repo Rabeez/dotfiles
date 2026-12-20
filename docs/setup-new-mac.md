@@ -56,13 +56,11 @@ For local-only recovery, preview `dotbackup restore mac_system` and add `--apply
 
 Step 2 saves rollback inputs and applies eligible macOS preferences. It then offers Programming and bookmark recovery as separate, confirmed transfers. Neither writes into live project or browser data. Follow the [remote recovery prerequisites](backup-and-restore.md#programming-and-bookmarks) first. Declining or failing a remote transfer can leave Step 2 incomplete even if local settings were applied.
 
-## Finish manually
+## Check the restore result
 
-- Open a new interactive Zsh. If it reports a missing tool or pin, see [Zsh plugin maintenance](maintenance.md#install-or-update-plugins).
-- Open Rex and check the [saved Rex settings](maintenance.md#sync-rex-settings). If the cask was unavailable, install Rex separately first. Enable app permissions in macOS when prompted; they are not copied from another Mac.
-- Check [Pi sign-in](maintenance.md#install-and-sign-in-to-pi) and [Vicinae local extensions and native patches](maintenance.md#maintain-vicinae). Installing the stock app does not install the local native patches.
-- After restoring Sublime Text's package list, [enable Package Control](../.config/sublime-text/README.md#set-up-or-restore) if needed. For Helium, [reinstall Auto Switch and the two themes in order](../scripts/global_theme_switcher/desktop/README.md#helium) after app settings are applied.
-- Check the [manual install list](../backups/external_tools/Miscfile) and [optional theme imports](../scripts/global_theme_switcher/desktop/README.md). No phase reboots the Mac. Log out or restart manually if a setting requires it.
+Use the setup report and its targeted retry commands for any failed checkpoint. Step 1 restores app settings, default handlers, Sublime Package Control, and the local Obsidian retrieval CLI. It also invokes the [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) for Pane and Vicinae. [Helium extensions](../dotbackup/docs/external-tools.md#helium-extension-exports) use a manual import manifest. Step 2 applies the native macOS snapshot. Dock pins, login items, and desktop sessions are not recovery targets.
+
+macOS may request fresh permission or browser-handler consent on the replacement machine. Account sign-in is separate from settings restore. The [recovery report](../dotbackup/docs/recovery-blockers.md) lists settings and install paths that still lack automatic recovery; do not count them as complete.
 
 ## Secrets and keys
 

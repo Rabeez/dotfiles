@@ -4,6 +4,8 @@
 	<dict>
 		<key>AppleEdgeResizeExteriorSize</key>
 		<integer>10</integer>
+		<key>AppleEnableSwipeNavigateWithScrolls</key>
+		<false/>
 		<key>AppleIconAppearanceTheme</key>
 		<string>RegularDark</string>
 		<key>AppleInterfaceStyle</key>
@@ -26,6 +28,11 @@
 		<true/>
 		<key>InitialKeyRepeat</key>
 		<real>15</real>
+		<key>KB_SpellingLanguage</key>
+		<dict>
+			<key>KB_SpellingLanguageIsAutomatic</key>
+			<true/>
+		</dict>
 		<key>KeyRepeat</key>
 		<real>2</real>
 		<key>NSAutomaticCapitalizationEnabled</key>
@@ -59,5 +66,11 @@
 		</array>
 		<key>_HIHideMenuBar</key>
 		<true/>
+		<key>com.apple.trackpad.forceClick</key>
+		<false/>
+		<key>com.apple.trackpad.scaling</key>
+		<real>0.875</real>
+		<key>com.apple.trackpad.scrolling</key>
+		<real>0.4412</real>
 	</dict>
 </plist>

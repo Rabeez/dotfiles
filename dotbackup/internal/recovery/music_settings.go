@@ -65,7 +65,9 @@ func (a App) musicSettings(ctx context.Context, op, dir string, r *report) error
 	src, dst := live, snapshot
 	if op == "restore" {
 		if !a.desktopInstalled("YouTube Music") && !a.desktopInstalled("Pear Desktop") {
-			a.record(r, "YouTube Music", "skipped", "App not installed", snapshot)
+			if _, err := os.Lstat(snapshot); !errors.Is(err, fs.ErrNotExist) {
+				return errors.New("saved settings require YouTube Music; install it and retry app settings")
+			}
 			return nil
 		}
 		src, dst = snapshot, live

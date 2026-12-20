@@ -36,8 +36,16 @@
 				<integer>1</integer>
 			</dict>
 		</dict>
+		<key>FK_SidebarWidth2</key>
+		<real>140</real>
+		<key>FXArrangeGroupViewBy</key>
+		<string>Name</string>
 		<key>FXDefaultSearchScope</key>
 		<string>SCcf</string>
+		<key>FXPreferredSearchViewStyle</key>
+		<string>Nlsv</string>
+		<key>FXPreferredSearchViewStyleVersion</key>
+		<string>%00%00%00%01</string>
 		<key>FXPreferredViewStyle</key>
 		<string>Nlsv</string>
 		<key>FXRemoveOldTrashItems</key>
@@ -53,6 +61,42 @@
 			<string>Purple</string>
 			<string>Gray</string>
 		</array>
+		<key>FinderSpawnTab</key>
+		<false/>
+		<key>NSToolbar Configuration Browser</key>
+		<dict>
+			<key>TB Default Item Identifiers</key>
+			<array>
+				<string>com.apple.finder.BACK</string>
+				<string>com.apple.finder.SWCH</string>
+				<string>NSToolbarSpaceItem</string>
+				<string>com.apple.finder.ARNG</string>
+				<string>NSToolbarSpaceItem</string>
+				<string>com.apple.finder.SHAR</string>
+				<string>com.apple.finder.LABL</string>
+				<string>com.apple.finder.ACTN</string>
+				<string>NSToolbarSpaceItem</string>
+				<string>com.apple.finder.SRCH</string>
+				<string>com.apple.finder.SIRI</string>
+			</array>
+			<key>TB Display Mode</key>
+			<integer>2</integer>
+			<key>TB Icon Size Mode</key>
+			<integer>1</integer>
+			<key>TB Is Shown</key>
+			<true/>
+			<key>TB Item Identifiers</key>
+			<array>
+				<string>com.apple.finder.BACK</string>
+				<string>com.apple.finder.SWCH</string>
+				<string>NSToolbarSpaceItem</string>
+				<string>com.apple.finder.SHAR</string>
+				<string>NSToolbarSpaceItem</string>
+				<string>com.apple.finder.SRCH</string>
+			</array>
+			<key>TB Size Mode</key>
+			<integer>1</integer>
+		</dict>
 		<key>NewWindowTarget</key>
 		<string>PfHm</string>
 		<key>ShowExternalHardDrivesOnDesktop</key>

@@ -1,0 +1,38 @@
+name: Dotbackup recovery checks
+
+on:
+  push:
+    paths:
+      - 'backups/**'
+      - 'dotbackup/**'
+      - 'scripts/system_setup/**'
+      - '.github/workflows/dotbackup.yml'
+  pull_request:
+    paths:
+      - 'backups/**'
+      - 'dotbackup/**'
+      - 'scripts/system_setup/**'
+      - '.github/workflows/dotbackup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: dotbackup
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dotbackup/go.mod
+          cache-dependency-path: dotbackup/go.sum
+      - run: make build test
+      - run: go vet ./...
+      - run: |
+          swiftc -typecheck internal/recovery/file_handlers.swift
+          swiftc -typecheck internal/recovery/initialize_markdown.swift

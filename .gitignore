@@ -1,19 +1,22 @@
 .DS_Store
-.config/raycast
-.config/yazi/*.toml-*
-.ipython/*
-!.ipython/profile_default/ipython_config.py
-!.ipython/profile_default/ipython_kernel_config.py
-.jupyter/*
-!jupyter/jupyter_lab_config.py
+/.config/raycast/
+/.config/yazi/*.toml-*
+/.ipython/*
+!/.ipython/profile_default/
+/.ipython/profile_default/*
+!/.ipython/profile_default/ipython_config.py
+!/.ipython/profile_default/ipython_kernel_config.py
+/.jupyter/*
+!/.jupyter/jupyter_lab_config.py
 /[Ss]ecrets/*
 !/[Ss]ecrets/.gitkeep
 !/[Ss]ecrets/README.md
-.docker
-!.docker/.config.json
-containers/
-spicetify
-.android
+/.docker/*
+!/.docker/config.json
+/.config/containers/
+/.config/spicetify/
+/.config/.android/
+/.android/
 .config/nvim/colorscheme
 tmux*.log
 .config/zed/prompts/
@@ -27,12 +30,10 @@ scripts/global_theme_switcher/local.sh
 # Local opencode server secret (machine-specific, regenerated)
 /.config/opencode/service.json
 .config/nvim/after/queries/
-TODO.md
+/TODO.md
 
-# Work-machine-only files (present on ~/dotfiles_WORK, absent here)
+# Private work instructions; the public AGENTS.md and README.md are tracked.
 /INSTRUCTIONS_FOR_WORK.md
-/AGENTS.md
-/README.md
 
 # Claude Code — keep settings & custom hooks, ignore runtime/cache/history
 /.claude/backups/
@@ -59,11 +60,8 @@ TODO.md
 # TPM checkout; the OpenCode compatibility patch is tracked separately.
 /.config/tmux/plugins/tmux-scout/
 
-# Opaque Finder bookmarks are machine-specific; keep portable plists tracked.
-
 # Homebrew runtime
 /.config/homebrew/
-
 
 # Playwright MCP runtime
 /.playwright-mcp
@@ -100,9 +98,12 @@ TODO.md
 # Python bytecode and cache directories at any depth.
 __pycache__/
 *.py[cod]
+.ruff_cache/
 
+# dotbackup: reviewed recovery inputs are tracked. Finder bookmarks are
+# private and machine-specific. Local CLI build/destination rules are in
+# dotbackup/.gitignore.
 /backups/mac_system/finder-favorites.plist
-/dotbackup/dotbackup
 
 # Machine-local Swift Package Manager state and symlinks.
 /.config/swiftpm/

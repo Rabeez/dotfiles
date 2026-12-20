@@ -122,24 +122,13 @@ The global theme switcher already changes macOS appearance. Vicinae selects Latt
 
 These are app patches, not TypeScript extensions. They add Quick Look file cards, link cards, and color swatches to the clipboard preview. They make Copy the primary screenshot and recording action and save copied calculator results in Clipboard History. The ranking patch puts matching aliases first and gives applications a head start over commands; usage can still move a command ahead of an app. The teal patch colors matching text in launcher results, including rich rows and grids, without changing what matches or how results rank. Clipboard text previews choose a contrasting foreground for search matches.
 
-On Apple Silicon, with Xcode Command Line Tools and Homebrew:
+New Mac setup invokes the [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) for both Vicinae and Pane. From the repo root, preview with:
 
 ```sh
-brew install cmake ninja pkg-config qt extra-cmake-modules dylibbundler
-mkdir -p ~/.cache/vicinae-source
-cd ~/.cache/vicinae-source
-git clone --depth 1 --branch v0.31.0 https://github.com/vicinaehq/vicinae.git v0.31.0
-cd v0.31.0
-git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-native-picker-previews.patch
-git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-root-search-ranking.patch
-git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-focused-display.patch
-git apply ~/dotfiles/.config/vicinae/patches/v0.31.0-teal-search-matches.patch
-cmake --preset macos-release -DLTO=OFF -DQT_DIR="$(brew --prefix qt)"
-cmake --build --preset macos-release --parallel 8
-PATH="$(brew --prefix qt)/bin:$PATH" make mac-bundle
+./scripts/system_setup/install_patched_apps.sh
 ```
 
-The patched app is `build/bin/Vicinae.app`. Stop the running Vicinae before testing it; both builds use the same config and data. Keep the official app as a fallback. A normal Homebrew upgrade does not carry the patch forward.
+Add `--apply` after reviewing. Quit both apps first. The installer checks the pinned source commits, builds and verifies each bundle, and keeps replaced apps under `~/.local/state/dotfiles/patched-apps/`. A stock Homebrew upgrade does not carry the patch forward.
 
 ## Maintain Rex
 

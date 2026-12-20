@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"strings"
@@ -88,8 +89,34 @@ func portablePreferences(domain string, p map[string]any, old, home string) map[
 	}
 	if domain == "com.apple.controlcenter" {
 		for k := range p {
-			if strings.HasPrefix(k, "NSStatusItem Visible ") || strings.HasPrefix(k, "NSStatusItem VisibleCC ") {
+			if strings.HasPrefix(k, "NSStatusItem Visible ") || strings.HasPrefix(k, "NSStatusItem VisibleCC ") || strings.HasPrefix(k, "NSStatusItem Preferred Position ") {
 				keep(k)
+			}
+		}
+	}
+	if domain == "com.apple.finder" {
+		keep("NSToolbar Configuration Browser")
+	}
+	if domain == "com.apple.Terminal" {
+		keep("Default Window Settings")
+		keep("Startup Window Settings")
+		if profiles, ok := p["Window Settings"].(map[string]any); ok {
+			out := map[string]any{}
+			for name, raw := range profiles {
+				if profile, ok := raw.(map[string]any); ok {
+					clean := map[string]any{}
+					for _, key := range strings.Fields(terminalProfileKeys) {
+						if v, ok := profile[key]; ok {
+							clean[key] = v
+						}
+					}
+					if len(clean) > 0 {
+						out[name] = clean
+					}
+				}
+			}
+			if len(out) > 0 {
+				selected["Window Settings"] = out
 			}
 		}
 	}
@@ -131,9 +158,12 @@ func (a App) preferences(ctx context.Context, op string, t registry.Target, r *r
 		return e
 	}
 	if op == "backup" {
-		return a.capturePreferences(ctx, bin, dir, r)
+		return errors.Join(a.capturePreferences(ctx, bin, dir, r), a.powerSettings(ctx, op, dir, r), a.screensaver(ctx, op, dir, r), a.controlCenterHostSettings(ctx, op, dir, r))
 	}
-	return a.restorePreferences(ctx, bin, dir, r)
+	if err := a.restorePreferences(ctx, bin, dir, r); err != nil {
+		return err
+	}
+	return errors.Join(a.powerSettings(ctx, op, dir, r), a.screensaver(ctx, op, dir, r), a.controlCenterHostSettings(ctx, op, dir, r))
 }
 func (a App) capturePreferences(ctx context.Context, bin, dir string, r *report) error {
 	failures := 0
@@ -357,7 +387,11 @@ func (a App) restorePreferences(ctx context.Context, bin, dir string, r *report)
 				p = map[string]any{}
 			}
 			for k, v := range selected[d] {
-				p[k] = v
+				if d == "com.apple.Terminal" && k == "Window Settings" {
+					mergeSettings(p, map[string]any{k: v})
+				} else {
+					p[k] = v
+				}
 			}
 			path := filepath.Join(work, d+".plist")
 			e = savePlist(path, p)
@@ -367,7 +401,12 @@ func (a App) restorePreferences(ctx context.Context, bin, dir string, r *report)
 			if e != nil {
 				fail(d, a.localCause(e)+"; inspect same-Mac rollback")
 			} else {
-				a.record(r, d, "applied", "Captured keys override curated values; unrelated values retained", "")
+				applied, _, err := loadDefaults(ctx, bin, d)
+				if err != nil || !reflect.DeepEqual(applied, p) {
+					fail(d, "Could not verify preferences after import; inspect rollback and retry")
+				} else {
+					a.record(r, d, "verified", "Captured keys read back; unrelated values retained", "")
+				}
 			}
 		}
 		next("Screenshot directory")
@@ -406,7 +445,6 @@ func (a App) restorePreferences(ctx context.Context, bin, dir string, r *report)
 	}); err != nil {
 		return err
 	}
-	a.record(r, "Accounts and Guest User", "manual", "Configure these in System Settings", "")
 	if failures > 0 {
 		return errors.New("preference restore incomplete; changes may have been applied; rollback inputs retained")
 	}

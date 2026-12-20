@@ -1,0 +1,120 @@
+[
+  {
+    "name": "1Password – Password Manager",
+    "id": "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+    "webStore": "https://chromewebstore.google.com/detail/aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "7TV",
+    "id": "ammjkodgmmoknidbanneddgankgfejfh",
+    "webStore": "https://chromewebstore.google.com/detail/ammjkodgmmoknidbanneddgankgfejfh",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "AdGuard AdBlocker",
+    "id": "bgnkhhnnamicmpeenaelnjfhikgbkllg",
+    "webStore": "https://chromewebstore.google.com/detail/bgnkhhnnamicmpeenaelnjfhikgbkllg",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "Augmented Steam",
+    "id": "dnhpnfgdlenaccegplpojghhmaamnnfp",
+    "webStore": "https://chromewebstore.google.com/detail/dnhpnfgdlenaccegplpojghhmaamnnfp",
+    "source": "web-store",
+    "exports": [
+      "dnhpnfgdlenaccegplpojghhmaamnnfp/AugmentedSteam_v5.0.0.json"
+    ]
+  },
+  {
+    "name": "Catppuccin Auto Switch",
+    "id": "maliigfbfppgdnpehanjabbgpokcejlh",
+    "webStore": "https://chromewebstore.google.com/detail/maliigfbfppgdnpehanjabbgpokcejlh",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "Catppuccin Chrome Theme - Latte",
+    "id": "jhjnalhegpceacdhbplhnakmkdliaddd",
+    "webStore": "https://chromewebstore.google.com/detail/jhjnalhegpceacdhbplhnakmkdliaddd",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "Catppuccin Chrome Theme - Mocha",
+    "id": "bkkmolkhemgaeaeggcmfbghljjjoofoh",
+    "webStore": "https://chromewebstore.google.com/detail/bkkmolkhemgaeaeggcmfbghljjjoofoh",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "Chromium PDF Viewer",
+    "id": "mhjfbmdgcfjbbpaeojofohoefgiehjai",
+    "source": "bundled",
+    "exports": []
+  },
+  {
+    "name": "Chromium Web Store",
+    "id": "ocaahdebbfolfmndjeplogmgcagdmblk",
+    "source": "external",
+    "exports": []
+  },
+  {
+    "name": "Dark Reader",
+    "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+    "webStore": "https://chromewebstore.google.com/detail/eimadpbcbfnmbkopoojfekhnkhdbieeh",
+    "source": "web-store",
+    "exports": [
+      "eimadpbcbfnmbkopoojfekhnkhdbieeh/Dark-Reader-Settings.json"
+    ]
+  },
+  {
+    "name": "Return YouTube Dislike",
+    "id": "gebbhagfogifgggkldgodflihgfeippi",
+    "webStore": "https://chromewebstore.google.com/detail/gebbhagfogifgggkldgodflihgfeippi",
+    "source": "web-store",
+    "exports": []
+  },
+  {
+    "name": "Stylus",
+    "id": "clngdbkpkpeebahjckkjfobafhncgmne",
+    "webStore": "https://chromewebstore.google.com/detail/clngdbkpkpeebahjckkjfobafhncgmne",
+    "source": "web-store",
+    "exports": [
+      "clngdbkpkpeebahjckkjfobafhncgmne/stylus-2026-12-15-22-44.json"
+    ]
+  },
+  {
+    "name": "Tampermonkey",
+    "id": "dhdgffkkebhmkfjojejmpbldmpobfkfo",
+    "webStore": "https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo",
+    "source": "web-store",
+    "exports": [
+      "dhdgffkkebhmkfjojejmpbldmpobfkfo/tampermonkey-backup-chrome-2026-12-15T17-52-13-500Z.zip"
+    ]
+  },
+  {
+    "name": "Vimium",
+    "id": "dbepggeogbaibhgnhhndojpepiihcmeb",
+    "webStore": "https://chromewebstore.google.com/detail/dbepggeogbaibhgnhhndojpepiihcmeb",
+    "source": "web-store",
+    "exports": [
+      "dbepggeogbaibhgnhhndojpepiihcmeb/vimium-options.json"
+    ]
+  },
+  {
+    "name": "extstore-fixups",
+    "id": "jfnekidfgkhnfagaabpddmioknbjglgp",
+    "source": "bundled",
+    "exports": []
+  },
+  {
+    "name": "uBlock Origin",
+    "id": "blockjmkbacgjkknlgpkjjiijinjdanf",
+    "source": "bundled",
+    "exports": []
+  }
+]

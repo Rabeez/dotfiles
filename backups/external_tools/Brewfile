@@ -49,6 +49,8 @@ brew "coreutils"
 brew "curl"
 # Secure runtime for JavaScript and TypeScript
 brew "deno"
+# Diff that understands syntax
+brew "difftastic"
 # Embeddable SQL OLAP Database Management System
 brew "duckdb"
 # Utility to bundle libraries into executables for macOS
@@ -289,6 +291,8 @@ cask "keka"
 cask "kekaexternalhelper"
 # Discover, download, and run local LLMs
 cask "lm-studio"
+# Markdown previewer with bundled Quick Look extension
+cask "markdown-preview"
 # Add middle click for Trackpad and Magic Mouse
 cask "middle"
 # Knowledge base that works on top of a local folder of plain text Markdown files
@@ -356,3 +360,7 @@ mas "Steam Link", id: 1246969117
 mas "Web eID", id: 1576665083
 mas "WhatsApp", id: 310633997
 mas "Xcode", id: 497799835
+# dotbackup: keep
+cask "adguard-vpn"
+# dotbackup: keep
+cask "loom"

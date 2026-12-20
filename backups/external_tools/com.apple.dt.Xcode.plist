@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+	<dict>
+		<key>DVTConvertExistingFilesLineEndings</key>
+		<false/>
+		<key>DVTTextEditorTrimWhitespaceOnlyLines</key>
+		<true/>
+		<key>DVTTextEnableTypeOverCompletions</key>
+		<false/>
+		<key>DVTTextShowFoldingSidebar</key>
+		<true/>
+		<key>IDEAppearance</key>
+		<integer>0</integer>
+		<key>IDEFileExtensionDisplayMode</key>
+		<integer>1</integer>
+		<key>IDEKeyBindingCurrentPreferenceSet</key>
+		<string>Default.idekeybindings</string>
+		<key>IDEStringCatalogAutomaticCommentGenerationEnabled</key>
+		<false/>
+		<key>XCFontAndColorCurrentDarkTheme</key>
+		<string>Catppuccin Mocha.xccolortheme</string>
+	</dict>
+</plist>

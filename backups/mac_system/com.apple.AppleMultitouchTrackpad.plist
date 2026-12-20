@@ -26,6 +26,8 @@
 		<integer>2</integer>
 		<key>TrackpadFourFingerVertSwipeGesture</key>
 		<integer>2</integer>
+		<key>TrackpadHandResting</key>
+		<true/>
 		<key>TrackpadHorizScroll</key>
 		<integer>1</integer>
 		<key>TrackpadMomentumScroll</key>

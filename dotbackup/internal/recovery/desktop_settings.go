@@ -95,10 +95,6 @@ func (a App) rexSettings(ctx context.Context, op, dir string, r *report) error {
 		a.record(r, "Rex", "saved", fmt.Sprintf("%d allowlisted preference keys", len(selected)), snapshot)
 		return nil
 	}
-	if !a.desktopInstalled("Rex") {
-		a.record(r, "Rex", "skipped", "Install Rex, then rerun the app settings restore", snapshot)
-		return nil
-	}
 	raw, err := readRegularSettings(snapshot)
 	if errors.Is(err, fs.ErrNotExist) {
 		a.record(r, "Rex", "skipped", "No portable snapshot", snapshot)
@@ -106,6 +102,9 @@ func (a App) rexSettings(ctx context.Context, op, dir string, r *report) error {
 	}
 	if err != nil {
 		return err
+	}
+	if !a.desktopInstalled("Rex") {
+		return errors.New("saved settings require Rex; install it and retry app settings")
 	}
 	doc, err := decodePlist(raw)
 	if err != nil {
@@ -155,7 +154,10 @@ func (a App) rexSettings(ctx context.Context, op, dir string, r *report) error {
 	return nil
 }
 
-var sublimeFiles = []string{"Preferences.sublime-settings", ".neovintageousrc", "minimal_chrome.py", "Package Control.sublime-settings"}
+var sublimeTrackedFiles = []string{"Preferences.sublime-settings", ".neovintageousrc", "minimal_chrome.py"}
+
+const sublimePackageList = "Package Control.sublime-settings"
+
 var jsoncComments = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|//[^\r\n]*|/\*[\s\S]*?\*/`)
 var jsoncTokens = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|,[\t\r\n ]*[}\]]`)
 
@@ -190,6 +192,34 @@ func portableSublime(raw []byte) ([]byte, error) {
 	out, err := json.MarshalIndent(settings, "", "    ")
 	return append(out, '\n'), err
 }
+func mergeSublimePreferences(tracked, current []byte) ([]byte, error) {
+	owned, err := parseJSONC(tracked)
+	if err != nil {
+		return nil, err
+	}
+	if current == nil {
+		return tracked, nil
+	}
+	live, err := parseJSONC(current)
+	if err != nil {
+		return nil, err
+	}
+	changed := false
+	for key, value := range owned {
+		var have, want bytes.Buffer
+		if json.Compact(&have, live[key]) == nil && json.Compact(&want, value) == nil && bytes.Equal(have.Bytes(), want.Bytes()) {
+			continue
+		}
+		changed = true
+		live[key] = value
+	}
+	if !changed {
+		return current, nil
+	}
+	out, err := json.MarshalIndent(live, "", "    ")
+	return append(out, '\n'), err
+}
+
 func sublimePackages(raw, prior []byte, restore bool) ([]byte, error) {
 	settings, err := parseJSONC(raw)
 	if err != nil {
@@ -245,11 +275,13 @@ func (a App) desktopInstalled(name string) bool {
 	return regularDir(filepath.Join("/Applications", name+".app")) || regularDir(filepath.Join(a.Home, "Applications", name+".app"))
 }
 func (a App) sublimeSettings(ctx context.Context, op, dir string, r *report) error {
-	live := filepath.Join(a.Home, "Library/Application Support/Sublime Text/Packages/User")
+	live, err := plainSettingsPath(a.Home, "Library/Application Support/Sublime Text/Packages/User")
+	if err != nil {
+		return err
+	}
 	saved := filepath.Join(dir, "sublime-text")
-	if op == "restore" && !a.desktopInstalled("Sublime Text") {
-		a.record(r, "Sublime Text", "skipped", "Install Sublime Text, then rerun the app settings restore", saved)
-		return nil
+	if op == "restore" && (regularDir(saved) || regularDir(filepath.Join(a.Repo, ".config/sublime-text"))) && !a.desktopInstalled("Sublime Text") {
+		return errors.New("saved settings require Sublime Text; install it and retry app settings")
 	}
 	src, dst := live, saved
 	if op == "restore" {
@@ -266,18 +298,26 @@ func (a App) sublimeSettings(ctx context.Context, op, dir string, r *report) err
 	}
 	var updates []update
 	present := 0
-	for _, name := range sublimeFiles {
-		data, err := readRegularSettings(filepath.Join(src, name))
-		if errors.Is(err, fs.ErrNotExist) {
+	files := []string{sublimePackageList}
+	tracked := filepath.Join(a.Repo, ".config/sublime-text")
+	if op == "restore" && regularDir(tracked) {
+		files = append(files, sublimeTrackedFiles...)
+	}
+	for _, name := range files {
+		from := src
+		if name != sublimePackageList {
+			from = tracked
+		}
+		data, err := readRegularSettings(filepath.Join(from, name))
+		if errors.Is(err, fs.ErrNotExist) && name == sublimePackageList {
 			continue
 		}
 		if err != nil {
 			return err
 		}
 		present++
-		if name == sublimeFiles[0] {
-			data, err = portableSublime(data)
-			if err != nil {
+		if name == "Preferences.sublime-settings" {
+			if _, err := portableSublime(data); err != nil {
 				return err
 			}
 		}
@@ -286,13 +326,18 @@ func (a App) sublimeSettings(ctx context.Context, op, dir string, r *report) err
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if name == "Package Control.sublime-settings" {
+		if name == "Preferences.sublime-settings" {
+			data, err = mergeSublimePreferences(data, prior)
+			if err != nil {
+				return err
+			}
+		} else if name == sublimePackageList {
 			data, err = sublimePackages(data, prior, op == "restore")
 			if err != nil {
 				return err
 			}
 		}
-		if prior == nil || !bytes.Equal(data, prior) {
+		if !bytes.Equal(data, prior) {
 			updates = append(updates, update{path, data})
 		}
 	}
@@ -302,6 +347,9 @@ func (a App) sublimeSettings(ctx context.Context, op, dir string, r *report) err
 	}
 	if len(updates) == 0 {
 		a.record(r, "Sublime Text", "unchanged", "Portable settings already match", dst)
+		if op == "restore" {
+			return a.sublimePackageControl(ctx, r)
+		}
 		return nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -323,10 +371,14 @@ func (a App) sublimeSettings(ctx context.Context, op, dir string, r *report) err
 		if err := safefile.ReplaceRegular(u.path, u.data); err != nil {
 			return err
 		}
-		a.record(r, "Sublime Text", status, "Portable user settings only", u.path)
+		verified, err := readRegularSettings(u.path)
+		if err != nil || !bytes.Equal(verified, u.data) {
+			return errors.New("could not verify Sublime setting file; retry app settings")
+		}
+		a.record(r, "Sublime Text", status, "Portable user settings only; read back", u.path)
 	}
 	if op == "restore" {
-		a.record(r, "Package Control", "manual", "If not already installed, choose Install Package Control in Sublime; it will install missing packages from the restored list", "")
+		return a.sublimePackageControl(ctx, r)
 	}
 	return nil
 }
