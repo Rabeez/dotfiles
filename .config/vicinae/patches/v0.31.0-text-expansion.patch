@@ -1,0 +1,753 @@
+diff --git a/src/server/src/builtins/snippet/create-snippet-command.hpp b/src/server/src/builtins/snippet/create-snippet-command.hpp
+index 0b02ea6..9acbad5 100644
+--- a/src/server/src/builtins/snippet/create-snippet-command.hpp
++++ b/src/server/src/builtins/snippet/create-snippet-command.hpp
+@@ -7,7 +7,7 @@
+ class CreateSnippetCommand : public BuiltinViewCommand<SnippetFormViewHost> {
+   QString id() const override { return "create"; }
+   QString name() const override {
+-    return QCoreApplication::translate("CreateSnippetCommand", "Create Snippet");
++    return QCoreApplication::translate("CreateSnippetCommand", "Create Text Expansion");
+   }
+   ImageURL iconUrl() const override {
+     return ImageURL(BuiltinIcon::Snippets)
+diff --git a/src/server/src/builtins/snippet/manage-snippets-command.hpp b/src/server/src/builtins/snippet/manage-snippets-command.hpp
+index 57452ac..36c2d6a 100644
+--- a/src/server/src/builtins/snippet/manage-snippets-command.hpp
++++ b/src/server/src/builtins/snippet/manage-snippets-command.hpp
+@@ -7,7 +7,7 @@
+ class ManageSnippetsCommand : public BuiltinViewCommand<ManageSnippetsViewHost> {
+   QString id() const override { return "manage"; }
+   QString name() const override {
+-    return QCoreApplication::translate("ManageSnippetsCommand", "Manage Snippets");
++    return QCoreApplication::translate("ManageSnippetsCommand", "Manage Text Expansions");
+   }
+   ImageURL iconUrl() const override {
+     return ImageURL(BuiltinIcon::Snippets).setBackgroundTint(SemanticColor::Orange);
+diff --git a/src/server/src/builtins/snippet/manage-snippets-model.cpp b/src/server/src/builtins/snippet/manage-snippets-model.cpp
+index da66fd2..2375433 100644
+--- a/src/server/src/builtins/snippet/manage-snippets-model.cpp
++++ b/src/server/src/builtins/snippet/manage-snippets-model.cpp
+@@ -20,7 +20,9 @@ std::optional<ImageURL> ManageSnippetsSection::displayIcon(const snippet::Serial
+ }
+ 
+ AccessoryList ManageSnippetsSection::displayAccessories(const snippet::SerializedSnippet &item) const {
+-  if (item.expansion) return {{.text = QString::fromStdString(item.expansion->keyword)}};
++  if (item.expansion && item.expansion->keyword != item.name) {
++    return {{.text = QString::fromStdString(item.expansion->keyword)}};
++  }
+   return {};
+ }
+ 
+@@ -40,27 +42,28 @@ ManageSnippetsSection::buildActionPanel(const snippet::SerializedSnippet &item)
+         }
+       });
+ 
+-  auto edit = new StaticAction(tr("Edit snippet"), BuiltinIcon::Pencil, [item](ApplicationContext *ctx) {
++  auto edit = new StaticAction(tr("Edit Expansion"), BuiltinIcon::Pencil, [item](ApplicationContext *ctx) {
+     ctx->navigation->pushView(new SnippetFormViewHost(item, SnippetFormViewHost::Mode::Edit));
+   });
+ 
+   auto duplicate =
+-      new StaticAction(tr("Duplicate snippet"), BuiltinIcon::Duplicate, [item](ApplicationContext *ctx) {
++      new StaticAction(tr("Duplicate Expansion"), BuiltinIcon::Duplicate, [item](ApplicationContext *ctx) {
+         ctx->navigation->pushView(new SnippetFormViewHost(item, SnippetFormViewHost::Mode::Duplicate));
+       });
+ 
+-  auto remove = new StaticAction(tr("Remove snippet"), BuiltinIcon::Trash, [item](ApplicationContext *ctx) {
++  auto remove = new StaticAction(tr("Remove Expansion"), BuiltinIcon::Trash, [item](ApplicationContext *ctx) {
+     if (const auto result = ctx->services->snippetService()->removeSnippet(item.id); !result) {
+-      ctx->services->toastService()->failure(tr("Failed to remove snippet"));
++      ctx->services->toastService()->failure(tr("Failed to remove expansion"));
+     }
+   });
+ 
++  edit->setPrimary(true);
+   edit->setShortcut(Keybind::EditAction);
+   duplicate->setShortcut(Keybind::DuplicateAction);
+   remove->setShortcut(Keybind::RemoveAction);
+ 
+-  section->addAction(copy);
+   section->addAction(edit);
++  section->addAction(copy);
+   section->addAction(duplicate);
+   section->addAction(remove);
+ 
+diff --git a/src/server/src/builtins/snippet/manage-snippets-model.hpp b/src/server/src/builtins/snippet/manage-snippets-model.hpp
+index dcbfc3a..46e8620 100644
+--- a/src/server/src/builtins/snippet/manage-snippets-model.hpp
++++ b/src/server/src/builtins/snippet/manage-snippets-model.hpp
+@@ -5,17 +5,17 @@
+ 
+ template <> struct fuzzy::FuzzySearchable<snippet::SerializedSnippet> {
+   static fuzzy::Match score(const snippet::SerializedSnippet &item, const fuzzy::Query &query) {
+-    auto name = item.name;
+-    std::string keyword;
+-    if (item.expansion) keyword = item.expansion->keyword;
+-    return fuzzy::scoreWeighted({{name, 1.0}, {keyword, 0.3}}, query);
++    const std::string_view trigger = item.expansion ? std::string_view(item.expansion->keyword) : "";
++    const auto *text = std::get_if<snippet::TextSnippet>(&item.data);
++    const std::string_view replacement = text ? std::string_view(text->text) : "";
++    return fuzzy::scoreWeighted({{trigger, 1.0}, {item.name, 0.8}, {replacement, 0.4}}, query);
+   }
+ };
+ 
+ class ManageSnippetsSection : public FuzzySection<snippet::SerializedSnippet> {
+   Q_DECLARE_TR_FUNCTIONS(ManageSnippetsSection)
+ public:
+-  QString sectionName() const override { return tr("Snippets ({count})"); }
++  QString sectionName() const override { return tr("Text Expansions ({count})"); }
+ 
+   void setOnSnippetSelected(std::function<void(const snippet::SerializedSnippet &)> cb) {
+     m_onSnippetSelected = std::move(cb);
+diff --git a/src/server/src/builtins/snippet/manage-snippets-view-host.cpp b/src/server/src/builtins/snippet/manage-snippets-view-host.cpp
+index 650dcf3..d4b7206 100644
+--- a/src/server/src/builtins/snippet/manage-snippets-view-host.cpp
++++ b/src/server/src/builtins/snippet/manage-snippets-view-host.cpp
+@@ -9,8 +9,8 @@
+ #include <ranges>
+ 
+ ManageSnippetsViewHost::ManageSnippetsViewHost() {
+-  m_emptyTitle = tr("No snippets");
+-  m_emptyDescription = tr("Create a snippet to get started");
++  m_emptyTitle = tr("No text expansions");
++  m_emptyDescription = tr("Create an expansion to get started");
+   m_emptyIcon = ImageUrl(ImageURL(BuiltinIcon::Snippets));
+ }
+ 
+@@ -25,11 +25,12 @@ void ManageSnippetsViewHost::initialize() {
+   initModel();
+ 
+   m_snippetService = context()->services->snippetService();
++  QTimer::singleShot(0, m_snippetService, &SnippetService::requestExpansionPermissions);
+ 
+   m_section.setOnSnippetSelected([this](const snippet::SerializedSnippet &s) { loadDetail(s); });
+   model()->addSource(&m_section);
+ 
+-  setSearchPlaceholderText(tr("Search for snippets..."));
++  setSearchPlaceholderText(tr("Search triggers and replacements…"));
+ 
+   connect(m_snippetService, &SnippetService::snippetsChanged, this, &ManageSnippetsViewHost::reload);
+ 
+@@ -77,7 +78,7 @@ void ManageSnippetsViewHost::loadDetail(const snippet::SerializedSnippet &snippe
+ 
+   if (snippet.expansion) {
+     meta.append(QVariantMap{
+-        {QStringLiteral("label"), tr("Keyword")},
++        {QStringLiteral("label"), tr("Trigger")},
+         {QStringLiteral("value"), QString::fromStdString(snippet.expansion->keyword)},
+     });
+   }
+@@ -169,11 +170,15 @@ void ManageSnippetsViewHost::createSnippet() { context()->navigation->pushView(n
+ std::unique_ptr<ActionPanelState> ManageSnippetsViewHost::emptyActionPanel() {
+   auto panel = std::make_unique<ListActionPanelState>();
+   auto *section = panel->createSection();
+-  auto *create = new StaticAction(tr("Create snippet"), BuiltinIcon::Plus,
++  auto *create = new StaticAction(tr("Create Text Expansion"), BuiltinIcon::Plus,
+                                   [this](ApplicationContext *) { createSnippet(); });
+   create->setPrimary(true);
+   section->addAction(create);
+   return panel;
+ }
+ 
+-void ManageSnippetsViewHost::reload() { m_section.setItems(m_snippetService->database()->snippets()); }
++void ManageSnippetsViewHost::reload() {
++  auto items = m_snippetService->database()->snippets();
++  std::erase_if(items, [](const auto &item) { return !std::holds_alternative<snippet::TextSnippet>(item.data); });
++  m_section.setItems(std::move(items));
++}
+diff --git a/src/server/src/builtins/snippet/snippet-extension.hpp b/src/server/src/builtins/snippet/snippet-extension.hpp
+index eccec69..f6f9cd9 100644
+--- a/src/server/src/builtins/snippet/snippet-extension.hpp
++++ b/src/server/src/builtins/snippet/snippet-extension.hpp
+@@ -56,8 +56,8 @@ public:
+ class SnippetExtension : public TypedCommandRepository<SnippetPreferences> {
+   Q_DECLARE_TR_FUNCTIONS(SnippetExtension)
+   QString id() const override { return "snippets"; }
+-  QString displayName() const override { return tr("Snippets"); }
+-  QString description() const override { return tr("Text expansion and snippet management"); }
++  QString displayName() const override { return tr("Text Expansion"); }
++  QString description() const override { return tr("Create and manage system-wide text expansions"); }
+   ImageURL iconUrl() const override {
+     return ImageURL(BuiltinIcon::Snippets).setBackgroundTint(SemanticColor::Orange);
+   }
+diff --git a/src/server/src/builtins/snippet/snippet-form-view-host.cpp b/src/server/src/builtins/snippet/snippet-form-view-host.cpp
+index 5f05e3c..db3547c 100644
+--- a/src/server/src/builtins/snippet/snippet-form-view-host.cpp
++++ b/src/server/src/builtins/snippet/snippet-form-view-host.cpp
+@@ -23,143 +23,91 @@ void SnippetFormViewHost::initialize() {
+   BaseView::initialize();
+ 
+   m_service = context()->services->snippetService();
++  QTimer::singleShot(0, m_service, &SnippetService::requestExpansionPermissions);
+   buildContentCompletions();
+ 
+-  m_appSelectorModel = new AppSelectorModel(this);
+-
+   auto panel = std::make_unique<FormActionPanelState>();
+   auto section2 = panel->createSection();
+   auto submitAction =
+-      new StaticAction(tr("Submit"), ImageURL::builtin(BuiltinIcon::EnterKey), [this]() { submit(); });
++      new StaticAction(tr("Save Expansion"), ImageURL::builtin(BuiltinIcon::EnterKey), [this]() { submit(); });
+   section2->addAction(submitAction);
+   setActions(std::move(panel));
+ 
+-  if (m_initialSnippet) {
+-    const auto &snippet = *m_initialSnippet;
+-
+-    if (m_mode == Mode::Duplicate) {
+-      m_name = tr("Copy of %1").arg(QString::fromStdString(snippet.name));
+-    } else {
+-      m_name = QString::fromStdString(snippet.name);
+-    }
+-
+-    const auto visitor = overloads{
+-        [this](const snippet::TextSnippet &text) { m_content = QString::fromStdString(text.text); },
+-        [this](const snippet::FileSnippet &file) { m_content = QString::fromStdString(file.file); }};
+-    std::visit(visitor, snippet.data);
+-
+-    if (snippet.expansion) {
+-      m_keyword = QString::fromStdString(snippet.expansion->keyword);
+-      m_expandAsWord = snippet.expansion->word;
+-    }
+-
+-    if (snippet.voicePhrase) m_voicePhrase = QString::fromStdString(*snippet.voicePhrase);
+-
+-    for (const auto &wmClass : snippet.apps) {
+-      m_apps.append(QString::fromStdString(wmClass));
+-    }
+-
+-    emit formChanged();
++  if (!m_initialSnippet) return;
++  const auto &snippet = *m_initialSnippet;
++  if (const auto *text = std::get_if<snippet::TextSnippet>(&snippet.data)) {
++    m_content = QString::fromStdString(text->text);
+   }
+-
+-  if (m_initialSnippet) {
+-    if (m_mode == Mode::Edit) {
+-      setNavigationTitle(tr("Edit \"%1\"").arg(QString::fromStdString(m_initialSnippet->name)));
+-    } else if (m_mode == Mode::Duplicate) {
+-      setNavigationTitle(tr("Duplicate \"%1\"").arg(QString::fromStdString(m_initialSnippet->name)));
+-    }
++  if (m_mode == Mode::Edit && snippet.expansion) {
++    m_keyword = QString::fromStdString(snippet.expansion->keyword);
+   }
++  setNavigationTitle(m_mode == Mode::Duplicate ? tr("Duplicate Expansion") : tr("Edit Expansion"));
++  emit formChanged();
+ }
+ 
+ void SnippetFormViewHost::submit() {
+   const auto toast = context()->services->toastService();
+-
+-  m_nameError.clear();
++  const bool editing = m_mode == Mode::Edit && m_initialSnippet.has_value();
++  const auto keyword = m_keyword.toStdString();
++  const bool word = editing && m_initialSnippet->expansion && m_initialSnippet->expansion->word;
+   m_contentError.clear();
+   m_keywordError.clear();
+-  m_voicePhraseError.clear();
+-
+-  bool valid = true;
+ 
+-  if (m_name.size() < 2) {
+-    m_nameError = tr("2 chars min.");
+-    valid = false;
+-  }
+   if (m_content.isEmpty()) {
+-    m_contentError = tr("Content should not be empty");
+-    valid = false;
++    m_contentError = tr("Enter replacement text");
+   } else {
+     const auto parsed = PlaceholderString::parseSnippetText(m_content);
+     auto cursorCount = std::ranges::count_if(
+         parsed.placeholders(), [](const auto &ph) { return ph.id == QStringLiteral("cursor"); });
+-    if (cursorCount > 1) {
+-      m_contentError = tr("Only one {cursor} placeholder is allowed");
+-      valid = false;
+-    }
+-  }
+-  if (!m_keyword.isEmpty()) {
+-    if (auto err = snippet::Expansion::validateKeyword(m_keyword.toStdString())) {
+-      m_keywordError = QString::fromStdString(*err);
+-      valid = false;
+-    }
++    if (cursorCount > 1) m_contentError = tr("Only one {cursor} placeholder is allowed");
+   }
+ 
+-  const auto voicePhrase = m_voicePhrase.trimmed().toStdString();
+-  if (!voicePhrase.empty()) {
+-    const auto *existing = m_service->database()->findByVoicePhrase(voicePhrase);
+-    if (snippet::normalizeVoicePhrase(voicePhrase).empty()) {
+-      m_voicePhraseError = tr("Must contain a letter or a number");
+-      valid = false;
+-    } else if (existing &&
+-               (m_mode != Mode::Edit || !m_initialSnippet || existing->id != m_initialSnippet->id)) {
+-      m_voicePhraseError = tr("Already used by \"%1\"").arg(QString::fromStdString(existing->name));
+-      valid = false;
++  if (keyword.empty()) {
++    m_keywordError = tr("Enter a trigger");
++  } else if (const auto error = snippet::Expansion::validateKeyword(keyword)) {
++    m_keywordError = QString::fromStdString(*error);
++  } else {
++    for (const auto &existing : m_service->database()->snippets()) {
++      if (!existing.expansion || (editing && existing.id == m_initialSnippet->id)) continue;
++      const auto &other = *existing.expansion;
++      if (other.keyword == keyword) {
++        m_keywordError = tr("This trigger is already in use");
++        break;
++      }
++      if ((!other.word && keyword.starts_with(other.keyword)) ||
++          (!word && other.keyword.starts_with(keyword))) {
++        m_keywordError = tr("Conflicts with trigger %1").arg(QString::fromStdString(other.keyword));
++        break;
++      }
+     }
+   }
+ 
+   emit errorsChanged();
+-
+-  if (!valid) {
+-    toast->failure(tr("Validation failed"));
++  if (!m_contentError.isEmpty() || !m_keywordError.isEmpty()) {
++    toast->failure(tr("Check the highlighted fields"));
+     return;
+   }
+ 
+   snippet::SnippetPayload payload;
+-  payload.name = m_name.toStdString();
++  payload.name = keyword;
+   payload.data = snippet::TextSnippet(m_content.toStdString());
+-
+-  if (!m_keyword.isEmpty()) {
+-    snippet::Expansion expansion;
+-    expansion.keyword = m_keyword.toStdString();
+-    expansion.word = m_expandAsWord;
+-    payload.expansion = expansion;
+-  }
+-
+-  if (!voicePhrase.empty()) payload.voicePhrase = voicePhrase;
+-
+-  if (payload.expansion || payload.voicePhrase) {
+-    payload.apps.reserve(m_apps.size());
+-    for (const auto &wmClass : m_apps) {
+-      payload.apps.emplace_back(wmClass.toStdString());
+-    }
+-  }
+-
+-  if (m_mode == Mode::Edit && m_initialSnippet) {
+-    const auto result = m_service->updateSnippet(m_initialSnippet->id, payload);
+-    if (!result) {
+-      toast->failure(result.error().c_str());
+-      return;
+-    }
+-    toast->success(tr("Snippet updated"));
+-  } else {
+-    const auto result = m_service->createSnippet(payload);
+-    if (!result) {
++  payload.expansion = snippet::Expansion{.keyword = keyword, .apps = std::nullopt, .word = word};
++
++  if (editing) {
++    const auto &original = *m_initialSnippet;
++    if (!original.expansion || original.name != original.expansion->keyword) payload.name = original.name;
++    payload.apps = original.apps;
++    payload.voicePhrase = original.voicePhrase;
++    if (const auto result = m_service->updateSnippet(original.id, payload); !result) {
+       toast->failure(result.error().c_str());
+       return;
+     }
+-    toast->success(tr("Snippet successfully created"));
++  } else if (const auto result = m_service->createSnippet(payload); !result) {
++    toast->failure(result.error().c_str());
++    return;
+   }
+ 
++  toast->success(editing ? tr("Expansion updated") : tr("Expansion created"));
+   popSelf();
+ }
+ 
+diff --git a/src/server/src/builtins/snippet/snippet-form-view-host.hpp b/src/server/src/builtins/snippet/snippet-form-view-host.hpp
+index 01d5aeb..285b277 100644
+--- a/src/server/src/builtins/snippet/snippet-form-view-host.hpp
++++ b/src/server/src/builtins/snippet/snippet-form-view-host.hpp
+@@ -1,7 +1,6 @@
+ #pragma once
+ #include <QtQml/qqmlregistration.h>
+ #include "ui/views/bridge-view.hpp"
+-#include "ui/views/app-selector-model.hpp"
+ #include "services/snippet/snippet-db.hpp"
+ #include <optional>
+ 
+@@ -12,20 +11,13 @@ class SnippetFormViewHost : public FormViewBase {
+   QML_NAMED_ELEMENT(SnippetFormViewHost)
+   QML_UNCREATABLE("")
+ 
+-  Q_PROPERTY(QString name READ name WRITE setName NOTIFY formChanged)
+   Q_PROPERTY(QString content READ content WRITE setContent NOTIFY formChanged)
+   Q_PROPERTY(QString keyword READ keyword WRITE setKeyword NOTIFY formChanged)
+-  Q_PROPERTY(QString voicePhrase READ voicePhrase WRITE setVoicePhrase NOTIFY formChanged)
+-  Q_PROPERTY(bool expandAsWord READ expandAsWord WRITE setExpandAsWord NOTIFY formChanged)
+-  Q_PROPERTY(QStringList apps READ apps WRITE setApps NOTIFY formChanged)
+-  Q_PROPERTY(AppSelectorModel *appSelectorModel READ appSelectorModel CONSTANT)
+ 
+   Q_PROPERTY(QVariantList contentCompletions READ contentCompletions CONSTANT)
+ 
+-  Q_PROPERTY(QString nameError READ nameError NOTIFY errorsChanged)
+   Q_PROPERTY(QString contentError READ contentError NOTIFY errorsChanged)
+   Q_PROPERTY(QString keywordError READ keywordError NOTIFY errorsChanged)
+-  Q_PROPERTY(QString voicePhraseError READ voicePhraseError NOTIFY errorsChanged)
+   Q_PROPERTY(bool serverRunning READ serverRunning CONSTANT)
+ 
+ public:
+@@ -40,28 +32,15 @@ public:
+ 
+   Q_INVOKABLE void submit();
+ 
+-  QString name() const { return m_name; }
+   QString content() const { return m_content; }
+   QString keyword() const { return m_keyword; }
+-  QString voicePhrase() const { return m_voicePhrase; }
+-  bool expandAsWord() const { return m_expandAsWord; }
+-  QStringList apps() const { return m_apps; }
+-  AppSelectorModel *appSelectorModel() const { return m_appSelectorModel; }
+ 
+   QVariantList contentCompletions() const { return m_contentCompletions; }
+ 
+-  QString nameError() const { return m_nameError; }
+   QString contentError() const { return m_contentError; }
+   QString keywordError() const { return m_keywordError; }
+-  QString voicePhraseError() const { return m_voicePhraseError; }
+   bool serverRunning() const;
+ 
+-  void setName(const QString &v) {
+-    if (m_name != v) {
+-      m_name = v;
+-      emit formChanged();
+-    }
+-  }
+   void setContent(const QString &v) {
+     if (m_content != v) {
+       m_content = v;
+@@ -74,24 +53,6 @@ public:
+       emit formChanged();
+     }
+   }
+-  void setVoicePhrase(const QString &v) {
+-    if (m_voicePhrase != v) {
+-      m_voicePhrase = v;
+-      emit formChanged();
+-    }
+-  }
+-  void setExpandAsWord(bool v) {
+-    if (m_expandAsWord != v) {
+-      m_expandAsWord = v;
+-      emit formChanged();
+-    }
+-  }
+-  void setApps(const QStringList &v) {
+-    if (m_apps != v) {
+-      m_apps = v;
+-      emit formChanged();
+-    }
+-  }
+ 
+ signals:
+   void formChanged();
+@@ -104,18 +65,11 @@ private:
+   std::optional<snippet::SerializedSnippet> m_initialSnippet;
+   SnippetService *m_service = nullptr;
+ 
+-  QString m_name;
+   QString m_content;
+   QString m_keyword;
+-  QString m_voicePhrase;
+-  bool m_expandAsWord = true;
+-  QStringList m_apps;
+ 
+-  QString m_nameError;
+   QString m_contentError;
+   QString m_keywordError;
+-  QString m_voicePhraseError;
+ 
+   QVariantList m_contentCompletions;
+-  AppSelectorModel *m_appSelectorModel = nullptr;
+ };
+diff --git a/src/server/src/services/snippet/abstract-snippet-server.hpp b/src/server/src/services/snippet/abstract-snippet-server.hpp
+index 610cbbd..d46150f 100644
+--- a/src/server/src/services/snippet/abstract-snippet-server.hpp
++++ b/src/server/src/services/snippet/abstract-snippet-server.hpp
+@@ -32,4 +32,5 @@ public:
+   virtual bool usesClipboard(std::size_t expandedLength) const = 0;
+ 
+   virtual bool isRunning() const = 0;
++  virtual void requestPermissions() {}
+ };
+diff --git a/src/server/src/services/snippet/macos-snippet-server.hpp b/src/server/src/services/snippet/macos-snippet-server.hpp
+index 14e9b57..6ccfb7e 100644
+--- a/src/server/src/services/snippet/macos-snippet-server.hpp
++++ b/src/server/src/services/snippet/macos-snippet-server.hpp
+@@ -29,7 +29,7 @@ public:
+ 
+   bool isRunning() const override;
+ 
+-  void ensureTapRunning();
++  void requestPermissions() override;
+ 
+   // called from the CGEventTap thread
+   void onKey(int keycode, const std::string &utf8, bool blockingMods);
+@@ -41,6 +41,8 @@ private:
+     snippet_gen::ExpansionMode mode;
+   };
+ 
++  void checkPermissions();
++  void ensureTapRunning();
+   void startTapThread();
+   void runTap();
+   void emitExpansionLocked(const Snippet &snippet);
+@@ -53,7 +55,10 @@ private:
+   QTimer m_permissionRetryTimer;
+   std::thread m_thread;
+   std::atomic<void *> m_runLoop{nullptr};
+-  std::atomic_bool m_tapThreadDone{false};
++  std::atomic_bool m_tapThreadDone{true};
++  bool m_permissionFlowStarted = false;
++  bool m_requestedAccessibility = false;
++  bool m_requestedInputMonitoring = false;
+   void *m_tap = nullptr;
+   void *m_source = nullptr;
+   std::atomic_bool m_running{false};
+diff --git a/src/server/src/services/snippet/macos-snippet-server.mm b/src/server/src/services/snippet/macos-snippet-server.mm
+index f62fc9d..34932d6 100644
+--- a/src/server/src/services/snippet/macos-snippet-server.mm
++++ b/src/server/src/services/snippet/macos-snippet-server.mm
+@@ -87,19 +87,41 @@ CGEventRef tapCallback(CGEventTapProxy, CGEventType type, CGEventRef event, void
+ } // namespace
+ 
+ MacosSnippetServer::MacosSnippetServer() {
+-  startTapThread();
++  m_permissionRetryTimer.setInterval(2000);
++  connect(&m_permissionRetryTimer, &QTimer::timeout, this, &MacosSnippetServer::checkPermissions);
++  checkPermissions();
++  if (!isRunning()) m_permissionRetryTimer.start();
++
++  QTimer::singleShot(0, this, [this]() { emit ready(); });
++}
+ 
++void MacosSnippetServer::requestPermissions() {
++  m_permissionFlowStarted = true;
++  checkPermissions();
++}
++
++void MacosSnippetServer::checkPermissions() {
++  if (isRunning()) {
++    m_permissionRetryTimer.stop();
++    return;
++  }
++  // Wait for Accessibility before asking to monitor input, so the native prompts do not overlap.
+   if (!AXIsProcessTrusted()) {
+-    m_permissionRetryTimer.setInterval(2000);
+-    connect(&m_permissionRetryTimer, &QTimer::timeout, this, [this]() {
+-      if (!AXIsProcessTrusted()) return;
+-      m_permissionRetryTimer.stop();
+-      ensureTapRunning();
+-    });
+-    m_permissionRetryTimer.start();
++    if (m_permissionFlowStarted && !m_requestedAccessibility) {
++      m_requestedAccessibility = true;
++      NSDictionary *options = @{(__bridge NSString *)kAXTrustedCheckOptionPrompt : @YES};
++      AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
++    }
++    return;
+   }
+-
+-  QTimer::singleShot(0, this, [this]() { emit ready(); });
++  if (!CGPreflightListenEventAccess()) {
++    if (m_permissionFlowStarted && !m_requestedInputMonitoring) {
++      m_requestedInputMonitoring = true;
++      CGRequestListenEventAccess();
++    }
++    return;
++  }
++  ensureTapRunning();
+ }
+ 
+ // we run a separate event loop for the tap instead of using the QT event loop directly
+diff --git a/src/server/src/services/snippet/snippet-service.hpp b/src/server/src/services/snippet/snippet-service.hpp
+index 272311f..df58007 100644
+--- a/src/server/src/services/snippet/snippet-service.hpp
++++ b/src/server/src/services/snippet/snippet-service.hpp
+@@ -90,6 +90,9 @@ public:
+   static constexpr int DEFAULT_KEY_DELAY_US = 2000;
+ 
+   bool isServerRunning() { return m_server.isRunning(); }
++  void requestExpansionPermissions() {
++    if (m_enabled) m_server.requestPermissions();
++  }
+ 
+   void setExpansionEnabled(bool enabled) { m_enabled = enabled; }
+   void setUndoEnabled(bool enabled) { m_undoEnabled = enabled; }
+@@ -159,7 +162,7 @@ private:
+   }
+ 
+   void handleKeywordTrigger(const std::string &keyword) {
+-    if (!m_enabled) return;
++    if (!m_enabled || QGuiApplication::focusWindow()) return;
+ 
+     const auto snippet = m_db.findByKeyword(keyword);
+     if (!snippet || !snippet->expansion) return;
+@@ -176,9 +179,6 @@ private:
+       if (!frontmost || !std::ranges::contains(apps, frontmost->id().toStdString())) return;
+     }
+ 
+-    qInfo().nospace() << "Snippet expansion: keyword=\"" << keyword
+-                      << "\" app=" << (frontmost ? frontmost->id() : "<unknown>") << " terminal=" << terminal;
+-
+     const int charsToDelete = static_cast<int>(keyword.size()) + (snippet->expansion->word ? 1 : 0);
+ 
+     const auto *text = std::get_if<snippet::TextSnippet>(&snippet->data);
+diff --git a/src/server/src/ui/qml/views/SnippetFormView.qml b/src/server/src/ui/qml/views/SnippetFormView.qml
+index 41587d2..485cebf 100644
+--- a/src/server/src/ui/qml/views/SnippetFormView.qml
++++ b/src/server/src/ui/qml/views/SnippetFormView.qml
+@@ -16,112 +16,43 @@ Item {
+             Layout.fillWidth: true
+             spacing: 20
+ 
+-            ColumnLayout {
+-                id: leftColumn
++            FormField {
++                id: triggerField
+                 Layout.fillWidth: true
+-                Layout.preferredWidth: 3
++                Layout.preferredWidth: 1
+                 Layout.alignment: Qt.AlignTop
+-                spacing: 12
+-
+-                FormField {
+-                    id: titleField
+-                    stacked: true
+-                    label: qsTr("Title")
+-                    error: root.host.nameError
+-
+-                    FormTextInput {
+-                        text: root.host.name
+-                        placeholder: qsTr("Euro symbol")
+-                        hasError: titleField.error !== ""
+-                        onTextEdited: root.host.name = text
+-                    }
+-                }
+-
+-                FormField {
+-                    id: contentField
+-                    stacked: true
+-                    label: qsTr("Content")
+-                    error: root.host.contentError
+-                    info: qsTr("You can use {dynamic placeholders} to make the content dynamic: <a href=\"https://docs.vicinae.com/snippets\">learn more</a>.")
+-
+-                    FormTextArea {
+-                        // fills what the form has left, the text scrolls inside when it needs more
+-                        readonly property int rows: Math.max(5, Math.floor((formView.usableHeight - formView.padding * 2 - titleField.height - leftColumn.spacing - contentField.stackedChromeHeight - _verticalPadding * 2) / _lineHeight))
+-                        minRows: rows
+-                        maxRows: rows
+-                        text: root.host.content
+-                        placeholder: "€"
+-                        completions: root.host.contentCompletions
+-                        highlighter: PlaceholderHighlight {}
+-                        hasError: contentField.error !== ""
+-                        onTextEdited: root.host.content = text
+-                    }
++                stacked: true
++                label: qsTr("Trigger")
++                error: root.host.keywordError
++                info: root.host.serverRunning ? qsTr("Use a prefix like ; to avoid accidental expansion.") : qsTr("Expansion is offline. On macOS, allow Vicinae in Privacy & Security → Accessibility and Input Monitoring, then reopen it.")
++
++                FormTextInput {
++                    text: root.host.keyword
++                    placeholder: ";thanks"
++                    hasError: triggerField.error !== ""
++                    onTextEdited: root.host.keyword = text
+                 }
+             }
+ 
+-            ColumnLayout {
++            FormField {
++                id: replacementField
+                 Layout.fillWidth: true
+                 Layout.preferredWidth: 2
+                 Layout.alignment: Qt.AlignTop
+-                spacing: 12
+-
+-                FormField {
+-                    id: keywordField
+-                    stacked: true
+-                    label: qsTr("Keyword")
+-                    error: root.host.keywordError
+-                    info: root.host.serverRunning ? qsTr("Typing this keyword anywhere will result in it being replaced by the content of the snippet.") : qsTr("The snippet server is not running. Keyword expansion is unavailable. <a href=\"https://docs.vicinae.com/snippets\">Learn more</a>.")
+-
+-                    FormTextInput {
+-                        text: root.host.keyword
+-                        placeholder: ":!euro"
+-                        hasError: keywordField.error !== ""
+-                        readOnly: !root.host.serverRunning
+-                        onTextEdited: root.host.keyword = text
+-                    }
+-                }
+-
+-                FormField {
+-                    stacked: true
+-                    info: qsTr("If a keyword is typed, it will only be expanded after space or punctuation.")
+-                    visible: root.host.serverRunning && root.host.keyword !== ""
+-
+-                    FormCheckbox {
+-                        label: qsTr("Expand as word")
+-                        checked: root.host.expandAsWord
+-                        onToggled: root.host.expandAsWord = checked
+-                    }
+-                }
+-
+-                FormField {
+-                    id: voicePhraseField
+-                    stacked: true
+-                    label: qsTr("Voice phrase")
+-                    error: root.host.voicePhraseError
+-                    info: qsTr("Dictating exactly this phrase inserts the snippet instead.")
+-
+-                    FormTextInput {
+-                        leadingIcon: Img.icon(BuiltinIcon.Microphone).withFillColor(Theme.textMuted)
+-                        text: root.host.voicePhrase
+-                        placeholder: qsTr("euro symbol")
+-                        hasError: voicePhraseField.error !== ""
+-                        onTextEdited: root.host.voicePhrase = text
+-                    }
+-                }
+-
+-                FormField {
+-                    stacked: true
+-                    label: qsTr("Applications")
+-                    info: qsTr("Restrict the keyword and voice phrase to specific applications. By default, they work everywhere.")
+-                    visible: (root.host.serverRunning && root.host.keyword !== "") || root.host.voicePhrase !== ""
+-
+-                    FormAppSelector {
+-                        model: root.host.apps
+-                        appsModel: root.host.appSelectorModel.model
+-                        placeholder: qsTr("+ Add app…")
+-                        emptyText: ""
+-                        onChanged: apps => root.host.apps = apps
+-                    }
++                stacked: true
++                label: qsTr("Replacement")
++                error: root.host.contentError
++
++                FormTextArea {
++                    readonly property int rows: Math.max(4, Math.floor((formView.usableHeight - formView.padding * 2 - replacementField.stackedChromeHeight - _verticalPadding * 2) / _lineHeight))
++                    minRows: rows
++                    maxRows: rows
++                    text: root.host.content
++                    placeholder: qsTr("Thanks for your help!")
++                    completions: root.host.contentCompletions
++                    highlighter: PlaceholderHighlight {}
++                    hasError: replacementField.error !== ""
++                    onTextEdited: root.host.content = text
+                 }
+             }
+         }

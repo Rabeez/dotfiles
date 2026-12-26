@@ -37,7 +37,7 @@ build_and_install() (
     cd "$work/$rel" || return 1
     [ "$(git rev-parse HEAD)" = "$commit" ] || { log_error "$name release tag no longer matches the pinned source"; return 1; }
     if [ "$rel" = vicinae ]; then
-        for patch in native-picker-previews root-search-ranking focused-display teal-search-matches; do
+        for patch in native-picker-previews root-search-ranking focused-display teal-search-matches text-expansion; do
             git apply --check "$patches/$tag-$patch.patch" && git apply "$patches/$tag-$patch.patch" || return 1
         done
         qt=$(brew --prefix qt) || return 1

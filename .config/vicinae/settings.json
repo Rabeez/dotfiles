@@ -465,7 +465,7 @@
          "enabled": false
       },
       "snippets": {
-         "enabled": false
+         "enabled": true
       },
       "system": {
          "enabled": false
