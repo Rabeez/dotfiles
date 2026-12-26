@@ -49,7 +49,7 @@ dotbackup setup 1 --apply --retry toolchains
 
 ## Recover ThirdParty local builds
 
-The `thirdparty` group manages local source builds, usually under `~/Programming/ThirdParty`. Tools with another established checkout path are recorded explicitly. It does not back up source trees, uncommitted changes, binaries, Git credentials, reference clones, or extracted releases. The [manifest](../../backups/external_tools/thirdparty-builds.json) owns the reinstall source, clone path, install prefix, executable, and per-tool shell or symlink activation.
+The `thirdparty` group manages local source builds under `~/Programming/ThirdParty`. It does not back up source trees, uncommitted changes, binaries, Git credentials, reference clones, or extracted releases. The [manifest](../../backups/external_tools/thirdparty-builds.json) owns the reinstall source, clone path, install prefix, executable, and per-tool shell or symlink activation.
 
 ```sh
 dotbackup backup external_tools --group thirdparty --preview
@@ -75,7 +75,7 @@ Restore creates missing clone directories and builds the latest commit on the pr
 
 Neovim keeps its tracked Zsh activation: the installed executable in `~/.local/opt/neovim/bin` takes priority, with the checkout's `build/bin` as fallback. No alias or duplicate symlink is needed for Neovim. Reopen Zsh and check `command -v nvim`; [restore plugins separately](../../docs/maintenance.md#restore-neovim-plugins-and-tools).
 
-Yazi builds `yazi` and its companion `ya` together from `~/Programming/Probe/yazi` with stable Rust and the upstream lockfile. Both binaries are installed under `~/.local/opt/yazi/bin` and linked from `~/.local/bin` ahead of Homebrew. New-Mac setup does not install the Homebrew formula. If it is installed separately, the local build takes precedence.
+Yazi builds `yazi` and its companion `ya` together from `~/Programming/ThirdParty/yazi` with stable Rust and the upstream lockfile. Both binaries are installed under `~/.local/opt/yazi/bin` and linked from `~/.local/bin` ahead of Homebrew. New-Mac setup does not install the Homebrew formula. If it is installed separately, the local build takes precedence.
 
 ## Calibre settings and plugins
 

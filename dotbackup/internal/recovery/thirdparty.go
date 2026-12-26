@@ -40,7 +40,6 @@ type localBuilds struct {
 type localBuild struct {
 	ID         string          `json:"id"`
 	Clone      string          `json:"clone"`
-	SourceRoot string          `json:"source_root,omitempty"`
 	Branch     string          `json:"branch,omitempty"`
 	Companion  string          `json:"companion,omitempty"`
 	Origin     string          `json:"origin"`
@@ -57,11 +56,7 @@ type buildActivation struct {
 }
 
 func (b localBuild) sourcePath() string {
-	root := thirdPartyRoot
-	if b.SourceRoot != "" {
-		root = b.SourceRoot
-	}
-	return filepath.Join(root, b.Clone)
+	return filepath.Join(thirdPartyRoot, b.Clone)
 }
 
 func (b localBuild) companionBuild() localBuild {
@@ -107,7 +102,7 @@ func loadLocalBuilds(path string) (localBuilds, error) {
 		if publicOrigin(b.Origin) != b.Origin || b.Origin == "" || !strings.HasPrefix(b.Prefix, ".local/opt/") || !strings.HasPrefix(b.Binary, "bin/") {
 			return data, errors.New("invalid ThirdParty origin or install prefix")
 		}
-		if b.Recipe != "yazi-cargo" && (b.SourceRoot != "" || b.Branch != "" || b.Companion != "") {
+		if b.Recipe != "yazi-cargo" && (b.Branch != "" || b.Companion != "") {
 			return data, errors.New("unexpected local build source override")
 		}
 		switch b.Recipe {
@@ -116,7 +111,7 @@ func loadLocalBuilds(path string) (localBuilds, error) {
 				return data, errors.New("Neovim recipe requires its upstream origin and executable")
 			}
 		case "yazi-cargo":
-			if b.Origin != "https://github.com/sxyazi/yazi.git" || b.Branch != "main" || b.SourceRoot != "Programming/Probe" || b.Binary != "bin/yazi" || b.Companion != "bin/ya" || b.Activation.Kind != "symlink" || b.Activation.Path != ".local/bin/yazi" || b.Prefix != ".local/opt/yazi" {
+			if b.Origin != "https://github.com/sxyazi/yazi.git" || b.Branch != "main" || b.Binary != "bin/yazi" || b.Companion != "bin/ya" || b.Activation.Kind != "symlink" || b.Activation.Path != ".local/bin/yazi" || b.Prefix != ".local/opt/yazi" {
 				return data, errors.New("invalid Yazi source, binary pair or activation")
 			}
 			if seen["activation:symlink:.local/bin/ya"] {

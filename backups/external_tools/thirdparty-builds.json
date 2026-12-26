@@ -18,7 +18,6 @@
     {
       "id": "yazi",
       "clone": "yazi",
-      "source_root": "Programming/Probe",
       "branch": "main",
       "companion": "bin/ya",
       "origin": "https://github.com/sxyazi/yazi.git",
