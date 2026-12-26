@@ -62,6 +62,12 @@ After deploying the Neovim config and building the editor, run:
 
 This writes immediately. It runs `Lazy! restore` against the committed lock and installs the configured Mason tools. It does not upgrade the Lazy lock. `NVIM_BIN` can override the executable. Run `:checkhealth` after installation if a provider or tool fails to load.
 
+### Fix `Invalid node type "change"` after a Neovim upgrade
+
+Inside Neovim, run `:lua vim.print(vim.api.nvim_get_runtime_file("parser/diff.so", true))`. If an old `lazy/nvim-treesitter/parser/diff.so` is listed before the bundled parser, it can shadow the parser that matches Neovim's built-in diff query. This can also break Markdown files with fenced `diff` blocks.
+
+Close Neovim and move only the legacy `diff.so` outside the runtime path. Keep the bundled parser and any other installed parsers. Restart Neovim and run `:lua assert(vim.treesitter.query.get("diff", "highlights"))`; it should return without an error.
+
 ## Maintain Pi
 
 Pi's host, extensions, and local compatibility patches are version-sensitive. After changing the host version, check compatibility before redeploying:
