@@ -25,17 +25,7 @@ Captured app preferences merge into the destination. The [handler manifest](../.
 
 When needed, the restore initializes Markdown Preview in the background and gracefully closes only the instance it started. Sublime Text gets the pinned Package Control bootstrap if it is missing; Sublime loads the restored package list on launch. The app settings group does not overwrite active application sessions. If installed, RetroArch receives its tracked portable UI and core options; Knowledge Atlas receives its saved appearance settings. Their reinstall sources are listed separately. Xcode loads tracked keymaps and themes from `.config/xcode`; the separate preferences snapshot restores their selection. Backup reports new or changed Xcode files for review rather than duplicating them. The VLC restore merges interface style without touching the audio device. calibre restores reviewed UI, search, and import options without copying library paths or history.
 
-## Helium extension exports
-
-Open the [extension manifest](../../backups/external_tools/helium-extensions/manifest.json). It lists extension names, IDs, Web Store links where available, and export files relative to the manifest. Install the extensions you want, then use each extension’s own Import or Restore menu for its listed files. Bundled items do not need reinstalling. An empty export list means there is no saved file for that extension. Helium appearance belongs to the [global theme switcher](../../scripts/global_theme_switcher/README.md).
-
-To capture another export, use the extension’s Export or Backup menu. Review the export for passwords, tokens, account data, and private endpoints. Put the reviewed file under `~/Library/Application Support/dotbackup/helium-exports/<extension-id>/`, then run:
-
-```sh
-dotbackup backup external_tools --group app_settings --apply
-```
-
-The capture copies files in their original format, retains earlier exports, and refreshes the manifest. It does not scrape browser databases or click Export. Keep credential-bearing exports outside this repository. Browser history, sessions, and logins are not settings snapshots. See [bookmark recovery](bookmarks.md) for bookmarks.
+Helium is installed from the Homebrew inventory. Back up and restore its preferences, extensions, and bookmarks separately with the [browser workflow](browser.md).
 
 ## Calibre settings and plugins
 

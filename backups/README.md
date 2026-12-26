@@ -3,7 +3,7 @@
 - `external_tools/`: package inventories and portable app settings.
 - `mac_system/`: allowlisted macOS preferences.
 
-Review changes before committing a capture. Do not add credentials, browser profiles, app databases, rollback files, or staged downloads. Finder favorites are private, ignored by Git, and only usable with the same home path and macOS major version. Programming files and encrypted bookmark versions live in their separate Backblaze destinations, not in Git.
+Browser preferences and reviewed extension exports live in [`browser/`](browser/); see the [browser recovery guide](../dotbackup/docs/browser.md). Review changes before committing a capture. Do not add credentials, browser profiles, app databases, rollback files, or staged downloads. Finder favorites are private, ignored by Git, and only usable with the same home path and macOS major version. Programming files and encrypted bookmark versions live in their separate Backblaze destinations, not in Git.
 
 ## Portable GUI settings
 

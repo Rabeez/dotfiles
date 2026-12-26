@@ -107,7 +107,6 @@
     "brew:rustup": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
     "brew:sesh": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
     "brew:sevenzip": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
-    "brew:shfmt": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
     "brew:sl": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
     "brew:spicetify-cli": {"evidence": "Existing install inventory; durable settings not individually verified.", "status": "unresolved"},
     "brew:starship": {"evidence": ".config/starship.toml owns tracked settings; this is not app-wide coverage.", "status": "tracked"},

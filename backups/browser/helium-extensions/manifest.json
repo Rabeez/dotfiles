@@ -39,6 +39,7 @@
   {
     "name": "Catppuccin Chrome Theme - Latte",
     "id": "jhjnalhegpceacdhbplhnakmkdliaddd",
+    "theme": true,
     "webStore": "https://chromewebstore.google.com/detail/jhjnalhegpceacdhbplhnakmkdliaddd",
     "source": "web-store",
     "exports": []
@@ -46,6 +47,7 @@
   {
     "name": "Catppuccin Chrome Theme - Mocha",
     "id": "bkkmolkhemgaeaeggcmfbghljjjoofoh",
+    "theme": true,
     "webStore": "https://chromewebstore.google.com/detail/bkkmolkhemgaeaeggcmfbghljjjoofoh",
     "source": "web-store",
     "exports": []

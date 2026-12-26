@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"dotbackup/internal/registry"
 )
@@ -28,6 +29,21 @@ func (a *App) Doctor(ctx context.Context, online bool) error {
 				}
 			}
 		}
+		browser, _ := m.Lookup("browser")
+		browserDir, err := plainSettingsPath(a.Repo, browser.Source)
+		if err != nil {
+			return err
+		}
+		if err := a.progress(ctx, "Validating portable browser backup inputs", func() error {
+			if _, e := readHeliumSnapshot(filepath.Join(browserDir, heliumDomain+".plist")); e != nil {
+				return e
+			}
+			_, e := readHeliumExtensions(ctx, browserDir)
+			return e
+		}); err != nil {
+			return errors.New("browser settings or extension backup validation failed: " + err.Error())
+		}
+		a.record(r, "browser inputs", "valid", "Helium preferences, extension inventory and linked exports", browserDir)
 		if online {
 			var failures []error
 			for _, test := range []func() error{func() error {

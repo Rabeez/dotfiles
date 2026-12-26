@@ -31,7 +31,7 @@ dotbackup backup external_tools
 dotbackup backup mac_system
 ```
 
-Review the plans. Quit apps that save settings on exit, then rerun the relevant commands with `--apply`. Review what was captured before carrying it to the new checkout. Use the separate [remote recovery guides](backup-and-restore.md#programming-and-bookmarks) if moving more than dotfiles and portable settings.
+Review the plans. Quit apps that save settings on exit, then rerun the relevant commands with `--apply`. Review what was captured before carrying it to the new checkout. Use the separate [remote recovery guides](backup-and-restore.md#programming-and-browser) if moving more than dotfiles and portable settings.
 
 ## Run the three steps
 
@@ -54,11 +54,11 @@ For local-only recovery, preview `dotbackup restore mac_system` and add `--apply
 ./scripts/system_setup/step2-recovery.sh --apply
 ```
 
-Step 2 saves rollback inputs and applies eligible macOS preferences. It then offers Programming and bookmark recovery as separate, confirmed transfers. Neither writes into live project or browser data. Follow the [remote recovery prerequisites](backup-and-restore.md#programming-and-bookmarks) first. Declining or failing a remote transfer can leave Step 2 incomplete even if local settings were applied.
+Step 2 saves rollback inputs and applies eligible macOS preferences. It restores browser settings to an initialized and closed Helium Default profile, checks the extension inventory, and offers Programming and bookmark staging as separate, confirmed transfers. The staging steps do not replace your project files or bookmarks. Follow the [remote recovery prerequisites](backup-and-restore.md#programming-and-browser) first. Declining or failing a remote transfer can leave Step 2 incomplete even if local settings were applied.
 
 ## Check the restore result
 
-Use the setup report and its targeted retry commands for any failed checkpoint. Step 1 restores app settings, default handlers, Sublime Package Control, and the local Obsidian retrieval CLI. It also invokes the [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) for Pane and Vicinae. [Helium extensions](../dotbackup/docs/external-tools.md#helium-extension-exports) use a manual import manifest. Step 2 applies the native macOS snapshot. Dock pins, login items, and desktop sessions are not recovery targets.
+Use the setup report and its targeted retry commands for any failed checkpoint. Step 1 restores app settings, default handlers, Sublime Package Control, and the local Obsidian retrieval CLI. It also invokes the [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) for Pane and Vicinae. [Helium](../dotbackup/docs/browser.md) must have been opened once before Step 2; quit it before restoring settings. Step 2 applies the native macOS snapshot. Dock pins, login items, and desktop sessions are not recovery targets.
 
 macOS may request fresh permission or browser-handler consent on the replacement machine. Account sign-in is separate from settings restore. The [recovery report](../dotbackup/docs/recovery-blockers.md) lists settings and install paths that still lack automatic recovery; do not count them as complete.
 

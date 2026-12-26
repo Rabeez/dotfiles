@@ -90,15 +90,20 @@ func (a App) setupTasks(m registry.Manifest) []setupTask {
 			}
 			return a.programming(ctx, "restore", programming, true, r)
 		}},
-		setupTask{"bookmarks", "Offer isolated bookmark recovery", 2, nil, func(ctx context.Context, r *report) error { return a.targetBookmarksRestore(ctx, r) }},
+		setupTask{"browser_settings", "Restore portable settings to an existing Helium Default profile", 2, nil, func(ctx context.Context, r *report) error {
+			browser, _ := m.Lookup("browser")
+			return a.browser(ctx, "restore", browser, Options{Apply: true, Only: []string{"settings"}}, r)
+		}},
+		setupTask{"browser_extensions", "Check Helium extensions and report remaining install/import steps", 2, nil, func(ctx context.Context, r *report) error {
+			browser, _ := m.Lookup("browser")
+			return a.browser(ctx, "restore", browser, Options{Apply: true, Only: []string{"extensions"}}, r)
+		}},
+		setupTask{"bookmarks", "Offer isolated browser bookmark recovery (no profile replacement)", 2, nil, func(ctx context.Context, r *report) error {
+			browser, _ := m.Lookup("browser")
+			return a.browser(ctx, "restore", browser, Options{Apply: true, Only: []string{"bookmarks"}, StageBookmarks: true}, r)
+		}},
 	)
 	return ts
-}
-func (a App) targetBookmarksRestore(ctx context.Context, r *report) error {
-	if !a.interactive() {
-		return errors.New("requires a TTY; rerun in Terminal")
-	}
-	return a.bookmarks(ctx, true, r)
 }
 func (a App) setup(ctx context.Context, phase int, apply bool, retry string, r *report) error {
 	m, e := registry.Load(a.Repo)

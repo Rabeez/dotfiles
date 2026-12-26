@@ -13,7 +13,7 @@ import (
 func TestLocalPlanAndCompletion(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("DOTFILES_B2_DEST", "backblaze-main:fixture/Programming/test")
-	for _, args := range [][]string{{"doctor", "--json"}, {"restore", "programming_data", "--json"}, {"backup", "bookmarks", "--preview", "--json"}, {"__complete", "restore", "pro"}} {
+	for _, args := range [][]string{{"doctor", "--json"}, {"restore", "programming_data", "--json"}, {"backup", "browser", "--only", "bookmarks", "--preview", "--json"}, {"__complete", "restore", "pro"}} {
 		out := new(bytes.Buffer)
 		a := recovery.App{Repo: "../../..", Home: t.TempDir(), In: os.Stdin, Out: out, ErrOut: out}
 		c := rootCommand(&a)
@@ -68,18 +68,18 @@ func TestCompletionUsesCurrentManifest(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	raw = bytes.Replace(raw, []byte("Encrypted browser bookmarks"), []byte("Fixture live label"), 1)
+	raw = bytes.Replace(raw, []byte("Browser bookmarks, settings and extensions"), []byte("Fixture live label"), 1)
 	if e := os.WriteFile(filepath.Join(dir, "manifest.json"), raw, 0600); e != nil {
 		t.Fatal(e)
 	}
 	out := new(bytes.Buffer)
 	a := recovery.App{Repo: repo, Home: t.TempDir(), In: os.Stdin, Out: out, ErrOut: out}
 	cmd := rootCommand(&a)
-	cmd.SetArgs([]string{"__complete", "restore", "book"})
+	cmd.SetArgs([]string{"__complete", "restore", "bro"})
 	if e := cmd.Execute(); e != nil {
 		t.Fatal(e)
 	}
-	if !bytes.Contains(out.Bytes(), []byte("bookmarks\tFixture live label")) {
+	if !bytes.Contains(out.Bytes(), []byte("browser\tFixture live label")) {
 		t.Fatal(out.String())
 	}
 }

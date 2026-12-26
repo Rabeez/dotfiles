@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/huh"
 	"golang.org/x/term"
 
-	"dotbackup/internal/bookmarks"
 	"dotbackup/internal/registry"
 )
 
@@ -91,9 +90,12 @@ func (a App) runReport(op, id string, run func(*report) error) error {
 }
 
 type Options struct {
-	Apply, Preview, DryRun, Online bool
-	Group, Browser                 string
-	ForceBrowser, AllowEmpty       bool
+	Apply, Preview, DryRun, Online      bool
+	Group, Browser                      string
+	ForceBrowser, AllowEmpty            bool
+	Only                                []string
+	HeliumProfile                       string
+	StageBookmarks, OpenExtensionStores bool
 }
 
 func (a App) Target(ctx context.Context, op string, t registry.Target, o Options) error {
@@ -105,11 +107,17 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 		if o.Online && t.Service == "" {
 			return errors.New("--online is only available for remote targets")
 		}
-		if (o.Browser != "" || o.ForceBrowser || o.AllowEmpty) && (op != "backup" || t.ID != "bookmarks") {
-			return errors.New("browser selection flags only apply to backup bookmarks")
+		if t.ID == "browser" {
+			if o.Group != "" {
+				return errors.New("use --only to select browser components")
+			}
+			if err := validateBrowserOptions(t, op, o); err != nil {
+				return err
+			}
+			return a.browser(ctx, op, t, o, r)
 		}
-		if o.Browser != "" && !bookmarks.Selector.MatchString(o.Browser) {
-			return errors.New("invalid bookmark browser/profile selector")
+		if o.Browser != "" || o.ForceBrowser || o.AllowEmpty || len(o.Only) > 0 || o.HeliumProfile != "" || o.StageBookmarks || o.OpenExtensionStores {
+			return errors.New("browser options only apply to the browser target")
 		}
 		if o.Group != "" {
 			found := false
@@ -134,15 +142,7 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 			if o.Group != "" {
 				args = append(args, "--group", o.Group)
 			}
-			if o.Browser != "" {
-				args = append(args, "--browser", shellQuote(o.Browser))
-			}
-			if o.ForceBrowser {
-				args = append(args, "--force-browser")
-			}
-			if o.AllowEmpty {
-				args = append(args, "--allow-empty")
-			}
+
 			r.applyCommand = a.previewCommand(strings.Join(args, " "))
 		}
 		if !o.Apply && !o.Online {
@@ -195,15 +195,7 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 				} else {
 					a.record(r, "Isolated download", "proposed", "Verify the latest copy in a new directory; ~/Programming stays untouched", "")
 				}
-			case "bookmarks":
-				if op == "restore" {
-					a.record(r, "Isolated recovery", "proposed", "Authenticate the selected B2 version and stage XBEL and HTML for manual import", "")
-				} else {
-					a.record(r, "Encrypted publish", "proposed", "Review a local browser tree; --apply checks the cloud root and asks before replacing it", "")
-					if err := a.previewBookmarks(ctx, o, r); err != nil {
-						return err
-					}
-				}
+
 			}
 			if t.Service != "" {
 				a.record(r, "remote preflight", "manual", "Add --online for an explicit read-only remote query", "")
@@ -220,11 +212,7 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 			return a.preferences(ctx, op, t, r)
 		case "programming_data":
 			return a.programming(ctx, op, t, o.Apply, r)
-		case "bookmarks":
-			if op == "restore" {
-				return a.bookmarks(ctx, o.Apply, r)
-			}
-			return a.publishBookmarks(ctx, o, r)
+
 		}
 		return errors.New("no registered implementation for target")
 	})

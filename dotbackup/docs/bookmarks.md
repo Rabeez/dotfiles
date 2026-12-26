@@ -1,4 +1,4 @@
-# Publish local bookmarks to Backblaze
+# Encrypted bookmark publishing and recovery
 
 Use the bookmark manager in your source browser to move and delete bookmarks. The next successful publish replaces the **whole** cloud root; it never merges cloud entries into the source. Older versions remain in B2. This is a manual publish followed by automatic, receive-only Floccus sync, not automatic upload from the source browser.
 
@@ -7,13 +7,13 @@ Use the bookmark manager in your source browser to move and delete bookmarks. Th
 Leave the source browser open. Backup reads the saved bookmark files without changing them. Chromium saves changes asynchronously, so give very recent edits a moment to land and avoid editing during the publish. If the saved tree changes after preview, apply stops and asks you to rerun. From Zsh:
 
 ```sh
-dotbackup backup bookmarks
+dotbackup backup browser --only bookmarks
 ```
 
 The picker lists supported installed Chromium browsers with initialized bookmark profiles. When consulting the cloud, it puts the last published browser/profile first. Safari and Firefox are not supported. The preview reads local data only; `--online` compares the current remote root without publishing. After checking it, run:
 
 ```sh
-dotbackup backup bookmarks --apply
+dotbackup backup browser --only bookmarks --apply
 ```
 
 The apply run asks before replacing the cloud tree. `--browser helium/Default` selects a source without the picker but does not skip confirmation. Changing browser **or profile** fails with a red alert unless you explicitly pass `--force-browser`. An empty tree separately requires `--allow-empty`. Neither flag skips confirmation. The current cloud object records the last source inside its encrypted content. A local record of the last verified upload is used if the cloud object is missing.
@@ -34,14 +34,14 @@ On a receiving browser, install Floccus from the official store listed at [flocc
 
 ## Recover
 
-Preview the latest recoverable version with `dotbackup restore bookmarks --online`. To authenticate and stage that version:
+Use `dotbackup restore browser --only bookmarks --online` to inspect the latest recoverable version without changing Helium. To replace an existing profile’s bookmarks, [follow the confirmed restore procedure](browser.md#replace-helium-bookmarks). The command pins the latest version and stops if it changes before restore. The CLI does not select historical IDs; find older versions in Backblaze.
+
+To review without modifying any profile:
 
 ```sh
-dotbackup restore bookmarks --apply
+dotbackup restore browser --only bookmarks --stage-bookmarks --apply
 ```
 
-The command pins a version ID and stops if a newer recoverable version appears before staging. To recover an older version, find it in Backblaze; the CLI does not select historical IDs.
-
-Confirm the prompt. The command prints a private directory containing `bookmarks.xbel` and `bookmarks.html`. It changes neither B2 nor any browser profile. The files are decrypted; remove the staging directory after recovery. Import the HTML into a disposable browser profile first. HTML import may wrap the original roots in imported folders; use the browser manager to move the reviewed contents into the native Bar, Other, or Mobile folder before replacing any source data. Publish again from the authoritative browser only after reviewing the recovered tree. Uploading an old version directly over live is not a restore of the local source.
+Confirm the prompt. The command saves private `bookmarks.xbel` and `bookmarks.html` without changing B2 or Helium. Remove the decrypted staging directory when finished. Helium’s HTML import may wrap the three original roots in imported folders; use its bookmark manager if you need to move reviewed entries to their native roots. Publish again only after reviewing the authoritative browser.
 
 An interrupted publisher can leave `publish.lock` in the local config directory. Check that no publisher is running and inspect the newest B2 version before removing that empty directory and retrying.

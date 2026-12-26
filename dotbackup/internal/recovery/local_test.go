@@ -32,7 +32,7 @@ func TestTrackedInputs(t *testing.T) {
 			t.Fatalf("%s: %v", g.Inventory, e)
 		}
 	}
-	raw, e := os.ReadFile(filepath.Join(dir, "net.imput.helium.plist"))
+	raw, e := os.ReadFile(filepath.Join(repo, "backups/browser/net.imput.helium.plist"))
 	if e != nil {
 		t.Fatal(e)
 	}

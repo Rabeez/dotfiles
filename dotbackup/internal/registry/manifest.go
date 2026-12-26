@@ -56,7 +56,7 @@ var targetPolicy = map[string]struct{ adapter, source, service, confirm, verify 
 	"external_tools":   {"packages", "backups/external_tools", "", "none", "backend"},
 	"mac_system":       {"preferences", "backups/mac_system", "", "none", "rollback"},
 	"programming_data": {"programming", "~/Programming", "programming_b2", "transfer", "download-check"},
-	"bookmarks":        {"bookmarks", "~/Library/Application Support", "bookmarks_b2", "transfer", "pinned-version"},
+	"browser":          {"browser", "backups/browser", "bookmarks_b2", "selected-transfer", "pinned-version-and-local-readback"},
 }
 var groupTools = map[string]string{
 	"Brewfile": "brew", "Cargofile": "cargo", "Gofile": "go", "UVfile": "uv", "NPMfile": "npm", "PNPMfile": "pnpm", "Yarnfile": "yarn", "Bunfile": "bun",
@@ -167,6 +167,12 @@ func Load(repo string) (Manifest, error) {
 			if !toolName.MatchString(tool) {
 				return m, errors.New("invalid prerequisite name")
 			}
+		}
+		if t.ID == "browser" {
+			if !slices.Equal(t.Groups, []Group{{ID: "bookmarks"}, {ID: "extensions", Inventory: "helium-extensions/manifest.json"}, {ID: "settings", Inventory: "net.imput.helium.plist"}}) {
+				return m, errors.New("invalid browser components")
+			}
+			continue
 		}
 		ids := map[string]bool{}
 		files := map[string]bool{}

@@ -14,7 +14,7 @@ My Mac setup for launching apps, switching projects, and working in the terminal
 | [Terminal usage](docs/terminal.md) | Everyday shell, editing, file browsing, Markdown, Git, and local tools |
 | [Coding agents](docs/agents.md) | Pi, the command palette, Neovim integration, and local work instructions |
 | [Set up a Mac](docs/setup-new-mac.md) | Dependencies, installation order, and migration |
-| [Back up and restore](docs/backup-and-restore.md) | Packages, app settings, macOS preferences, projects, and bookmarks |
+| [Back up and restore](docs/backup-and-restore.md) | Packages, app settings, macOS preferences, projects, and browser data |
 | [Maintain tools](docs/maintenance.md) | App and plugin updates, patched apps, and Neovim builds from source |
 
 ## Screenshots

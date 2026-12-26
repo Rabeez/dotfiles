@@ -66,6 +66,13 @@ func rootCommand(a *recovery.App) *cobra.Command {
 		cmd.Flags().BoolVar(&o.DryRun, "dry-run", false, "Alias for --preview")
 		cmd.Flags().BoolVar(&o.Online, "online", false, "Query the actual remote without applying")
 		cmd.Flags().StringVar(&o.Group, "group", "", "Select a package group from the local manifest")
+		cmd.Flags().StringSliceVar(&o.Only, "only", nil, "Select browser components (comma-separated: bookmarks, extensions, settings)")
+		cmd.Flags().StringVar(&o.HeliumProfile, "helium-profile", "", "Existing Helium directory, e.g. Default or Profile 1")
+		if op == "restore" {
+			cmd.Flags().BoolVar(&o.StageBookmarks, "stage-bookmarks", false, "Stage XBEL and HTML instead of replacing Helium bookmarks")
+			cmd.Flags().BoolVar(&o.OpenExtensionStores, "open-extension-stores", false, "Open missing Web Store listings in Helium for installation approval")
+		}
+
 		if op == "backup" {
 			cmd.Flags().StringVar(&o.Browser, "browser", "", "Bookmark browser/profile, such as helium/Default")
 			cmd.Flags().BoolVar(&o.ForceBrowser, "force-browser", false, "Allow a reviewed bookmark source change")
@@ -76,6 +83,20 @@ func rootCommand(a *recovery.App) *cobra.Command {
 			if len(args) == 1 && args[0] == "external_tools" {
 				if m, err := registry.Load(a.Repo); err == nil {
 					t, _ := m.Lookup(args[0])
+					for _, g := range t.Groups {
+						if strings.HasPrefix(g.ID, prefix) {
+							values = append(values, g.ID)
+						}
+					}
+				}
+			}
+			return values, cobra.ShellCompDirectiveNoFileComp
+		})
+		_ = cmd.RegisterFlagCompletionFunc("only", func(_ *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			var values []string
+			if len(args) == 1 && args[0] == "browser" {
+				if m, err := registry.Load(a.Repo); err == nil {
+					t, _ := m.Lookup("browser")
 					for _, g := range t.Groups {
 						if strings.HasPrefix(g.ID, prefix) {
 							values = append(values, g.ID)

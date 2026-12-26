@@ -95,7 +95,7 @@ func (a App) previewBookmarks(ctx context.Context, o Options, r *report) error {
 }
 
 func (a App) bookmarkApplyCommand(o Options) string {
-	args := "backup bookmarks"
+	args := "backup browser" + browserFlags(o)
 	if o.Browser != "" {
 		args += " --browser " + shellQuote(o.Browser)
 	}

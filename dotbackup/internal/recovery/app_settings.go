@@ -7,24 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
-	"regexp"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 
 	"dotbackup/internal/safefile"
 )
-
-const heliumDomain = "net.imput.helium"
-
-var extensionID = regexp.MustCompile(`^[a-p]{32}$`)
-var heliumMAC = map[string]string{"SUEnableAutomaticChecks": "bool", "SUAutomaticallyUpdate": "bool", "NSUserKeyEquivalents": "dict"}
 
 func closed(ctx context.Context, name string) error {
 	e := exec.CommandContext(ctx, "pgrep", "-u", strconv.Itoa(os.Getuid()), "-x", name).Run()
@@ -199,7 +190,6 @@ func (a App) appSettings(ctx context.Context, op, dir string, r *report) error {
 	run("RetroArch", func() error { return a.retroarchSettings(ctx, op, r) })
 	run("VLC interface", func() error { return a.vlcSettings(ctx, op, dir, r) })
 	run("Sublime Text", func() error { return a.sublimeSettings(ctx, op, dir, r) })
-	run("Helium", func() error { return a.heliumSettings(ctx, op, dir, r) })
 	run(markdownPreview, func() error { return a.markdownPreviewSettings(ctx, op, dir, r) })
 	run("Finder file associations", func() error { return a.fileHandlers(ctx, op, dir, r) })
 	run("Pane", func() error { return a.paneSettings(ctx, op, dir, r) })
@@ -254,226 +244,6 @@ func replaceAppJSON(path string, p map[string]any, prior []byte) error {
 	}
 	return safefile.ReplaceRegular(path, data)
 }
-func (a App) heliumSettings(ctx context.Context, op, dir string, r *report) error {
-	snapshot := filepath.Join(dir, heliumDomain+".plist")
-	root := filepath.Join(a.Home, "Library/Application Support", heliumDomain)
-	prefs, local := filepath.Join(root, "Default/Preferences"), filepath.Join(root, "Local State")
-	macPath := filepath.Join(a.Home, "Library/Preferences", heliumDomain+".plist")
-	readMac := func() (map[string]any, []byte, error) {
-		if _, e := os.Lstat(macPath); errors.Is(e, fs.ErrNotExist) {
-			return map[string]any{}, nil, nil
-		}
-		return loadDefaults(ctx, "defaults", heliumDomain)
-	}
-	if op == "backup" {
-		p, raw, e := optionalJSON(prefs)
-		if e != nil {
-			return e
-		}
-		if raw == nil {
-			a.record(r, "Helium", "skipped", "No Default profile; prior snapshot retained", snapshot)
-			return nil
-		}
-		l, lr, e := optionalJSON(local)
-		if e != nil || lr == nil {
-			return errors.New("Helium Local State unavailable")
-		}
-		secure, sr, e := optionalJSON(filepath.Join(root, "Default/Secure Preferences"))
-		if e != nil || sr == nil {
-			return errors.New("Helium Secure Preferences unavailable")
-		}
-		mac, _, e := readMac()
-		if e != nil {
-			return e
-		}
-		live := []map[string]any{p, l, mac}
-		fields := []map[string]string{heliumProfile, heliumLocal, heliumMAC}
-		names := []string{"preferences", "localState", "macOS"}
-		doc := map[string]any{"version": 1}
-		for i, d := range live {
-			selected, e := selectSettings(d, fields[i])
-			if e != nil {
-				return e
-			}
-			doc[names[i]] = plistCompatible(selected)
-		}
-		extensions, _ := get(secure, "extensions.settings")
-		exts, _ := extensions.(map[string]any)
-		var ids []string
-		for id, value := range exts {
-			item, ok := value.(map[string]any)
-			if ok && extensionID.MatchString(id) && item["location"] == json.Number("1") && item["from_webstore"] == true {
-				if _, theme := get(item, "manifest.theme"); !theme {
-					ids = append(ids, id)
-				}
-			}
-		}
-		slices.Sort(ids)
-		doc["webStoreExtensions"] = ids
-		if e := a.heliumExports(ctx, dir, exts); e != nil {
-			return e
-		}
-		a.record(r, "Helium extension exports", "saved", "Named inventory and reviewed exports", filepath.Join(dir, "helium-extensions", "manifest.json"))
-		if e := savePlist(snapshot, doc); e != nil {
-			return e
-		}
-		a.record(r, "Helium", "saved", "Portable settings and Web Store IDs only", snapshot)
-		return nil
-	}
-	raw, e := safefile.ReadBounded(snapshot, snapshotLimit)
-	if errors.Is(e, fs.ErrNotExist) {
-		a.record(r, "Helium", "skipped", "No portable snapshot", "")
-		return nil
-	}
-	if e != nil {
-		return e
-	}
-	if !a.desktopInstalled("Helium") {
-		return errors.New("saved settings require Helium; install it and retry app settings")
-	}
-	doc, e := decodePlist(raw)
-	if e != nil {
-		return e
-	}
-	if fmt.Sprint(doc["version"]) != "1" {
-		return errors.New("unrecognized Helium snapshot version")
-	}
-	names := []string{"localState", "preferences", "macOS"}
-	fields := []map[string]string{heliumLocal, heliumProfile, heliumMAC}
-	sections := make([]map[string]any, 3)
-	for i, name := range names {
-		m, ok := doc[name].(map[string]any)
-		if !ok {
-			return errors.New("missing Helium snapshot section")
-		}
-		selected, e := selectSettings(m, fields[i])
-		if e != nil || !reflect.DeepEqual(selected, m) {
-			return errors.New("Helium snapshot contains an unsupported setting")
-		}
-		sections[i] = selected
-	}
-	entries, ok := doc["webStoreExtensions"].([]any)
-	if !ok {
-		return errors.New("invalid Web Store extension inventory")
-	}
-	var ids []string
-	for _, val := range entries {
-		id, ok := val.(string)
-		if !ok || !extensionID.MatchString(id) {
-			return errors.New("invalid Web Store extension ID")
-		}
-		ids = append(ids, id)
-	}
-	if e := closed(ctx, "Helium"); e != nil {
-		return e
-	}
-	recoveryRoot := filepath.Join(a.Home, ".local/state/dotfiles/helium-restore")
-	if e := os.MkdirAll(recoveryRoot, 0700); e != nil {
-		return e
-	}
-	rollback, e := os.MkdirTemp(recoveryRoot, "rollback.")
-	if e != nil {
-		return e
-	}
-	a.record(r, "Helium rollback inputs", "staging", "No writes until exact prior files are staged", rollback)
-	files := []string{local, prefs}
-	originals := make([][]byte, 2)
-	updates := make([]map[string]any, 2)
-	changed := make([]bool, 2)
-	for i, path := range files {
-		old, raw, e := optionalJSON(path)
-		if e != nil {
-			return e
-		}
-		originals[i] = raw
-		next := maps.Clone(old)
-		if raw != nil {
-			next, _, _ = decodeAppJSON(raw)
-		}
-		mergeSettings(next, JSONCompatible(sections[i]).(map[string]any))
-		changed[i] = !reflect.DeepEqual(next, old)
-		updates[i] = next
-		name := filepath.Base(path) + ".before"
-		if raw == nil {
-			name += ".absent"
-		}
-		if e := os.WriteFile(filepath.Join(rollback, name), raw, 0600); e != nil {
-			return e
-		}
-	}
-	mac, macRaw, e := readMac()
-	if e != nil {
-		return e
-	}
-	name := "macOS.before.plist"
-	if macRaw == nil {
-		name += ".absent"
-	}
-	if e := os.WriteFile(filepath.Join(rollback, name), macRaw, 0600); e != nil {
-		return e
-	}
-	if e := closed(ctx, "Helium"); e != nil {
-		return e
-	}
-	var written []int
-	apply := func() error {
-		for i, path := range files {
-			if !changed[i] {
-				continue
-			}
-			if e := replaceAppJSON(path, updates[i], originals[i]); e != nil {
-				return e
-			}
-			written = append(written, i)
-		}
-		if len(sections[2]) > 0 {
-			mergeSettings(mac, sections[2])
-			path := filepath.Join(rollback, "macOS.desired.plist")
-			if e := savePlist(path, mac); e != nil {
-				return e
-			}
-			_, e := commandOutput(ctx, "defaults", nil, 4096, "import", heliumDomain, path)
-			return e
-		}
-		return nil
-	}
-	if e := apply(); e != nil {
-		restored := closed(context.WithoutCancel(ctx), "Helium") == nil
-		if restored {
-			for _, i := range slices.Backward(written) {
-				raw, e := json.Marshal(updates[i])
-				if e != nil {
-					restored = false
-					continue
-				}
-				_, now, e := optionalJSON(files[i])
-				if e != nil || !bytes.Equal(now, raw) {
-					restored = false
-					continue
-				}
-				if originals[i] == nil {
-					e = os.Remove(files[i])
-				} else {
-					e = safefile.ReplaceRegular(files[i], originals[i])
-				}
-				if e != nil {
-					restored = false
-				}
-			}
-		}
-		if !restored {
-			return errors.New("Helium restore failed and profile rollback was incomplete; exact originals retained")
-		}
-		return errors.New("Helium restore failed; profile changes rolled back, macOS rollback inputs retained")
-	}
-	a.record(r, "Helium", "applied", "Portable preferences merged", rollback)
-	if len(ids) > 0 {
-		a.record(r, "Helium extensions", "manual", "Install by name/ID, then import the listed files; theme is owned by the global switcher", filepath.Join(dir, "helium-extensions", "manifest.json"))
-	}
-
-	return nil
-}
-
 func (a App) packageHooks(ctx context.Context, dir string, brewfile []byte, r *report) error {
 	if len(brewfile) == 0 {
 		var e error

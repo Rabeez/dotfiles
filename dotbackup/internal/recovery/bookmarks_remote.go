@@ -333,22 +333,28 @@ func (a App) recoverBookmarks(ctx context.Context, remote bookmarkRemote, pass, 
 	if err := confirm(ctx, "Save verified XBEL and importable HTML to a private recovery directory?"); err != nil {
 		return err
 	}
-	latest, err := remote.latest(ctx)
-	if err != nil {
-		return err
-	}
-	if latest.FileID != selected.FileID {
-		return errors.New("bookmark version changed after review; rerun")
-	}
-	dir, err := os.MkdirTemp(state, "restore-")
-	if err != nil {
-		return errors.New("bookmark recovery destination is not writable")
-	}
-	for name, data := range map[string][]byte{"bookmarks.xbel": content, "bookmarks.html": html} {
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
-			_ = os.RemoveAll(dir)
-			return errors.New("could not write private bookmark recovery outputs")
+	var dir string
+	if err := a.progress(ctx, "Rechecking the bookmark version and saving verified recovery files", func() error {
+		latest, err := remote.latest(ctx)
+		if err != nil {
+			return err
 		}
+		if latest.FileID != selected.FileID {
+			return errors.New("bookmark version changed after review; rerun")
+		}
+		dir, err = os.MkdirTemp(state, "restore-")
+		if err != nil {
+			return errors.New("bookmark recovery destination is not writable")
+		}
+		for name, data := range map[string][]byte{"bookmarks.xbel": content, "bookmarks.html": html} {
+			if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+				_ = os.RemoveAll(dir)
+				return errors.New("could not write private bookmark recovery outputs")
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	a.record(r, "staged bookmarks", "verified", "Import the HTML manually if desired; browser data was not modified", dir)
 	return nil

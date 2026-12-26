@@ -177,18 +177,5 @@
 		</dict>
 		<key>version</key>
 		<integer>1</integer>
-		<key>webStoreExtensions</key>
-		<array>
-			<string>aeblfdkhhhdcdjpifhhbdiojplfjncoa</string>
-			<string>ammjkodgmmoknidbanneddgankgfejfh</string>
-			<string>bgnkhhnnamicmpeenaelnjfhikgbkllg</string>
-			<string>clngdbkpkpeebahjckkjfobafhncgmne</string>
-			<string>dbepggeogbaibhgnhhndojpepiihcmeb</string>
-			<string>dhdgffkkebhmkfjojejmpbldmpobfkfo</string>
-			<string>dnhpnfgdlenaccegplpojghhmaamnnfp</string>
-			<string>eimadpbcbfnmbkopoojfekhnkhdbieeh</string>
-			<string>gebbhagfogifgggkldgodflihgfeippi</string>
-			<string>maliigfbfppgdnpehanjabbgpokcejlh</string>
-		</array>
 	</dict>
 </plist>

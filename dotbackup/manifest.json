@@ -120,20 +120,24 @@
       "groups": []
     },
     {
-      "id": "bookmarks",
-      "label": "Encrypted browser bookmarks",
-      "adapter": "bookmarks",
+      "id": "browser",
+      "label": "Browser bookmarks, settings and extensions",
+      "adapter": "browser",
       "operations": [
         "backup",
         "restore"
       ],
-      "source": "~/Library/Application Support",
+      "source": "backups/browser",
       "exclusions": [],
       "service": "bookmarks_b2",
       "requires": [],
-      "confirmation": "transfer",
-      "verification": "pinned-version",
-      "groups": []
+      "confirmation": "selected-transfer",
+      "verification": "pinned-version-and-local-readback",
+      "groups": [
+        {"id": "bookmarks", "inventory": "", "tool": ""},
+        {"id": "extensions", "inventory": "helium-extensions/manifest.json", "tool": ""},
+        {"id": "settings", "inventory": "net.imput.helium.plist", "tool": ""}
+      ]
     }
   ]
 }
