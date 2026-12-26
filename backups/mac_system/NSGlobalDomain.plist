@@ -55,14 +55,6 @@
 		<integer>2</integer>
 		<key>NSUserDictionaryReplacementItems</key>
 		<array>
-			<dict>
-				<key>on</key>
-				<integer>1</integer>
-				<key>replace</key>
-				<string>rrgm</string>
-				<key>with</key>
-				<string>ruoter123@gmail.com</string>
-			</dict>
 		</array>
 		<key>_HIHideMenuBar</key>
 		<true/>
