@@ -58,10 +58,27 @@ mdview() {
 
 # Pi provides directory-aware -c natively; accept OpenCode-style -s too.
 pi() {
-    if [[ "$1" == "-s" ]]; then
+    local safe_mode=false arg
+    if [ "${1-}" = --safe-mode ]; then
+        safe_mode=true
         shift
-        command pi --session "$@"
-        return
+    fi
+    if [ "${1-}" = -s ]; then
+        shift
+        set -- --session "$@"
+    fi
+    if "$safe_mode"; then
+        # Pi still honors explicit extensions with --no-extensions.
+        for arg in "$@"; do
+            case "$arg" in
+                --) break ;;
+                -e|--extension)
+                    printf 'pi: --safe-mode cannot be combined with %s\n' "$arg" >&2
+                    return 2
+                    ;;
+            esac
+        done
+        set -- --no-extensions "$@"
     fi
     command pi "$@"
 }

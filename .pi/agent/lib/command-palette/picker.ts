@@ -3,14 +3,14 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 export const MAX_VISIBLE = 10;
 export const PICKER_CHROME_ROWS = 8;
-const MAX_PICKER_WIDTH = 54;
+const MAIN_PICKER_WIDTH = 72;
 const MAX_PREVIEW_WIDTH = 60;
 const PREVIEW_GAP = 1;
 
-export function paletteLayout(columns: number, sessionPicker = false) {
+export function paletteLayout(columns: number, sessionPicker = false, mainPicker = !sessionPicker) {
   const available = Math.max(1, columns - 2);
-  const maxPickerWidth = sessionPicker ? 90 : MAX_PICKER_WIDTH;
-  const sideBySide = available >= (sessionPicker ? maxPickerWidth + PREVIEW_GAP + 31 : 68);
+  const maxPickerWidth = sessionPicker ? 90 : mainPicker ? MAIN_PICKER_WIDTH : 54;
+  const sideBySide = available >= (sessionPicker || mainPicker ? maxPickerWidth + PREVIEW_GAP + 31 : 68);
   const total = Math.min(available, sideBySide ? maxPickerWidth + PREVIEW_GAP + MAX_PREVIEW_WIDTH : maxPickerWidth);
   // Favor readable names first, then give extra width to the preview.
   const pickerWidth = sideBySide ? Math.min(maxPickerWidth, total - PREVIEW_GAP - 31) : total;

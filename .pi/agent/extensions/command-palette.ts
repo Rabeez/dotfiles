@@ -12,6 +12,7 @@ import {
   type SplitSessionAction,
 } from "../lib/command-palette/catalog.ts";
 import { filterPaletteItems } from "../lib/command-palette/fuzzy.ts";
+import { bindingText, formatShortcut, PALETTE_SHORTCUT } from "../lib/keybinding-display.ts";
 import { selectFavoriteModel } from "../lib/command-palette/favorite-models.ts";
 import { manageLsp } from "../lib/command-palette/lsp.ts";
 import { showSkills } from "../lib/command-palette/skills.ts";
@@ -81,6 +82,9 @@ export class CommandPaletteComponent {
   private readonly done: (item: PaletteItem | undefined) => void;
   private readonly title: string;
   private readonly sessionPicker: boolean;
+  private readonly shortcuts: Map<string, string>;
+  private readonly maxShortcutWidth: number;
+  private readonly maxCategoryWidth: number;
   private sessionRowsCache?: { width: number; budget: number; selected: number; items: PaletteItem[]; entries: { index: number; lines: string[] }[] };
 
   constructor(
@@ -97,6 +101,11 @@ export class CommandPaletteComponent {
     this.done = done;
     this.title = title;
     this.sessionPicker = sessionPicker;
+    this.shortcuts = new Map(items.map((item) => [item.id, item.shortcut
+      ? formatShortcut(item.shortcut)
+      : item.keybinding && keybindings.getKeys ? bindingText(keybindings, item.keybinding) : ""]));
+    this.maxShortcutWidth = Math.min(24, Math.max(0, ...[...this.shortcuts.values()].map(visibleWidth)));
+    this.maxCategoryWidth = Math.max(0, ...items.map((item) => visibleWidth(item.category)));
     this.filtered = items;
   }
 
@@ -243,15 +252,20 @@ export class CommandPaletteComponent {
       }
     } else {
       const { start, end } = this.visibleRange(limit);
-      const categoryWidth = Math.min(Math.max(0, Math.floor((inner - 5) / 3)), Math.max(...this.items.map((item) => visibleWidth(item.category))));
-      const labelWidth = Math.max(0, inner - categoryWidth - (categoryWidth ? 6 : 4));
+      // Compute widths from the entire picker, not the filtered results or selected row.
+      const available = Math.max(0, inner - 4);
+      const categoryWidth = Math.min(this.maxCategoryWidth, Math.max(0, Math.floor((available - 2) / 3)));
+      const afterCategory = available - (categoryWidth ? categoryWidth + 2 : 0);
+      const shortcutWidth = Math.min(this.maxShortcutWidth, Math.max(0, Math.floor((afterCategory - 2) / 2)));
+      const labelWidth = afterCategory - (shortcutWidth ? shortcutWidth + 2 : 0);
       for (let index = start; index < end; index += 1) {
         const item = this.filtered[index];
         const active = index === this.selected;
         const marker = active ? this.theme.fg(UI_COLORS.primary, "›") : " ";
         const name = this.theme.fg(active ? UI_COLORS.text : (item.colorToken ?? UI_COLORS.secondary), pad(truncate(item.label, labelWidth), labelWidth));
         const category = categoryWidth ? `  ${this.theme.fg(CATEGORY_COLORS.get(item.category) ?? UI_COLORS.muted, pad(truncate(item.category, categoryWidth), categoryWidth))}` : "";
-        const content = ` ${marker} ${name}${category} `;
+        const keys = shortcutWidth ? `  ${this.theme.fg(UI_COLORS.subtle, pad(truncate(this.shortcuts.get(item.id) ?? "", shortcutWidth), shortcutWidth))}` : "";
+        const content = ` ${marker} ${name}${category}${keys} `;
         lines.push(row(active ? (this.theme.bg?.(UI_BACKGROUNDS.selection, content) ??
           this.theme.style(content, { bg: UI_BACKGROUNDS.selection })) : content));
       }
@@ -435,7 +449,7 @@ async function showPalette(
       onOpen?.(tui);
       const component = new CommandPaletteComponent(items, theme, keybindings, done, title, sessionPicker);
       const layoutFor = (cols: number, rows: number) => {
-        const layout = paletteLayout(cols, sessionPicker);
+        const layout = paletteLayout(cols, sessionPicker, title === undefined && !sessionPicker);
         const inlineRows = layout.previewWidth === 0 && rows >= 16 ? Math.min(8, rows - PICKER_CHROME_ROWS - 4) : 0;
         const limit = sessionPicker ? Math.max(1, Math.min(MAX_VISIBLE * 2, rows - PICKER_CHROME_ROWS - inlineRows - 2)) : pickerLimit(rows, inlineRows);
         const height = sessionPicker
@@ -760,7 +774,7 @@ export default function commandPalette(pi: any): void {
     };
   });
 
-  pi.registerShortcut("ctrl+p", {
+  pi.registerShortcut(PALETTE_SHORTCUT, {
     description: "Open command palette",
     handler: () => dispatchCommand(pi, "/palette"),
   });

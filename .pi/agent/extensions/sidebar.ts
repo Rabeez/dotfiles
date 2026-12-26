@@ -1,5 +1,6 @@
 import { UI_COLORS, type UIColorRole } from "../lib/visual-polish/colors.ts";
 import { installChatScrollbar } from "../lib/visual-polish/ui-hooks.ts";
+import { ActivePromptStrip } from "../lib/visual-polish/active-prompt.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import {
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { EVENTS, type SidebarMode } from "../lib/contracts/events.ts";
+import { SIDEBAR_SHORTCUT } from "../lib/keybinding-display.ts";
 import {
   pathsFromToolResult,
   refreshModifiedFiles,
@@ -105,6 +107,7 @@ export class ResponsiveSidebarCompositor {
   private renderFooter: (width: number) => string[];
   private isVisible: (columns: number) => boolean;
   private onContentClick?: (row: number) => boolean;
+  private activePrompt?: ActivePromptStrip;
   private originalRoot: any;
   private restoreChatScrollbar?: () => void;
   private installedRoot: any;
@@ -117,6 +120,7 @@ export class ResponsiveSidebarCompositor {
     renderFooter: (width: number) => string[],
     isVisible: (columns: number) => boolean,
     onContentClick?: (row: number) => boolean,
+    activePrompt?: ActivePromptStrip,
   ) {
     this.tui = tui;
     this.terminal = tui.terminal;
@@ -124,6 +128,7 @@ export class ResponsiveSidebarCompositor {
     this.renderFooter = renderFooter;
     this.isVisible = isVisible;
     this.onContentClick = onContentClick;
+    this.activePrompt = activePrompt;
   }
 
   install(): void {
@@ -165,9 +170,26 @@ export class ResponsiveSidebarCompositor {
     ]);
     useNativeLayoutMouseRouting(sidebar);
     const visible = (viewport: { width: number }) => this.isVisible(viewport.width);
+    let main = withPromptSelection(this.originalRoot);
+    const pin = this.activePrompt;
+    if (pin) {
+      // Match the chat/editor's inner padding, in addition to the outer window margins.
+      const paddedPin = new HStack([
+        { component: new Spacer(1), basis: 1, shrink: 0 },
+        { component: pin, basis: 0, grow: 1, minSize: 1 },
+        { component: new Spacer(1), basis: 1, shrink: 0 },
+      ]);
+      useNativeLayoutMouseRouting(paddedPin);
+      // The strip lives outside the conversation ScrollView so it cannot scroll away.
+      main = new VStack([
+        { component: paddedPin, basis: 2, shrink: 0, visible: ({ width, height }) => width >= 3 && height >= 8 && pin.visible },
+        { component: main, basis: 0, grow: 1, minSize: 1 },
+      ]);
+      useNativeLayoutMouseRouting(main);
+    }
     this.installedRoot = new HStack([
       { component: new Spacer(1), basis: 1, shrink: 0 },
-      { component: withPromptSelection(this.originalRoot), basis: 0, grow: 1, minSize: 1 },
+      { component: main, basis: 0, grow: 1, minSize: 1 },
       { component: separator, basis: 1, shrink: 0, visible },
       { component: sidebar, basis: SIDEBAR_WIDTH, shrink: 0, visible },
       { component: new Spacer(1), basis: 1, shrink: 0 },
@@ -233,6 +255,7 @@ export default function sidebar(pi: any): void {
   let sectionRows = new Map<number, SidebarSection>();
   let fileRows = new Map<number, ModifiedFile>();
   let activeDiff: AbortController | undefined;
+  let activePrompt: ActivePromptStrip | undefined;
   const closeDiff = () => {
     activeDiff?.abort();
     activeDiff = undefined;
@@ -386,6 +409,11 @@ export default function sidebar(pi: any): void {
     ctx.ui.setWidget("local-sidebar", (widgetTui: any, theme: any) => {
       piTheme = theme;
       tui = widgetTui;
+      const pin = widgetTui.mode === "fullscreen"
+        ? new ActivePromptStrip(ctx.ui, () => pi.getThinkingLevel?.() ?? "off", () => widgetTui.requestRender())
+        : undefined;
+      activePrompt = pin;
+      pin?.restore(branch);
       compositor = new ResponsiveSidebarCompositor(
         widgetTui,
         (width) => {
@@ -415,6 +443,7 @@ export default function sidebar(pi: any): void {
           repaint?.();
           return true;
         },
+        pin,
       );
       compositor.install();
       repaint = () => compositor?.paint();
@@ -422,6 +451,8 @@ export default function sidebar(pi: any): void {
         render: () => [],
         invalidate() {},
         dispose() {
+          pin?.reset();
+          if (activePrompt === pin) activePrompt = undefined;
           closeDiff();
           compositor?.dispose();
           compositor = null;
@@ -460,15 +491,21 @@ export default function sidebar(pi: any): void {
   });
 
   pi.on("session_tree", (_event: any, ctx: any) => {
+    const branch = ctx.sessionManager?.getBranch?.() ?? [];
+    activePrompt?.restore(branch);
     resetFileScan();
-    touchedPaths = touchedPathsFromBranch(ctx.sessionManager?.getBranch?.(), ctx.cwd ?? state.cwd);
+    touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? state.cwd);
     state.modifiedFiles = [];
     updateModifiedFiles();
   });
 
   pi.on("message_start", (event: any) => {
     if (event?.message?.role === "assistant") messageStartedAt = Date.now();
+    // This only fires for a queued prompt once it actually enters the run.
+    else if (event?.message?.role === "user") activePrompt?.accept(event.message);
   });
+
+  pi.on("thinking_level_select", () => { if (activePrompt?.visible) repaint?.(); });
 
   pi.on("message_end", (event: any, ctx: any) => {
     const message = event?.message;
@@ -508,6 +545,7 @@ export default function sidebar(pi: any): void {
   });
 
   pi.on("session_shutdown", () => {
+    activePrompt?.reset();
     closeDiff();
     resetFileScan();
     seenLsp.clear();
@@ -561,7 +599,7 @@ export default function sidebar(pi: any): void {
   });
 
   // Leave ctrl+shift+s to pi-web-access.
-  pi.registerShortcut("ctrl+shift+b", {
+  pi.registerShortcut(SIDEBAR_SHORTCUT, {
     description: "Toggle sidebar",
     handler: async (ctx: any) => toggleVisibility(ctx),
   });

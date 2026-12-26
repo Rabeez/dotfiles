@@ -4,9 +4,10 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { stripVTControlCharacters } from "node:util";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 
 import commandPalette, {
   activateFavoriteModel,
@@ -46,7 +47,7 @@ test("fuzzy filtering matches labels, descriptions, and subsequences", () => {
   assert.equal(fuzzyScore("unmatched", items[0]), null);
 });
 
-test("picker rows show only names and distinct theme-colored categories, including the selected row", () => {
+test("picker retains distinct category colors, including in the selected row", () => {
   const theme = {
     fg: (token: string, text: string) => `\x1b[${["mdLink", "accent", "success", "warning", "error", "bashMode", "thinkingMedium", "thinkingXhigh"].indexOf(token) + 30}m${text}\x1b[39m`,
     bg: (_token: string, text: string) => `\x1b[47m${text}\x1b[49m`,
@@ -86,16 +87,49 @@ test("preview follows selection, wraps by terminal columns, and shrinks to fit",
   assert.deepEqual(picker.renderPreview(27), []);
 });
 
-test("palette centers both popups as a group, with a narrow-screen fallback", () => {
-  for (const columns of [70, 80, 100, 180]) {
+test("main palette keeps room for three columns and centers with its preview", () => {
+  for (const columns of [106, 120, 180]) {
     const { pickerWidth, pickerCol, previewWidth, previewCol } = paletteLayout(columns);
     assert.ok(previewWidth > 0);
     assert.equal(previewCol - pickerCol - pickerWidth, 1);
     assert.ok(Math.abs(pickerCol - (columns - previewCol - previewWidth)) <= 1);
   }
-  assert.equal(paletteLayout(120).pickerWidth, 54);
-  assert.ok(paletteLayout(120).previewWidth > paletteLayout(120).pickerWidth);
+  assert.equal(paletteLayout(120).pickerWidth, 72);
+  assert.ok(paletteLayout(120).previewWidth >= 31);
   assert.equal(paletteLayout(60).previewWidth, 0);
+  assert.equal(paletteLayout(60).pickerWidth, 58);
+  assert.equal(paletteLayout(120, false, false).pickerWidth, 54);
+});
+
+test("command, category and binding columns stay aligned through filtering and resize", () => {
+  const theme = { fg: (_token: string, text: string) => text, inverse: (text: string) => text, bold: (text: string) => text, bg: (_token: string, text: string) => text };
+  const keybindings = new KeybindingsManager({
+    ...TUI_KEYBINDINGS,
+    "app.editor.external": { defaultKeys: "ctrl+g", description: "Open editor" },
+    "app.model.select": { defaultKeys: "ctrl+l", description: "Choose model" },
+  }, {
+    "app.editor.external": ["ctrl+e", "shift+f4"],
+    "app.model.select": [],
+  });
+  const choices = ["editor.open", "sidebar.toggle", "model.choose", "session.new"].map((id) => PALETTE_ITEMS.find((item) => item.id === id)!);
+  for (const width of [72, 43, 34]) {
+    const picker = new CommandPaletteComponent(choices, theme, keybindings, () => {});
+    const rows = picker.render(width).slice(5, 9).map(stripVTControlCharacters);
+    assert.ok(rows.every((line) => visibleWidth(line) === width));
+    const category = rows[0].indexOf("CHAT");
+    assert.equal(rows[1].indexOf("VIEW"), category);
+    assert.equal(rows[2].indexOf("MODEL"), category);
+    const shortcut = rows[0].indexOf("Ctrl+");
+    assert.ok(shortcut > category);
+    assert.equal(rows[1].indexOf("Ctrl+"), shortcut);
+    assert.match(rows[2], /MODEL +│$/);
+    assert.match(rows[3], /SESSION +│$/);
+    if (width === 72) assert.match(rows[0], /Ctrl\+E \/ Shift\+F4/);
+    picker.handleInput("sidebar");
+    const filtered = stripVTControlCharacters(picker.render(width)[5]);
+    assert.equal(filtered.indexOf("VIEW"), category);
+    assert.equal(filtered.indexOf("Ctrl+"), shortcut);
+  }
 });
 
 test("session picker is wider and keeps its preview on screen when resizing", () => {
