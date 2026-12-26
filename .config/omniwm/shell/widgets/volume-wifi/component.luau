@@ -122,8 +122,61 @@ local function wifiBar(ctx: Context): Element
     })
 end
 
+local function defaultOutput(data: Data): AudioOutput?
+    for _, output in data.outputs or {} do
+        if output.default then
+            return output
+        end
+    end
+    return nil
+end
+
+local function volumeHelp(ctx: Context, output: AudioOutput?): string
+    local volume = ctx.data.volume
+    local lines = { "Volume: " .. (if volume ~= nil then ctx.format.percent(volume / 100) else "Unavailable") }
+    if ctx.data.muted then
+        lines[1] ..= " (muted)"
+    end
+    local bluetooth = ctx.data.bluetooth
+    if not output or output.transport ~= "bluetooth" or not bluetooth or not bluetooth.power then
+        return lines[1]
+    end
+
+    -- Audio IDs are Core Audio object IDs, not Bluetooth addresses in 0.9.5.
+    -- Use the name only if it identifies exactly one connected device.
+    local match: BluetoothDevice? = nil
+    for _, device in bluetooth.devices do
+        if device.connected and device.name == output.name then
+            if match then
+                return lines[1]
+            end
+            match = device
+        end
+    end
+    if match then
+        local function add(label: string, level: number?)
+            if level ~= nil then
+                table.insert(lines, label .. ": " .. ctx.format.percent(level / 100))
+            end
+        end
+        if match.left ~= nil or match.right ~= nil then
+            add("Left", match.left)
+            add("Right", match.right)
+        else
+            add("Battery", match.battery)
+        end
+        add("Case", match.case)
+    end
+    return table.concat(lines, "\n")
+end
+
+local function openSoundMenu()
+    omniwm.invokeFlexCommand("Open Sound Menu")
+end
+
 local function render(ctx: Context): Element
     local m = audio.state(ctx)
+    local output = defaultOutput(ctx.data)
     local scale = look.scale(ctx)
     local style = ctx.data.bar.style
     if not style then
@@ -137,9 +190,10 @@ local function render(ctx: Context): Element
     local props: Props = {
         key = "volume",
         gap = if vertical then 1 else 5 * scale,
-        onClick = ui.popout,
+        -- OmniShell 0.9.5's standalone component wrapper only exports a bar view.
+        onClick = openSoundMenu,
         onScroll = audio.scroll,
-        help = "Volume",
+        help = volumeHelp(ctx, output),
         look.barGlyph(ctx, { name = m.symbol, size = 14 * scale, color = color }),
     }
     if m.volume then
@@ -158,13 +212,4 @@ local function render(ctx: Context): Element
     return if vertical then ui.column(group) else ui.row(group)
 end
 
-local function popout(ctx: Context): Element
-    local model = audio.model(ctx)
-    local audioPanel = look.audioPanel :: ((Context, any) -> Element)?
-    if audioPanel then
-        return audioPanel(ctx, model)
-    end
-    return look.panel(ctx, { w = look.width + 28, audio.content(ctx, nil, model) })
-end
-
-return { views = { bar = render, popout = popout } }
+return { views = { bar = render } }

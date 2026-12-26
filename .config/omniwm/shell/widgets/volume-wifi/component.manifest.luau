@@ -1,6 +1,6 @@
 --!strict
 return {
-    views = { "bar", "popout" },
+    views = { "bar" },
     capabilities = { provider = true },
     provider = { command = { "wifi-signal.py" } },
 }

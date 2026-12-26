@@ -45,6 +45,7 @@ return function(wm: typeof(omniwm))
     end
     register("Open Bluetooth Menu", "bluetooth")
     register("Open Wi-Fi Menu", "wifi")
+    register("Open Sound Menu", "sound")
     local function registerApp(name: string, bundleID: string)
         wm.command(name, function()
             wm.launch({ "/usr/bin/osascript", "-e", pressAppExtra, bundleID })
