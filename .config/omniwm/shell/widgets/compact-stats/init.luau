@@ -2,14 +2,17 @@
 
 local requireModule = require
 local look = requireModule("../lib/look")
-local renderDetails = requireModule("./compact-stats/details") :: (Context) -> Element
+local details = requireModule("./compact-stats/details") :: { popout: (Context) -> Element, remember: (Context) -> () }
 
 local BAR_WIDTH = 5
 local BAR_HEIGHT = 13
 
-local function meter(ctx: Context, label: string, symbol: string, value: number?): Element
+local function reading(ctx: Context, label: string, value: number?): string
+    return label .. ": " .. (if value then ctx.format.percent(math.clamp(value / 100, 0, 1)) else "Unavailable")
+end
+
+local function meter(symbol: string, value: number?): Element
     local fraction = if value then math.clamp(value / 100, 0, 1) else 0
-    local reading = if value then ctx.format.percent(fraction) else "Unavailable"
     local icon = { name = symbol, w = 14, h = 15, size = 13, color = "foreground" } :: SymbolProps
     local bar: Props = {
         w = BAR_WIDTH,
@@ -26,23 +29,30 @@ local function meter(ctx: Context, label: string, symbol: string, value: number?
             fill = "accent",
         })
     end
-    return ui.row({ gap = 2, help = label .. ": " .. reading, ui.symbol(icon), ui.stack(bar) })
+    return ui.row({ gap = 2, ui.symbol(icon), ui.stack(bar) })
 end
 
 function render(ctx: Context): Element
+    details.remember(ctx)
     return look.bar(ctx, {
         key = "stats",
         hover = look.hover,
         popout = true,
+        menu = true,
+        help = table.concat({
+            reading(ctx, "GPU", ctx.data.gpu),
+            reading(ctx, "CPU", ctx.data.cpu),
+            reading(ctx, "RAM", ctx.data.memory),
+        }, "\n"),
         ui.row({
             gap = 6,
-            meter(ctx, "GPU", "cube", ctx.data.gpu),
-            meter(ctx, "CPU", "cpu", ctx.data.cpu),
-            meter(ctx, "RAM", "memorychip", ctx.data.memory),
+            meter("cube", ctx.data.gpu),
+            meter("cpu", ctx.data.cpu),
+            meter("memorychip", ctx.data.memory),
         }),
     })
 end
 
 function popout(ctx: Context): Element
-    return renderDetails(ctx)
+    return details.popout(ctx)
 end

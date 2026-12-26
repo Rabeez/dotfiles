@@ -23,7 +23,7 @@ return {
             hiddenBar = {
                 enabled = true,
             },
-            center = {},
+            center = { "compact-stats-sampler" },
             leading = {
                 "edge-spacer",
                 "apple-menu",

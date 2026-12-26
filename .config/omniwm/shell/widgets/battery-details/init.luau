@@ -6,6 +6,7 @@
 local requireModule = require
 local look = requireModule("../lib/look")
 local battery = requireModule("../lib/battery")
+local renderDetails = requireModule("./battery-details/details") :: (Context) -> Element
 
 local function warningCell(level: number, text: string, w: number, h: number, tint: string): Element
     local body: Props = {
@@ -86,5 +87,5 @@ function render(ctx: Context): Element
 end
 
 function popout(ctx: Context): Element
-    return battery.popout(ctx)
+    return renderDetails(ctx)
 end
