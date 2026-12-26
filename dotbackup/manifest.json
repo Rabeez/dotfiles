@@ -44,6 +44,11 @@
           "tool": ""
         },
         {
+          "id": "thirdparty",
+          "inventory": "thirdparty-builds.json",
+          "tool": ""
+        },
+        {
           "id": "cargo",
           "inventory": "Cargofile",
           "tool": "cargo"

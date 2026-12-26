@@ -34,23 +34,17 @@ Zsh installs its managed checkouts under `${XDG_DATA_HOME:-$HOME/.local/share}/z
 
 ## Build Neovim from source
 
-Install Apple Command Line Tools, Git, Make, CMake, Ninja, curl, gettext, and gum. [Mac setup](setup-new-mac.md) installs the base tools. The build script uses upstream Neovim `master`, not a pinned release. It clones into `~/Programming/ThirdParty/neovim` or fast-forwards an existing clean upstream checkout. It stops rather than overwriting edits or a divergent branch.
-
-Preview:
+Use the [ThirdParty recovery group](../dotbackup/docs/external-tools.md#recover-thirdparty-local-builds) after installing the Homebrew build dependencies and deploying Zsh config. It builds upstream Neovim `master` in Release mode, installs into `~/.local/opt/neovim`, and preserves the existing Zsh `PATH` setup.
 
 ```sh
-cd ~/dotfiles
-./scripts/system_setup/install_nvim.sh --preview
+dotbackup restore external_tools --group thirdparty
 ```
-
-Build and verify the installed executable:
 
 ```sh
-./scripts/system_setup/install_nvim.sh --apply
-"$HOME/.local/opt/neovim/bin/nvim" --version
+dotbackup restore external_tools --group thirdparty --apply
 ```
 
-It builds Release and installs under `~/.local/opt/neovim`, with no `sudo`. Open a new Zsh and run `command -v nvim` if the shell still finds a different build.
+Open a new Zsh and run `command -v nvim` and `nvim --version`. If recovery stopped on a dirty checkout, review it before retrying; the restore never stashes or discards edits.
 
 ### Restore Neovim plugins and tools
 

@@ -151,10 +151,6 @@ brew "pastel"
 brew "pi-coding-agent"
 # Package management made easy
 brew "pixi"
-# Tool for managing OCI containers and pods
-brew "podman"
-# Alternative to docker-compose using podman
-brew "podman-compose"
 # PDF rendering library (based on the xpdf-3.0 code base)
 brew "poppler"
 # Cross-platform application and UI framework
@@ -219,8 +215,6 @@ brew "whisper.cpp"
 brew "worktrunk"
 # Access X11 clipboards from the command-line
 brew "xclip"
-# Blazing fast terminal file manager written in Rust, based on async I/O
-brew "yazi"
 # Feature-rich command-line audio/video downloader
 brew "yt-dlp"
 # Programming language designed for robustness, optimality, and clarity

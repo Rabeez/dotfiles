@@ -23,6 +23,7 @@ Commands without `--apply` preview locally. `--online` makes remote requests for
 | Capture package manifests and portable app settings | `dotbackup backup external_tools` |
 | Install missing Homebrew packages without requesting upgrades | `dotbackup restore external_tools --group homebrew` |
 | Restore only portable app settings | `dotbackup restore external_tools --group app_settings` |
+| Rebuild local Neovim and Yazi | `dotbackup restore external_tools --group thirdparty` |
 | Capture or restore macOS preferences | `dotbackup backup mac_system` or `dotbackup restore mac_system` |
 
 After checking the plan, repeat the relevant command with `--apply`. Review files under `backups/` before committing a capture. For apps whose preferences are saved on quit, quit the app before capture. For restore, install and quit the affected apps first. The settings group covers selected data such as Rex preferences and Obsidian plugin preferences, not full profiles. See [what each package and settings group restores](../dotbackup/docs/external-tools.md) and the [remaining recovery gaps](../dotbackup/docs/recovery-blockers.md).

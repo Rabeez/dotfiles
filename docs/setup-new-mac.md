@@ -46,7 +46,7 @@ cd ~/dotfiles
 ```
 
 1. **Globals:** Check Apple Command Line Tools, install Homebrew and the base tools, then build, check, and install `dotbackup` and its Zsh completion.
-2. **Configure:** Restore missing packages and eligible app settings, simulate Stow, deploy the dotfiles, then configure Neovim, plugins, and Pi. A Homebrew failure does not suppress independent package groups or settings checks. Stow links files; it does not install apps or bring back their live state.
+2. **Configure:** Restore Homebrew and [prepare the programming toolchains](../dotbackup/docs/external-tools.md#prepare-programming-toolchains) before restoring language packages. Restore eligible app settings, simulate Stow, deploy the dotfiles, then configure Neovim, plugins, and Pi. A runtime failure blocks dependent package groups and Pi but leaves independent steps available. Stow links files; it does not install apps or bring back their live state.
 
 For local-only recovery, preview `dotbackup restore mac_system` and add `--apply` after review. For **Step 2 Recovery** with remote staging, use:
 
@@ -58,7 +58,7 @@ Step 2 saves rollback inputs and applies eligible macOS preferences. It restores
 
 ## Check the restore result
 
-Use the setup report and its targeted retry commands for any failed checkpoint. Step 1 restores app settings, default handlers, Sublime Package Control, and the local Obsidian retrieval CLI. It also invokes the [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) for Pane and Vicinae. [Helium](../dotbackup/docs/browser.md) must have been opened once before Step 2; quit it before restoring settings. Step 2 applies the native macOS snapshot. Dock pins, login items, and desktop sessions are not recovery targets.
+Use the setup report and its targeted retry commands for any failed checkpoint. Step 1 restores app settings, default handlers, Sublime Package Control, and the local Obsidian retrieval CLI. It also restores [ThirdParty local builds](../dotbackup/docs/external-tools.md#recover-thirdparty-local-builds) after Homebrew and dotfile deployment. The [desktop patch installer](../scripts/system_setup/install_patched_apps.sh) builds Pane and Vicinae. [Helium](../dotbackup/docs/browser.md) must have been opened once before Step 2; quit it before restoring settings. Step 2 applies the native macOS snapshot. Dock pins, login items, and desktop sessions are not recovery targets.
 
 macOS may request fresh permission or browser-handler consent on the replacement machine. Account sign-in is separate from settings restore. The [recovery report](../dotbackup/docs/recovery-blockers.md) lists settings and install paths that still lack automatic recovery; do not count them as complete.
 

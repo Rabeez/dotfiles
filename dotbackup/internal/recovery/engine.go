@@ -90,6 +90,7 @@ func (a App) runReport(op, id string, run func(*report) error) error {
 }
 
 type Options struct {
+	Debug                               bool
 	Apply, Preview, DryRun, Online      bool
 	Group, Browser                      string
 	ForceBrowser, AllowEmpty            bool
@@ -106,6 +107,9 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 		}
 		if o.Online && t.Service == "" {
 			return errors.New("--online is only available for remote targets")
+		}
+		if o.Debug && (op != "backup" || t.ID != "external_tools" || (o.Group != "" && o.Group != "thirdparty")) {
+			return errors.New("--debug applies to external_tools backups that include ThirdParty builds")
 		}
 		if t.ID == "browser" {
 			if o.Group != "" {
@@ -142,6 +146,9 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 			if o.Group != "" {
 				args = append(args, "--group", o.Group)
 			}
+			if o.Debug {
+				args = append(args, "--debug")
+			}
 
 			r.applyCommand = a.previewCommand(strings.Join(args, " "))
 		}
@@ -156,6 +163,14 @@ func (a App) Target(ctx context.Context, op string, t registry.Target, o Options
 			}
 			switch t.ID {
 			case "external_tools":
+				if o.Group == "" || o.Group == "thirdparty" {
+					detail := "Validate reviewed local tool origins, install paths and activation; skip reference checkouts"
+					if op == "restore" {
+						detail = "Clone or fast-forward the tracked upstream branch; build with logical CPUs minus two and verify each command"
+					}
+					a.section("ThirdParty build " + op)
+					a.record(r, "ThirdParty builds", "proposed", detail, thirdPartyManifest)
+				}
 				if o.Group == "app_settings" {
 					detail := "Capture portable settings and custom themes; missing sources leave earlier snapshots intact"
 					if op == "restore" {

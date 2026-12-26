@@ -21,6 +21,12 @@ func TestTrackedInputs(t *testing.T) {
 	external, _ := m.Lookup("external_tools")
 	dir := filepath.Join(repo, external.Source)
 	for _, g := range external.Groups {
+		if g.ID == "thirdparty" {
+			if _, err := loadLocalBuilds(filepath.Join(dir, g.Inventory)); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
 		if g.Inventory == "" || g.Tool == "brew" {
 			continue
 		}

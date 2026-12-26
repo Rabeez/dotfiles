@@ -2,7 +2,6 @@
 corepack
 eas-cli
 npm
-pnpm
 remark-cli
 remark-parse
 remark-stringify

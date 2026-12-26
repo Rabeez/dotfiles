@@ -45,7 +45,7 @@ prefix="$(brew --prefix)"
 [[ -d "$prefix" && -w "$prefix" ]] || { printf 'Homebrew prefix is not writable: %s\n' "$prefix" >&2; exit 1; }
 failed=0
 checkpoint 'incomplete: installing global tools'
-for tool in gum coreutils grep gawk make gnu-tar curl unzip gzip bc git python fnm ca-certificates go; do
+for tool in gum coreutils grep gawk make gnu-tar curl unzip gzip bc git python ca-certificates go; do
 	if ! brew list --versions "$tool" >/dev/null && ! brew install "$tool"; then
 		printf 'Global package failed: %s\n' "$tool" >&2
 		failed=1
@@ -56,11 +56,6 @@ for cask in font-maple-mono-nf ghostty@tip; do
 	if ! brew list --cask --versions "$cask" >/dev/null && ! brew install --cask "$cask"; then failed=1; fi
 done
 dotfiles_homebrew_path
-if command -v fnm >/dev/null; then
-	if fnm install 24 && eval "$(fnm env --shell bash)" && fnm use 24; then
-		command -v pnpm >/dev/null || npm install --global pnpm@10 || failed=1
-	else failed=1; fi
-else failed=1; fi
 checkpoint 'incomplete: building dotbackup from checkout'
 command -v go >/dev/null || { printf '%s\n' 'Go is unavailable; repair the Go installation and retry Step 0.' >&2; exit 1; }
 (cd "$REPO/dotbackup" && go build -mod=readonly -o "$work/dotbackup" ./cmd/dotbackup)

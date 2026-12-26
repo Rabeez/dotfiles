@@ -262,14 +262,6 @@ func (a App) packageHooks(ctx context.Context, dir string, brewfile []byte, r *r
 		}
 		return false
 	}
-	if _, e := exec.LookPath("rustup"); e == nil || contains("brew", "rustup") {
-		if _, e := commandOutput(ctx, "rustup", nil, 1<<20, "default"); e != nil {
-			if _, e := commandOutput(ctx, "rustup", nil, 8<<20, "default", "stable"); e != nil {
-				return fmt.Errorf("Rust toolchain hook: %w", e)
-			}
-		}
-		a.record(r, "rustup", "complete", "Default toolchain available", "")
-	}
 	if _, e := exec.LookPath("wt"); e == nil || contains("brew", "worktrunk") {
 		raw, e := commandOutput(ctx, "wt", nil, 1<<20, "config", "shell", "init", "zsh")
 		if e != nil {

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "tools": [
+    {
+      "id": "neovim",
+      "clone": "neovim",
+      "origin": "https://github.com/neovim/neovim.git",
+      "recipe": "neovim-make",
+      "prefix": ".local/opt/neovim",
+      "binary": "bin/nvim",
+      "activation": {
+        "kind": "zsh-path",
+        "path": ".local/opt/neovim/bin/nvim",
+        "config": ".config/zsh/dev.zsh",
+        "fallback": "build/bin/nvim"
+      }
+    },
+    {
+      "id": "yazi",
+      "clone": "yazi",
+      "source_root": "Programming/Probe",
+      "branch": "main",
+      "companion": "bin/ya",
+      "origin": "https://github.com/sxyazi/yazi.git",
+      "recipe": "yazi-cargo",
+      "prefix": ".local/opt/yazi",
+      "binary": "bin/yazi",
+      "activation": {
+        "kind": "symlink",
+        "path": ".local/bin/yazi"
+      }
+    }
+  ]
+}

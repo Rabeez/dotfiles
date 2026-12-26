@@ -75,6 +75,7 @@ func rootCommand(a *recovery.App) *cobra.Command {
 
 		if op == "backup" {
 			cmd.Flags().StringVar(&o.Browser, "browser", "", "Bookmark browser/profile, such as helium/Default")
+			cmd.Flags().BoolVar(&o.Debug, "debug", false, "Include omitted ThirdParty checkouts in backup diagnostics")
 			cmd.Flags().BoolVar(&o.ForceBrowser, "force-browser", false, "Allow a reviewed bookmark source change")
 			cmd.Flags().BoolVar(&o.AllowEmpty, "allow-empty", false, "Allow replacement with an intentionally empty bookmark tree")
 		}

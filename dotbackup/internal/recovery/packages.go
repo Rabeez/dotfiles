@@ -81,8 +81,13 @@ func nodeDependencies(raw []byte) ([]string, error) {
 	}
 	return result, nil
 }
-func (a App) installedPackages(ctx context.Context, tool string) ([]string, error) {
-	run := func(args ...string) ([]byte, error) { return commandOutput(ctx, tool, nil, 2<<20, args...) }
+func (a App) installedPackages(ctx context.Context, tool string, managed bool) ([]string, error) {
+	run := func(args ...string) ([]byte, error) {
+		if managed {
+			return a.runPackageCommand(ctx, tool, 2<<20, args...)
+		}
+		return commandOutput(ctx, tool, nil, 2<<20, args...)
+	}
 	read := func(args ...string) (string, error) {
 		data, e := run(args...)
 		return strings.TrimSpace(string(data)), e
@@ -238,9 +243,19 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 	}
 	var plan []planned
 	var brewfile []byte
+	var builds localBuilds
+	var buildManifest string
 	// Validate every selected input before any package install or snapshot write.
 	for _, g := range t.Groups {
 		if o.Group != "" && o.Group != g.ID {
+			continue
+		}
+		if g.ID == "thirdparty" {
+			buildManifest = filepath.Join(dir, g.Inventory)
+			builds, e = loadLocalBuilds(buildManifest)
+			if e != nil {
+				return fmt.Errorf("ThirdParty build manifest: %w", e)
+			}
 			continue
 		}
 		if g.Inventory == "" {
@@ -325,7 +340,14 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 		if op == "restore" && (len(p.saved) == 0 || p.Tool == "brew") {
 			continue
 		}
-		if _, e := exec.LookPath(p.Tool); e != nil {
+		if op == "restore" && scopedToolchain(p.Tool) {
+			if err := a.progress(ctx, "Checking "+p.Tool+" toolchain", func() error { return a.prepareToolchain(ctx, p.Tool, false) }); err != nil {
+				failed++
+				preflightFailed = true
+				a.record(r, p.ID, "failed", "Toolchain not ready: "+a.localCause(err), p.path)
+				continue
+			}
+		} else if _, e := exec.LookPath(p.Tool); e != nil {
 			if op == "restore" {
 				failed++
 				preflightFailed = true
@@ -349,11 +371,18 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 		if op == "backup" {
 			label = "Capturing " + p.Tool + " inventory"
 		}
-		e = a.progress(ctx, label, func() error { var err error; p.installed, err = a.installedPackages(ctx, p.Tool); return err })
+		e = a.progress(ctx, label, func() error {
+			var err error
+			p.installed, err = a.installedPackages(ctx, p.Tool, op == "restore")
+			return err
+		})
 		if e == nil && op == "backup" {
 			slices.Sort(p.installed)
 			data := "# Installed packages (one per line)\n"
 			for _, pkg := range slices.Compact(p.installed) {
+				if p.Tool == "npm" && (pkg == "pnpm" || pkg == "yarn") {
+					continue
+				}
 				data += pkg + "\n"
 			}
 			e = safefile.ReplaceRegular(p.path, []byte(data))
@@ -391,6 +420,10 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 				continue
 			}
 			for _, pkg := range p.saved {
+				// Older snapshots listed manager bootstraps among regular npm tools.
+				if p.Tool == "npm" && (pkg == "pnpm" || pkg == "yarn") {
+					continue
+				}
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
@@ -403,13 +436,19 @@ func (a App) packages(ctx context.Context, op string, t registry.Target, o Optio
 					a.record(r, step, "manual", "Local package: run sh scripts/integrations/obsidian-knowledge-cli/install.sh from the repo root", "")
 					continue
 				}
-				if e := a.progress(ctx, "Installing "+step, func() error { _, e := commandOutput(ctx, p.Tool, nil, 8<<20, argsInstall(p.Tool, pkg)...); return e }); e != nil {
+				if e := a.progress(ctx, "Installing "+step, func() error { _, e := a.runPackageCommand(ctx, p.Tool, 8<<20, argsInstall(p.Tool, pkg)...); return e }); e != nil {
 					failed++
 					a.record(r, step, "failed", a.localCause(e), "")
 				} else {
 					a.record(r, step, "installed", "", "")
 				}
 			}
+		}
+	}
+	if buildManifest != "" {
+		if err := a.thirdParty(ctx, op, builds, buildManifest, o.Debug, r); err != nil {
+			failed++
+			a.record(r, "ThirdParty builds", "failed", a.localCause(err), buildManifest)
 		}
 	}
 	if o.Group == "" {

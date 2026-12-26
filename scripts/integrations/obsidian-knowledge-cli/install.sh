@@ -4,16 +4,18 @@ set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 case ${1-} in
   '') ;;
-  --help|-h) printf '%s\n' 'Usage: install.sh [--help]' 'Uses Homebrew Node/npm when available, matching external-tools restore. Does not read or write the vault.'; exit 0 ;;
+  --help|-h) printf '%s\n' 'Usage: install.sh [--help]' 'Uses Homebrew Node/npm for standalone installs when available. Does not read or write the vault.'; exit 0 ;;
   *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
 esac
-# The restore system puts Homebrew first. Standalone runs use the same npm prefix.
-for prefix in "${HOMEBREW_PREFIX:-/opt/homebrew}" /usr/local; do
-  if [ -x "$prefix/bin/brew" ] && [ -x "$prefix/bin/node" ] && [ -x "$prefix/bin/npm" ]; then
-    export PATH="$prefix/bin:$PATH"
-    break
-  fi
-done
+# Setup already selected its managed fnm runtime.
+if [ "${DOTBACKUP_MANAGED_NODE:-}" != 1 ]; then
+  for prefix in "${HOMEBREW_PREFIX:-/opt/homebrew}" /usr/local; do
+    if [ -x "$prefix/bin/brew" ] && [ -x "$prefix/bin/node" ] && [ -x "$prefix/bin/npm" ]; then
+      export PATH="$prefix/bin:$PATH"
+      break
+    fi
+  done
+fi
 for tool in git node npm; do
   command -v "$tool" >/dev/null 2>&1 || { printf '%s is required\n' "$tool" >&2; exit 1; }
 done

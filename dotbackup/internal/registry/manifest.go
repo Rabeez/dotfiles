@@ -180,6 +180,13 @@ func Load(repo string) (Manifest, error) {
 			if t.ID != "external_tools" || !identifier.MatchString(g.ID) || ids[g.ID] {
 				return m, errors.New("invalid package group")
 			}
+			if g.ID == "thirdparty" {
+				if g.Inventory != "thirdparty-builds.json" || g.Tool != "" || files[g.Inventory] {
+					return m, errors.New("invalid ThirdParty manifest group")
+				}
+				ids[g.ID], files[g.Inventory] = true, true
+				continue
+			}
 			if g.Inventory != "" {
 				if tool := groupTools[g.Inventory]; tool == "" || tool != g.Tool || files[g.Inventory] {
 					return m, errors.New("invalid package inventory")

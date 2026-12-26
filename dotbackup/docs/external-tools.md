@@ -27,6 +27,56 @@ When needed, the restore initializes Markdown Preview in the background and grac
 
 Helium is installed from the Homebrew inventory. Back up and restore its preferences, extensions, and bookmarks separately with the [browser workflow](browser.md).
 
+## Prepare programming toolchains
+
+On a new Mac, Step 1 installs the Homebrew runtime managers, then runs **Programming toolchains** before restoring language package inventories or configuring Pi. The policy is:
+
+| Ecosystem | Runtime used for restore |
+| --- | --- |
+| Go | Homebrew’s stable `go`, with `GOTOOLCHAIN=auto` for modules that require a newer compiler. |
+| Rust | `rustup` installs and selects stable; Cargo restore explicitly runs on stable, even in a directory with an override. |
+| Node | `fnm` selects the newest patch of the supported Node 24 LTS major. Restore runs npm and pnpm 10 under that Node, not the shell’s Node. Yarn Classic 1 is installed only if `Yarnfile` has entries, because those restores use `yarn global`. |
+| Python CLI tools | `uv` uses managed Python 3.13 with the latest patch on setup. Tool installs have isolated environments and do not install into system Python. |
+| Bun | Homebrew’s Bun runtime. |
+
+For direct `dotbackup restore external_tools --apply` or a single package group, the CLI checks the selected runtime and prepares managed tools that are missing. Restore Homebrew first if its runtime or manager is absent. Restore does not upgrade unrelated Homebrew packages or change project-level runtime pins. It does not copy registry credentials or machine-specific package-manager config.
+
+If the new-Mac checkpoint fails, fix the reported runtime and retry before retrying a package group:
+
+```sh
+dotbackup setup 1 --apply --retry toolchains
+```
+
+## Recover ThirdParty local builds
+
+The `thirdparty` group manages local source builds, usually under `~/Programming/ThirdParty`. Tools with another established checkout path are recorded explicitly. It does not back up source trees, uncommitted changes, binaries, Git credentials, reference clones, or extracted releases. The [manifest](../../backups/external_tools/thirdparty-builds.json) owns the reinstall source, clone path, install prefix, executable, and per-tool shell or symlink activation.
+
+```sh
+dotbackup backup external_tools --group thirdparty --preview
+```
+
+```sh
+dotbackup backup external_tools --group thirdparty --apply --debug
+```
+
+`--debug` lists omitted reference checkouts during backup only. An unregistered checkout with executable build output in `build/bin` or `target/release`, or exposed through `PATH` or its symlinks, stops capture for review. This is not a general-purpose build autodetector. Add each new local tool to the manifest with its reviewed public GitHub origin and install recipe; if the standard Make `PREFIX` recipe does not fit, add a dedicated adapter. An absent tool does not erase its recovery entry.
+
+Restore Homebrew dependencies and deploy dotfiles first. Then preview and apply:
+
+```sh
+dotbackup restore external_tools --group thirdparty
+```
+
+```sh
+dotbackup restore external_tools --group thirdparty --apply
+```
+
+Restore creates missing clone directories and builds the latest commit on the project’s upstream default branch (`master` for Neovim, `main` for Yazi) with two logical CPUs left free (minimum one job). It can switch a clean checkout back to the tracked branch and fast-forward it. A dirty checkout, wrong origin, or tracked local branch with unmerged commits is left alone. The report links each private build log under `~/.local/state/dotbackup/thirdparty/`. Clone, build, install, and verification failures are reported separately from the package inventory work.
+
+Neovim keeps its tracked Zsh activation: the installed executable in `~/.local/opt/neovim/bin` takes priority, with the checkout's `build/bin` as fallback. No alias or duplicate symlink is needed for Neovim. Reopen Zsh and check `command -v nvim`; [restore plugins separately](../../docs/maintenance.md#restore-neovim-plugins-and-tools).
+
+Yazi builds `yazi` and its companion `ya` together from `~/Programming/Probe/yazi` with stable Rust and the upstream lockfile. Both binaries are installed under `~/.local/opt/yazi/bin` and linked from `~/.local/bin` ahead of Homebrew. New-Mac setup does not install the Homebrew formula. If it is installed separately, the local build takes precedence.
+
 ## Calibre settings and plugins
 
 The app settings group deploys [native Calibre files](../../.config/calibre/) and registers the tracked plugin archives with target-local paths. It also merges the saved toolbar, palette, import, viewer, editor, and plugin choices. The iCloud library is not copied. Review changes to conversion presets, templates, and plugins in dotfiles; app backup reports differences rather than making a second copy. User databases, credentials, and device bindings are not settings inputs.

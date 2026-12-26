@@ -34,7 +34,17 @@ func (a App) setupTasks(m registry.Manifest) []setupTask {
 		return func(ctx context.Context, r *report) error {
 			// These are setup helpers, not backup/restore adapters. Preserve their own
 			// prompts when running interactively, but do not mix output into JSON.
-			cmd := exec.CommandContext(ctx, filepath.Join(a.Repo, "scripts/system_setup", name), args...)
+			path := filepath.Join(a.Repo, "scripts/system_setup", name)
+			var cmd *exec.Cmd
+			if name == "setup_pi.sh" {
+				var err error
+				cmd, err = resolvedNodeScript(ctx, path, args...)
+				if err != nil {
+					return err
+				}
+			} else {
+				cmd = exec.CommandContext(ctx, path, args...)
+			}
 			cmd.Dir = a.Repo
 			cmd.Stdin = a.In
 			cmd.Stdout = a.ErrOut
@@ -56,32 +66,40 @@ func (a App) setupTasks(m registry.Manifest) []setupTask {
 	ts = append(ts, setupTask{"homebrew", "Homebrew bundle", 1, nil, func(ctx context.Context, r *report) error {
 		return a.packages(ctx, "restore", packages, Options{Apply: true, Group: "homebrew"}, r)
 	}})
+	ts = append(ts, setupTask{"toolchains", "Prepare stable programming toolchains", 1, []string{"homebrew"}, a.freshToolchains})
 	for _, g := range packages.Groups {
-		if g.ID == "homebrew" || g.ID == "app_settings" {
+		if g.ID == "homebrew" || g.ID == "app_settings" || g.ID == "thirdparty" {
 			continue
 		}
 		name := g.ID
-		ts = append(ts, setupTask{"packages_" + name, "Package group " + name, 1, nil, func(ctx context.Context, r *report) error {
+		needs := []string{"toolchains"}
+		if name == "hooks" {
+			needs = []string{"homebrew"}
+		}
+		ts = append(ts, setupTask{"packages_" + name, "Package group " + name, 1, needs, func(ctx context.Context, r *report) error {
 			return a.packages(ctx, "restore", packages, Options{Apply: true, Group: name}, r)
 		}})
 	}
 	ts = append(ts,
 		setupTask{"stow_tools", "Stow and GNU utilities", 1, nil, required("stow", "gstat", "ggrep")},
 		setupTask{"deploy", "Stow dry-run and deploy dotfiles", 1, []string{"stow_tools"}, script("deploy_dotfiles.sh")},
-		setupTask{"packages_app_settings", "Restore and verify app preferences and associations", 1, []string{"homebrew", "deploy"}, func(ctx context.Context, r *report) error {
+		setupTask{"packages_app_settings", "Restore and verify app preferences and associations", 1, []string{"homebrew", "toolchains", "deploy"}, func(ctx context.Context, r *report) error {
 			return a.packages(ctx, "restore", packages, Options{Apply: true, Group: "app_settings"}, r)
 		}},
 		setupTask{"obsidian_knowledge_cli", "Install the pinned Obsidian retrieval CLI", 1, []string{"homebrew", "packages_npm"}, func(ctx context.Context, r *report) error {
 			return a.progress(ctx, "Installing and verifying the Obsidian retrieval CLI", func() error {
-				_, err := commandOutput(ctx, filepath.Join(a.Repo, "scripts/integrations/obsidian-knowledge-cli/install.sh"), nil, 1<<20)
+				bin, args := nodeCommand(filepath.Join(a.Repo, "scripts/integrations/obsidian-knowledge-cli/install.sh"))
+				_, err := commandOutput(ctx, bin, append(os.Environ(), "DOTBACKUP_MANAGED_NODE=1"), 1<<20, args...)
 				return err
 			})
 		}},
 		setupTask{"plugins", "Configure shell and terminal plugins", 1, []string{"deploy"}, script("install_plugins.sh")},
 		setupTask{"patched_apps", "Build and install the pinned Pane and Vicinae patches", 1, []string{"homebrew"}, script("install_patched_apps.sh", "--apply")},
-		setupTask{"neovim", "Build and install Neovim", 1, nil, script("install_nvim.sh", "--apply")},
+		setupTask{"neovim", "Restore ThirdParty local builds", 1, []string{"homebrew", "toolchains", "deploy"}, func(ctx context.Context, r *report) error {
+			return a.packages(ctx, "restore", packages, Options{Apply: true, Group: "thirdparty"}, r)
+		}},
 		setupTask{"neovim_plugins", "Configure Neovim plugins", 1, []string{"deploy", "neovim"}, script("setup_nvim_plugins.sh")},
-		setupTask{"pi_check", "Check Pi runtime compatibility", 1, nil, script("setup_pi.sh", "--check")},
+		setupTask{"pi_check", "Check Pi runtime compatibility", 1, []string{"toolchains"}, script("setup_pi.sh", "--check")},
 		setupTask{"pi", "Configure Pi", 1, []string{"deploy", "pi_check"}, script("setup_pi.sh")},
 		setupTask{"mac_system", "Restore macOS preferences with rollback", 2, nil, func(ctx context.Context, r *report) error { return a.preferences(ctx, "restore", mac, r) }},
 		setupTask{"programming_data", "Offer isolated Programming recovery", 2, nil, func(ctx context.Context, r *report) error {
