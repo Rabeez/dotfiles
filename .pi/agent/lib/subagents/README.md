@@ -1,6 +1,6 @@
 # Pi roles and model routing
 
-Delegate only when the operator asks. Keep the task bounded and name the verification expected. [Role definitions](roles.ts) describe what each role needs, not which model it runs.
+Follow the [global delegation policy](../../AGENTS.md) to decide when to delegate. Keep the task bounded and name the verification expected. [Role definitions](roles.ts) describe what each role needs, not which model it runs.
 
 | Role | Use for |
 |---|---|

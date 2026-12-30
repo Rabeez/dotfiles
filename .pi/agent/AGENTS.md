@@ -12,4 +12,6 @@ Never install Python packages into system Python. Use the project's managed envi
 
 # Subagent delegation
 
-Use the smallest useful number of children for bounded work that benefits from parallelism or independent review. Give each child a narrow task and verification criteria; keep one writer per file set. Continue independent work while children run and verify consequential findings yourself. Use `delegate` for generic scheduled checks so they inherit the active model. See the [role guide](lib/subagents/README.md) for role selection and model routing.
+You have standing permission to delegate across projects without waiting for an explicit request. Proactively use subagents when an independent review would materially improve confidence or when bounded, independent subtasks can run in parallel to save time or improve coverage. Keep small or tightly coupled tasks local, and respect any task or project restriction on delegation.
+
+Use the smallest useful number of children. Give each child a narrow task and verification criteria; keep one writer per file set. Continue independent work while children run and verify consequential findings yourself. Use `delegate` for generic scheduled checks so they inherit the active model. See the [role guide](lib/subagents/README.md) for role selection and model routing.
