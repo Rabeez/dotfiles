@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/src/modes/interactive/theme/theme-schema.json",
+  "$schema": "https://pi.dev/schemas/theme.schema.json",
   "name": "catppuccin-neutral-mocha",
   "appearance": "dark",
   "vars": {
@@ -66,10 +66,10 @@
     "toolDiffAdded": "green",
     "toolDiffRemoved": "red",
     "toolDiffContext": "overlay1",
-    "syntaxComment": "overlay0",
+    "syntaxComment": "subtext0",
     "syntaxKeyword": "mauve",
     "syntaxFunction": "blue",
-    "syntaxVariable": "text",
+    "syntaxVariable": "pink",
     "syntaxString": "green",
     "syntaxNumber": "peach",
     "syntaxType": "yellow",

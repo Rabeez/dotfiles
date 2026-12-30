@@ -2,7 +2,7 @@ import { disclosure } from "./disclosure.ts";
 import { UI_COLORS } from "./colors.ts";
 import { diffCountText, diffHeadingColors, wrappedToolDiff } from "./diff-colors.ts";
 import { Container, Text, stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
-import { cleanToolText, enrichToolOutput, toolArguments, toolCode, toolOutput } from "./tool-content.ts";
+import { cleanToolText, enrichToolOutput, shellCommandLines, toolArguments, toolCode, toolOutput } from "./tool-content.ts";
 import { CollapsibleToolResultComponent } from "./collapsible.ts";
 import { numberedNewFileResult, numberedReadResult, wrapFileLine } from "./code-rendering.ts";
 import { diagnosticHeading, diagnosticText } from "./diagnostics.ts";
@@ -28,12 +28,12 @@ class OneLineComponent {
 export function highlightedBashCall(args: any, theme: any): any | undefined {
   const command = typeof args?.command === "string" ? args.command : "";
   if (!command) return undefined;
-  const lines = toolCode(command, "bash", theme);
+  const lines = shellCommandLines(command, theme);
   return {
     render(width: number) {
       const gutter = width >= 6 ? 2 : 0;
       return lines.flatMap((line, i) => wrapFileLine(line, width - gutter).map((row, j) =>
-        (gutter ? i === 0 && j === 0 ? theme.fg(UI_COLORS.primary, "$ ") : "  " : "") + row));
+        (gutter ? i === 0 && j === 0 ? theme.fg("syntaxOperator", "$ ") : "  " : "") + row));
     },
     invalidate() {},
   };
@@ -75,7 +75,6 @@ function toolSummary(name: string, args: any, result: any, context: any, theme: 
   const icon = theme.fg(UI_COLORS.muted, toolIcon(skill ? "skill" : name));
   const label = skill ? `Skill / ${stripTerminalSequences(skill[1]!).replace(/\s+/g, " ")}` : name === "todo" && pending ? "Updating todo list" : name === "todo" && failed ? "Todo update failed" : toolDisplayName(name);
   const title = `${chevron}${icon} ${theme.fg(!pending || skill || name.startsWith("mcp__") ? UI_COLORS.secondary : UI_COLORS.heading, theme.bold(label))}`;
-  const detail = formatToolArguments(name, args).replace(/\s+/g, " ");
   const summary = (pending ? "" : summarizeToolResult(name, result, failed, args)).replace(/\s+/g, " ").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").trim();
   const token = failed ? UI_COLORS.error : /\b(?:failed|FAIL)\b/.test(summary) ? UI_COLORS.warning : UI_COLORS.muted;
   const status = failed ? theme.fg(UI_COLORS.error, " ✕") : "";
@@ -83,7 +82,17 @@ function toolSummary(name: string, args: any, result: any, context: any, theme: 
   const budget = Math.max(0, width - visibleWidth(title + status) - 3);
   const outcome = truncateToWidth(summary, Math.max(1, budget), "…");
   const argumentWidth = Math.min(54, Math.max(0, budget - visibleWidth(outcome + duration) - 2));
-  const argument = detail && argumentWidth >= 4 ? `  ${theme.fg(UI_COLORS.muted, truncateToWidth(detail, argumentWidth, "…"))}` : "";
+  let argument = "";
+  if (argumentWidth >= 4) {
+    if (name === "bash") {
+      // The body already shows the full command when open. Bound highlighting work while arguments stream.
+      const preview = !expanded && typeof args?.command === "string" ? /^[^\r\n]{0,512}/.exec(args.command)?.[0].trim() : "";
+      if (preview) argument = `  ${truncateToWidth(shellCommandLines(preview, theme)[0], argumentWidth, "…")}`;
+    } else {
+      const detail = formatToolArguments(name, args).replace(/\s+/g, " ");
+      if (detail) argument = `  ${theme.fg(UI_COLORS.muted, truncateToWidth(detail, argumentWidth, "…"))}`;
+    }
+  }
   const isDiff = !failed && ["edit", "write", "apply_patch"].includes(name) && /^(?:\+\d+(?:\s+[−-]\d+)?|[−-]\d+)$/.test(outcome);
   const styledOutcome = isDiff ? diffCountText(outcome, theme) : theme.fg(token, outcome);
   return `${title}${argument}${status}${outcome ? theme.fg(UI_COLORS.muted, " · ") + styledOutcome : ""}${duration ? theme.fg(UI_COLORS.subtle, duration) : ""}`;

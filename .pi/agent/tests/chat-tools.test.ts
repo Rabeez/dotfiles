@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { getPackageDir, SkillInvocationMessageComponent } from "@earendil-works/pi-coding-agent";
 import { Container, Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { decorateCodemodeRenderer, decorateToolResultRenderer, createCompactToolRenderers, summarizeToolResult } from "../lib/visual-polish/tools.ts";
+import { shellCommandLines, toolArguments } from "../lib/visual-polish/tool-content.ts";
 import { createDiagnosticNoticeRenderer, diagnosticHeading, diagnosticSummary, diagnosticText } from "../lib/visual-polish/diagnostics.ts";
 
 import { installSkillCards } from "../lib/visual-polish/transcript.ts";
@@ -426,6 +427,53 @@ test("expanded tool payloads use Markdown, JSON and shell syntax without reinter
   const bash = createCompactToolRenderers("bash").renderResult(result("# literal heading\n**literal**"), { expanded: true }, theme, context({ command: "printf 'here'" })).render(100) as string[];
   assert.ok(bash.some(line => line.includes(theme.getFgAnsi("syntaxString") + "'here'")));
   assert.match(bash.map(stripTerminalSequences).join("\n"), /\*\*literal\*\*/);
+});
+
+test("Bash previews and expanded commands use distinct syntax roles in both themes", () => {
+  const command = `MODE=dev rg --glob='*.ts' -n "$USER" src | sort -u 2>errors.log # note`;
+  const renderer = createCompactToolRenderers("bash");
+  const ctx = context({ command });
+  for (const appearance of ["latte", "mocha"]) {
+    const palette = loadThemeFromPath(new URL(`../themes/catppuccin-neutral-${appearance}.json`, import.meta.url).pathname, "truecolor");
+    const previewTokens = [palette.fg("syntaxFunction", "rg"), palette.fg("syntaxType", "--glob"), palette.fg("syntaxString", "'*.ts'")];
+    for (const pending of [true, false]) {
+      const card = pending ? renderer.renderCall(ctx.args, palette, { ...ctx, isPartial: true })
+        : renderer.renderResult(result("plain stdout"), { expanded: false }, palette, ctx);
+      const rows = card.render(120) as string[];
+      assert.equal(rows.length, 1);
+      for (const token of previewTokens) assert.ok(rows[0].includes(token));
+      assert.ok(visibleWidth(card.render(32)[0]) <= 32);
+    }
+    const card = renderer.renderResult(result("plain stdout"), { expanded: true }, palette, ctx);
+    const rows = card.render(120) as string[];
+    assert.match(stripTerminalSequences(rows[1]), /\$ MODE=dev rg .* \| sort -u 2>errors\.log # note/);
+    assert.doesNotMatch(stripTerminalSequences(rows[0]), /--glob/);
+    for (const token of [...previewTokens, palette.fg("syntaxVariable", "MODE"), palette.fg("syntaxVariable", "$USER"),
+      palette.fg("syntaxOperator", "|"), palette.fg("syntaxOperator", "2>"),
+      palette.fg("syntaxFunction", "sort"), palette.fg("syntaxComment", "# note")]) {
+      assert.ok(rows[1].includes(token), `Missing ${JSON.stringify(token)} in ${appearance}`);
+    }
+    assert.ok(card.render(32).every((line: string) => visibleWidth(line) <= 32));
+    const otherTool = toolArguments("mcp__terminal__run", { command }, palette);
+    for (const token of previewTokens) assert.ok(otherTool.render(120).some(line => line.includes(token)));
+  }
+});
+
+test("shell highlighting preserves quoted literals, escaped text, continuations and compound input", () => {
+  const source = [String.raw`if test -n "$HOME"; then`, "  " + String.raw`printf '%s\n' 'a|b # literal' "\$USER $HOME" -- --literal` + " \\",
+    String.raw`    x\&y x#y`, "fi"].join("\n");
+  const lines = shellCommandLines(source, theme);
+  assert.equal(lines.map(stripTerminalSequences).join("\n"), source);
+  assert.ok(lines[0].includes(theme.fg("syntaxKeyword", "if")));
+  assert.ok(lines[1].includes(theme.fg("syntaxString", "'a|b # literal'")));
+  assert.ok(!lines[1].includes(theme.fg("syntaxVariable", "$USER")));
+  assert.ok(lines[1].includes(theme.fg("syntaxVariable", "$HOME")));
+  assert.ok(!lines[1].includes(theme.fg("syntaxType", "--literal")));
+  assert.ok(lines[2].includes(theme.fg("text", "x#y")));
+  for (const command of ["cat <<'EOF'\ntext | literal\nEOF\necho done", 'echo "$(printf %s test)"', `printf '\u001b[31mred\u001b[0m'`]) {
+    assert.equal(shellCommandLines(command, theme).map(stripTerminalSequences).join("\n"), stripTerminalSequences(command));
+    assert.ok(!shellCommandLines(command, theme).join("\n").includes("\u001b[31m"));
+  }
 });
 
 test("expanded tools wrap full paths, commands and change lines; the summary remains one row", () => {
