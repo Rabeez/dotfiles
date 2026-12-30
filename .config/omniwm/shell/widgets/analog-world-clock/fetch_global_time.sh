@@ -3,7 +3,9 @@ set -eu
 
 # The native popout and this CLI read the same manifest. The long string keeps
 # the editable payload JSON, without evaluating Luau from the shell.
-if [ "${1:-}" = --manifest ] && [ "$#" -eq 1 ]; then
+if [ "$#" -eq 1 ] && { [ "$1" = --manifest ] || [ "$1" = --cached ]; }; then
+    mode=--entry
+    [ "$1" != --cached ] || mode=--cached-entry
     directory=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
     entries=$(awk 'NR == 1 { next } $0 == "]==]" { exit } { print }' "$directory/locations.luau" |
         /usr/bin/jq -c 'if type == "array" then .[] else error("expected a location array") end')
@@ -19,7 +21,7 @@ if [ "${1:-}" = --manifest ] && [ "$#" -eq 1 ]; then
         count=$((count + 1))
         # Separate output files keep concurrent JSON writes from interleaving.
         (
-            if ! /bin/sh "$directory/fetch_global_time.sh" --entry "$city" "$country"; then
+            if ! /bin/sh "$directory/fetch_global_time.sh" "$mode" "$city" "$country" && [ "$mode" = --entry ]; then
                 printf 'Could not resolve %s, %s\n' "$city" "$country" >&2
             fi
         ) </dev/null >"$output/$count.json" &
@@ -38,7 +40,9 @@ EOF
     exit 0
 fi
 
-if [ "${1:-}" = --entry ] && [ "$#" -eq 3 ]; then
+cached_only=false
+if [ "$#" -eq 3 ] && { [ "$1" = --entry ] || [ "$1" = --cached-entry ]; }; then
+    [ "$1" != --cached-entry ] || cached_only=true
     city=$2
     country=$3
 else
@@ -57,9 +61,13 @@ fi
 
 resolve() {
     cache="${XDG_CACHE_HOME:-$HOME/.cache}/worldclock"
-    mkdir -p "$cache"
     digest=$(printf '%s\n' "$city" "$country" | /usr/bin/shasum)
     file="$cache/${digest%% *}.json"
+    if [ "$cached_only" = true ]; then
+        read_cached
+        return
+    fi
+    mkdir -p "$cache"
     # Retry transient timeouts once; the other lookups don't have to retry.
     if results=$(/usr/bin/curl -fsSG --compressed --connect-timeout 3 --max-time 5 --retry 1 --retry-max-time 6 \
             'https://geocoding-api.open-meteo.com/v1/search' \
@@ -68,7 +76,7 @@ resolve() {
             first(.results[]? | select(.timezone and
                 ($country == "" or ((.country // "") | ascii_downcase) == ($country | ascii_downcase) or
                     ((.country_code // "") | ascii_downcase) == ($country | ascii_downcase))))
-            | {city: .name, region: (.admin1 // ""), country: .country, tz: .timezone}
+            | {city: .name, region: (.admin1 // ""), country: .country, tz: .timezone, lat: .latitude, lon: .longitude}
         ') && valid_timezone "$metadata"; then
         if ! (tmp=$(mktemp "$cache/time.XXXXXX") &&
             trap 'rm -f "$tmp"' 0 &&
@@ -76,11 +84,14 @@ resolve() {
             printf 'Could not cache the time zone for %s, %s\n' "$city" "$country" >&2
         fi
         printf '%s\n' "$metadata"
-    elif [ -s "$file" ] && metadata=$(/bin/cat "$file") && valid_timezone "$metadata"; then
-        printf '%s\n' "$metadata" | /usr/bin/jq -c '.cached = true'
     else
-        return 1
+        read_cached
     fi
+}
+
+read_cached() {
+    [ -s "$file" ] && metadata=$(/bin/cat "$file") && valid_timezone "$metadata" || return 1
+    printf '%s\n' "$metadata" | /usr/bin/jq -c '.cached = true'
 }
 
 valid_timezone() {
@@ -104,5 +115,5 @@ sign_hours=${offset%??}
 minutes=${offset#???}
 /usr/bin/jq -cn --arg city "$city" --arg region "$region" --arg country "$country" \
     --arg tz "$tz" --arg hour "$hour" --arg minute "$minute" --arg offset "$sign_hours:$minutes" \
-    --argjson cached "$(printf '%s\n' "$metadata" | /usr/bin/jq -c '.cached == true')" \
-    '{city:$city, region:$region, country:$country, tz:$tz, hour:($hour|tonumber), min:($minute|tonumber), utc_offset:$offset, cached:$cached}'
+    --argjson location "$(printf '%s\n' "$metadata" | /usr/bin/jq -c '{cached: (.cached == true), lat, lon}')" \
+    '{city:$city, region:$region, country:$country, tz:$tz, hour:($hour|tonumber), min:($minute|tonumber), utc_offset:$offset} + $location'

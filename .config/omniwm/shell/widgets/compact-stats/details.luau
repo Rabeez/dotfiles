@@ -2,6 +2,7 @@
 local requireModule = require
 local look = requireModule("../../lib/look")
 local actions = requireModule("../../lib/actions")
+local recent = requireModule("../../lib/recent-sample")
 
 type Process = { name: string, pid: number, value: number }
 type Device = "gpu" | "cpu" | "memory"
@@ -43,16 +44,20 @@ local function remember(ctx: Context): (History, number)
     return history, tick
 end
 
-local function latest(ctx: Context): Sample?
-    local raw = ctx.select("vars", "compact-stats.sample")
-    if type(raw) ~= "string" then
-        return nil
+local function rankings(ctx: Context): (Sample?, { [Device]: { Process }? }, { [Device]: boolean })
+    local sample = recent.current(ctx, "compact-stats.sample") :: Sample?
+    local lists: { [Device]: { Process }? } = {}
+    local cached: { [Device]: boolean } = {}
+    local devices: { Device } = { "gpu", "cpu", "memory" }
+    for _, device in devices do
+        local fresh = if not sample
+            then nil
+            elseif device == "gpu" then sample.gpu
+            elseif device == "cpu" then sample.cpu
+            else sample.memory
+        lists[device], cached[device] = recent.keep(ctx, "ranking." .. device, fresh)
     end
-    local value = json.decode(raw)
-    if type(value) ~= "table" or type(value.time) ~= "number" or math.abs(ctx.data.seconds - value.time) > 8 then
-        return nil
-    end
-    return value :: Sample
+    return sample, lists, cached
 end
 
 local function percent(ctx: Context, value: number?): string
@@ -359,8 +364,11 @@ local function column(
 end
 
 local function popout(ctx: Context): Element
-    local sample = latest(ctx)
+    local sample, lists, cached = rankings(ctx)
     local missing = if sample then "Waiting for next sample…" else "Waiting for the stats sampler"
+    local function rankingLabel(device: Device, label: string): string
+        return if cached[device] then label .. " · Last sample" else label
+    end
     local gpuMissing = if sample and sample.gpuStatus == "unsupported"
         then "macOS did not expose GPU process counters"
         else missing
@@ -389,24 +397,24 @@ local function popout(ctx: Context): Element
                 "cube",
                 "purple",
                 overview(ctx, ctx.data.gpu, "purple", "Device utilization", gpuPlot, gpuBreakdown),
-                "GPU time per second",
-                ranking(ctx, "gpu", sample and sample.gpu, "purple", gpuMissing)
+                rankingLabel("gpu", "GPU time per second"),
+                ranking(ctx, "gpu", lists.gpu, "purple", gpuMissing)
             ),
             column(
                 "CPU",
                 "cpu",
                 "blue",
                 overview(ctx, ctx.data.cpu, "blue", "Total across\nall logical cores", cpuPlot, coreBars(ctx, sample)),
-                "100% = one logical core",
-                ranking(ctx, "cpu", sample and sample.cpu, "blue", missing)
+                rankingLabel("cpu", "100% = one logical core"),
+                ranking(ctx, "cpu", lists.cpu, "blue", missing)
             ),
             column(
                 "Memory",
                 "memorychip",
                 "teal",
                 memoryOverview(ctx, memoryPlot),
-                "Physical footprint",
-                ranking(ctx, "memory", sample and sample.memory, "teal", missing)
+                rankingLabel("memory", "Physical footprint"),
+                ranking(ctx, "memory", lists.memory, "teal", missing)
             ),
         }),
         ui.row({
@@ -432,12 +440,21 @@ local function popout(ctx: Context): Element
             ),
         }),
         note(
-            if sample
-                then "Updates about every 2 s · Process lists include counters available to this user"
+            if cached.gpu
+                    or cached.cpu
+                    or cached.memory
+                then "Some process lists show their last sample · Waiting for new readings."
+                elseif sample then "Updates about every 2 s · Process lists include counters available to this user"
                 else "For process lists, approve the Stats Sampler in OmniWM → Network & Permissions → Programs.",
             width
         ),
     })
 end
 
-return { popout = popout, remember = remember }
+return {
+    popout = popout,
+    remember = function(ctx: Context)
+        remember(ctx)
+        rankings(ctx)
+    end,
+}

@@ -1,4 +1,5 @@
 # Installed packages (one per line)
 @excalidraw-to-mermaid/cli
 eas-cli
+pi-quotas
 rimraf

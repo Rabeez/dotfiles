@@ -6,7 +6,8 @@
 local requireModule = require
 local look = requireModule("../lib/look")
 local battery = requireModule("../lib/battery")
-local renderDetails = requireModule("./battery-details/details") :: (Context) -> Element
+local details =
+    requireModule("./battery-details/details") :: { popout: (Context) -> Element, remember: (Context) -> () }
 
 local function warningCell(level: number, text: string, w: number, h: number, tint: string): Element
     local body: Props = {
@@ -33,6 +34,7 @@ local function warningCell(level: number, text: string, w: number, h: number, ti
 end
 
 function render(ctx: Context): Element
+    details.remember(ctx)
     local state = battery.state(ctx)
     if not state then
         return ui.box({ w = 0, h = 0 })
@@ -87,5 +89,5 @@ function render(ctx: Context): Element
 end
 
 function popout(ctx: Context): Element
-    return renderDetails(ctx)
+    return details.popout(ctx)
 end

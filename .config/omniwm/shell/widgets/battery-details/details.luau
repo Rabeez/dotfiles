@@ -1,18 +1,18 @@
 --!strict
 local requireModule = require
 local look = requireModule("../../lib/look")
-local actions = requireModule("../../lib/actions")
+local recent = requireModule("../../lib/recent-sample")
 
 type App = { name: string, value: number, members: number }
 type Sample = { time: number, energy: { App }?, energyStatus: string? }
 
-local WIDTH = 278
+local WIDTH = 336
 local INNER = WIDTH - 24
 local MUTED = "secondaryForeground"
 local TRACK = "foreground/0.10"
 
-local function note(text: string): Element
-    return look.text({ text = text, size = 10, color = MUTED, maxWidth = INNER, lines = 2 })
+local function note(text: string, color: Color?): Element
+    return look.text({ text = text, size = 10, color = color or MUTED, maxWidth = INNER, lines = 2 })
 end
 
 local function pair(label: string, value: string): Element
@@ -33,14 +33,19 @@ local function duration(minutes: number?): string
     return if whole >= 60 then string.format("~%dh %02dm", whole // 60, whole % 60) else string.format("~%dm", whole)
 end
 
-local function gauge(ctx: Context): Element
+local function chargeColor(ctx: Context): Color
+    local level = ctx.data.battery
+    return if level == nil
+        then MUTED
+        elseif ctx.data.charging then "green"
+        elseif level <= 15 then "red"
+        elseif level <= 25 then "yellow"
+        else "green"
+end
+
+local function gauge(ctx: Context, tint: Color): Element
     local level = ctx.data.battery
     local fraction = math.clamp((level or 0) / 100, 0, 1)
-    local tint = if ctx.data.charging
-        then "green"
-        elseif fraction <= 0.15 then "error"
-        elseif fraction <= 0.25 then "warning"
-        else "green"
     local width, height, inset = 81, 38, 3
     local cell: Props = { w = width, h = height, radius = 9, border = "foreground/0.45", borderWidth = 1, fill = TRACK }
     if fraction > 0 then
@@ -71,21 +76,27 @@ local function gauge(ctx: Context): Element
     })
 end
 
+local function powerStatus(power: Power?, charging: boolean): (string, string)
+    if not power then
+        return "Power source unavailable", if charging then "Charging" else "Status unavailable"
+    end
+    local source = if power.source == "ac"
+        then "Power adapter"
+        elseif power.source == "ups" then "UPS"
+        else "Battery power"
+    local status = if power.charged and power.source == "ac"
+        then "Fully charged"
+        elseif charging then "Charging"
+        elseif power.source == "ac" then "Not charging"
+        else "Discharging"
+    return source, status
+end
+
 local function info(ctx: Context): Element
     local power = ctx.data.power
     local charging = ctx.data.charging == true
-    local rows: Props = { w = INNER, gap = 4, center = false }
+    local rows: Props = { w = INNER, gap = 6, center = false }
     if power then
-        local source = if power.source == "ac"
-            then "Power adapter"
-            elseif power.source == "ups" then "UPS"
-            else "Battery"
-        local status = if power.charged and power.source == "ac"
-            then "Full"
-            elseif charging then "Charging"
-            elseif power.source == "ac" then "Not charging"
-            else "Discharging"
-        rows[#rows + 1] = pair("Power source", source .. " · " .. status)
         if charging then
             rows[#rows + 1] = pair("Estimated time to full", duration(power.full))
         elseif power.source ~= "ac" then
@@ -103,19 +114,16 @@ local function info(ctx: Context): Element
             end
         end
     end
+    if not power then
+        rows[#rows + 1] = note("Battery estimates and health details unavailable.")
+    end
     return ui.column(rows)
 end
 
-local function latest(ctx: Context): Sample?
-    local raw = ctx.select("vars", "compact-stats.sample")
-    if type(raw) ~= "string" then
-        return nil
-    end
-    local sample = json.decode(raw)
-    if type(sample) ~= "table" or type(sample.time) ~= "number" or math.abs(ctx.data.seconds - sample.time) > 8 then
-        return nil
-    end
-    return sample :: Sample
+local function remember(ctx: Context): ({ App }?, boolean, Sample?)
+    local sample = recent.current(ctx, "compact-stats.sample") :: Sample?
+    local apps, cached = recent.keep(ctx, "energy-ranking", if sample then sample.energy else nil)
+    return apps, cached, sample
 end
 
 local function powerRate(ctx: Context, milliwatts: number): string
@@ -125,8 +133,7 @@ local function powerRate(ctx: Context, milliwatts: number): string
     return (if milliwatts < 1 then "<1" else ctx.format.number(milliwatts, 0)) .. " mW"
 end
 
-local function ranking(ctx: Context, sample: Sample?): Element
-    local apps = sample and sample.energy
+local function ranking(ctx: Context, apps: { App }?, sample: Sample?): Element
     if not apps then
         return note(
             if not sample
@@ -162,30 +169,83 @@ local function ranking(ctx: Context, sample: Sample?): Element
 end
 
 local function popout(ctx: Context): Element
+    local apps, cached, sample = remember(ctx)
+    local charging = ctx.data.charging == true
+    local source, status = powerStatus(ctx.data.power, charging)
+    local tint = chargeColor(ctx)
+    local footer = if cached
+        then "Showing last energy sample"
+        elseif apps then "Energy updates about every 2 s"
+        else "Waiting for energy data"
     return look.panel(ctx, {
         w = WIDTH + 24,
         pad = 12,
         gap = 8,
         scroll = true,
+        ui.row({
+            w = WIDTH,
+            gap = 9,
+            ui.stack({
+                w = 36,
+                h = 36,
+                radius = 9,
+                fill = "foreground/0.07",
+                ui.symbol({ name = "battery.100percent", w = 22, h = 18, color = tint }),
+            }),
+            ui.column({
+                gap = 1,
+                center = false,
+                grow = 1,
+                look.text({ text = "Battery", size = 16, weight = "bold" }),
+                note(source),
+            }),
+            ui.row({
+                pad = 5,
+                radius = 5,
+                fill = "foreground/0.07",
+                note(status, if charging or (ctx.data.power and ctx.data.power.charged) then "green" else MUTED),
+            }),
+        }),
+        look.group({
+            w = WIDTH,
+            gap = 8,
+            center = false,
+            look.text({ text = "Charge & battery health", size = 12, weight = "semibold" }),
+            gauge(ctx, tint),
+            ui.box({ w = INNER, h = 1, fill = TRACK }),
+            info(ctx),
+        }),
         look.group({
             w = WIDTH,
             gap = 7,
-            ui.row({
-                w = INNER,
-                gap = 6,
-                look.glyph({ name = "battery.100percent", w = 16, h = 16, color = "green" }),
-                look.text({ text = "Battery", size = 14, weight = "semibold" }),
-            }),
-            gauge(ctx),
-            info(ctx),
-            ui.box({ w = INNER, h = 1, fill = TRACK }),
+            center = false,
             look.text({ text = "Top apps by energy use", size = 12, weight = "semibold" }),
-            note("Power attributed to apps and processes"),
-            ranking(ctx, latest(ctx)),
-            note("Updates about every 2 s · System-wide draw is not included."),
+            note("Per-app estimates · excludes system-wide draw"),
+            ranking(ctx, apps, sample),
         }),
-        actions.row("gearshape", "Battery Settings…", "battery settings", WIDTH),
+        ui.row({
+            w = WIDTH,
+            gap = 8,
+            ui.column({
+                gap = 1,
+                grow = 1,
+                center = false,
+                note(footer, if cached then "yellow" else nil),
+                if cached then note("Waiting for new readings…") else ui.box({ w = 0, h = 0 }),
+            }),
+            ui.row({
+                gap = 5,
+                pad = 6,
+                radius = 6,
+                fill = "foreground/0.07",
+                hover = look.hover,
+                onClick = "battery settings",
+                help = "Open Battery in System Settings",
+                ui.symbol({ name = "gearshape", w = 13, h = 13, color = MUTED }),
+                look.text({ text = "Battery Settings", size = 10, weight = "semibold" }),
+            }),
+        }),
     })
 end
 
-return popout
+return { popout = popout, remember = remember }

@@ -2,6 +2,7 @@
 --!nolint BuiltinGlobalWrite
 local requireModule = require
 local look = requireModule("../lib/look")
+local worldMap = requireModule("./analog-world-clock/world-map")
 local locations = json.decode(requireModule("./analog-world-clock/locations"))
 
 interval = 30
@@ -30,10 +31,51 @@ local function offsetLabel(minutes: number): string
 end
 
 type Location = { city: string, country: string }
-type Resolved = { city: string, country: string, region: string, tz: string, cached: boolean? }
+type Reading = { location: Location, clock: Clock?, lat: number?, lon: number? }
+type Resolved = {
+    city: string,
+    country: string,
+    region: string,
+    tz: string,
+    cached: boolean?,
+    lat: number?,
+    lon: number?,
+}
 
 local function locationKey(city: string, country: string): string
     return city .. "\n" .. country
+end
+
+local function merge(resolved: { [string]: Resolved }, raw: string, onlyMissing: boolean)
+    local ok, decoded = pcall(json.decode, raw)
+    if not ok or type(decoded) ~= "table" then
+        return
+    end
+    for _, row in ipairs(decoded :: { Resolved }) do
+        if
+            type(row) == "table"
+            and type(row.city) == "string"
+            and type(row.country) == "string"
+            and type(row.tz) == "string"
+            and type(row.region) == "string"
+        then
+            local key = locationKey(row.city, row.country)
+            if not onlyMissing or not resolved[key] then
+                resolved[key] = row
+            end
+        end
+    end
+end
+
+local function knownLocations(ctx: Context): { [string]: Resolved }
+    local resolved: { [string]: Resolved } = ctx.state.resolved or {}
+    local cached = ctx.select("vars", "world-clock.cached")
+    if type(cached) == "string" and cached ~= ctx.state.seed then
+        ctx.state.seed = cached
+        merge(resolved, cached, true)
+    end
+    ctx.state.resolved = resolved
+    return resolved
 end
 
 function trigger(ctx: Context, event: TriggerEvent)
@@ -45,27 +87,14 @@ function trigger(ctx: Context, event: TriggerEvent)
     if event.name ~= "locations-resolved" and event.name ~= "locations-failed" then
         return
     end
-    local resolved: { [string]: Resolved } = ctx.state.resolved or {}
+    local resolved = knownLocations(ctx)
     -- Only rows explicitly confirmed by this refresh count as fresh. Keep the
     -- last known zone even if the resolver returned nothing for that location.
     for _, row in resolved do
         row.cached = true
     end
     if event.name == "locations-resolved" and event.value then
-        local ok, decoded = pcall(json.decode, event.value)
-        if ok and type(decoded) == "table" then
-            for _, row in ipairs(decoded :: { Resolved }) do
-                if
-                    type(row) == "table"
-                    and type(row.city) == "string"
-                    and type(row.country) == "string"
-                    and type(row.tz) == "string"
-                    and type(row.region) == "string"
-                then
-                    resolved[locationKey(row.city, row.country)] = row
-                end
-            end
-        end
+        merge(resolved, event.value, false)
     end
     ctx.state.resolved = resolved
     ctx.state.phase = "finished"
@@ -75,22 +104,44 @@ local function isRefreshing(ctx: Context): boolean
     return type(locations) == "table" and #locations > 0 and ctx.state.phase == "refreshing"
 end
 
-local function readings(ctx: Context): ({ Clock }, { string }, { string })
-    local clocks: { Clock } = {}
+local function localPlace(ctx: Context, now: number): string?
+    -- Reuse the weather widget's Core Location result; never guess from a shared time zone.
+    local raw = ctx.select("vars", "local-weather.snapshot")
+    if type(raw) ~= "string" then
+        return nil
+    end
+    if raw ~= ctx.state.localPlaceRaw then
+        ctx.state.localPlaceRaw = raw
+        local ok, snapshot = pcall(json.decode, raw)
+        ctx.state.localPlace = if ok and type(snapshot) == "table" then snapshot else nil
+    end
+    local place = ctx.state.localPlace
+    if
+        type(place) == "table"
+        and type(place.place) == "string"
+        and type(place.updatedAt) == "number"
+        and math.abs(now - place.updatedAt) <= 3600
+    then
+        return string.lower(place.place)
+    end
+    return nil
+end
+
+local function readings(ctx: Context): ({ Reading }, { string }, { string }, { string })
+    local clocks: { Reading } = {}
     local notices: { string } = {}
     local cachedCities: { string } = {}
+    local missing: { string } = {}
     if type(locations) ~= "table" then
-        return clocks, { "Could not read location manifest" }, cachedCities
+        return clocks, { "Could not read location manifest" }, cachedCities, missing
     end
-    local resolved: { [string]: Resolved } = ctx.state.resolved or {}
-    local refreshing = isRefreshing(ctx)
+    local resolved = knownLocations(ctx)
     -- Keep the times current without repeating the geocoding request.
     local now = os.time()
     local localOffset = ctx.format.offset(now) or 0
     local localDay = (now + localOffset) // DAY_SECONDS
-    -- ICU's V template gives a short zone ID shared by aliases, not a UTC offset.
-    local localZone = ctx.format.date(now, "V")
-    local hasLocalZone = localZone ~= nil and localZone ~= "unk"
+    local place = localPlace(ctx, now)
+    local foundLocal = false
     for _, entry in ipairs(locations) do
         if type(entry) ~= "table" then
             table.insert(notices, "Invalid location entry")
@@ -103,18 +154,24 @@ local function readings(ctx: Context): ({ Clock }, { string }, { string })
             continue
         end
         local match = resolved[locationKey(city, country)]
+        local reading: Reading = {
+            location = fields,
+            lat = if match then match.lat else nil,
+            lon = if match then match.lon else nil,
+        }
+        table.insert(clocks, reading)
         local offset = if match then ctx.format.offset(now, match.tz) else nil
         if not match or not offset then
-            if not refreshing and ctx.state.phase == "finished" then
-                table.insert(notices, "Time zone unavailable: " .. city)
-            end
+            table.insert(missing, city)
             continue
         end
         if match.cached == true then
             table.insert(cachedCities, city)
         end
         local time = os.date("!*t", math.floor(now + offset)) :: { hour: number, min: number }
-        table.insert(clocks, {
+        local isLocal = not foundLocal and place == string.lower(city .. ", " .. country)
+        foundLocal = foundLocal or isLocal
+        reading.clock = {
             city = city,
             region = match.region,
             country = country,
@@ -122,10 +179,10 @@ local function readings(ctx: Context): ({ Clock }, { string }, { string })
             min = time.min,
             offset = offset // 60,
             dayDelta = (now + offset) // DAY_SECONDS - localDay,
-            isLocal = hasLocalZone and ctx.format.date(now, "V", match.tz) == localZone,
-        })
+            isLocal = isLocal,
+        }
     end
-    return clocks, notices, cachedCities
+    return clocks, notices, cachedCities, missing
 end
 
 -- Draw a compact seven-segment face so the digital clock needs no installed font.
@@ -206,20 +263,35 @@ local function digitalTime(clock: Clock, ink: Color, detail: Color): Element
     })
 end
 
-local function locationRow(clock: Clock): Element
+local function cityDot(color: Color, isLocal: boolean): Element
+    return ui.box({
+        w = 7,
+        h = 7,
+        radius = 3.5,
+        fill = if isLocal then color else nil,
+        border = color,
+        borderWidth = 1.25,
+    })
+end
+
+local function cityColor(clock: Clock?): Color
+    return if clock and clock.isLocal then "accent" else "foreground"
+end
+
+local function locationRow(clock: Clock, color: Color): Element
     local label = if clock.region == ""
             or clock.region == clock.city
             or clock.region == clock.country
         then clock.city .. ", " .. clock.country
         else clock.city .. ", " .. clock.region .. ", " .. clock.country
-    local nameColor = if clock.isLocal then "accent" else "foreground"
     return ui.row({
         w = WIDTH,
         h = ROW_HEIGHT,
         pad = 8,
         radius = 7,
-        gap = 0,
+        gap = 6,
         fill = "surface",
+        cityDot(color, clock.isLocal),
         ui.column({
             gap = 2,
             center = false,
@@ -227,8 +299,8 @@ local function locationRow(clock: Clock): Element
                 text = label,
                 size = 13,
                 weight = "bold",
-                color = nameColor,
-                maxWidth = WIDTH - 153,
+                color = color,
+                maxWidth = WIDTH - 174,
                 help = label,
             }),
             ui.text({ text = "UTC" .. offsetLabel(clock.offset), size = 10, color = "secondaryForeground" }),
@@ -293,17 +365,56 @@ local function manifestFooter(width: number, status: string, warning: boolean, d
 end
 
 function popout(ctx: Context): Element
-    local clocks, notices, cachedCities = readings(ctx)
+    local clocks, notices, cachedCities, missing = readings(ctx)
+    local refreshing = isRefreshing(ctx)
     local rows: { Element } = {}
-    for _, clock in clocks do
-        table.insert(rows, locationRow(clock))
+    local markers: { { lat: number, lon: number, label: string, color: Color, isLocal: boolean } } = {}
+    for _, reading in clocks do
+        local label = reading.location.city .. ", " .. reading.location.country
+        local lat, lon = reading.lat, reading.lon
+        local color = cityColor(reading.clock)
+        if type(lat) == "number" and type(lon) == "number" and math.abs(lat) <= 90 and math.abs(lon) <= 180 then
+            table.insert(markers, {
+                lat = lat,
+                lon = lon,
+                color = color,
+                label = label,
+                isLocal = reading.clock ~= nil and reading.clock.isLocal,
+            })
+        end
+        if reading.clock then
+            table.insert(rows, locationRow(reading.clock, color))
+        else
+            table.insert(
+                rows,
+                ui.row({
+                    w = WIDTH,
+                    h = ROW_HEIGHT,
+                    pad = 8,
+                    radius = 7,
+                    gap = 6,
+                    fill = "surface",
+                    cityDot(color, false),
+                    ui.column({
+                        gap = 2,
+                        center = false,
+                        ui.text({ text = label, size = 13, weight = "bold", maxWidth = WIDTH - 28 }),
+                        ui.text({
+                            text = if refreshing then "Looking up time zone…" else "Time zone unavailable",
+                            size = 10,
+                            color = "secondaryForeground",
+                        }),
+                    }),
+                    ui.box({ grow = 1 }),
+                })
+            )
+        end
     end
     for _, notice in notices do
         table.insert(rows, ui.text({ text = notice, size = 12, color = "yellow", maxWidth = WIDTH }))
     end
-    local refreshing = isRefreshing(ctx)
     local configured = type(locations) == "table" and #locations > 0
-    if #rows == 0 and not refreshing and not configured then
+    if #rows == 0 then
         table.insert(rows, ui.text({ text = "No locations configured", size = 12, maxWidth = WIDTH }))
     end
     local status = "Edit the manifest to change which clocks appear."
@@ -312,15 +423,20 @@ function popout(ctx: Context): Element
     if refreshing then
         status = "Looking up locations…"
     elseif configured and ctx.state.phase == "finished" then
-        if #cachedCities > 0 then
+        if #cachedCities + #missing + #notices > 0 then
             warning = true
-            status = if #cachedCities == 1
-                then "Using cached time zone: " .. cachedCities[1]
-                else string.format("Using cached time zones (%d)", #cachedCities)
-            detail = "Could not refresh: " .. table.concat(cachedCities, ", ")
-        elseif #notices > 0 then
-            warning = true
-            status = if #clocks > 0 then "Some locations could not be refreshed" else "Could not refresh locations"
+            status = string.format(
+                "Refresh incomplete · %d cached, %d unavailable · Click to retry",
+                #cachedCities,
+                #missing + #notices
+            )
+            local failed = table.clone(cachedCities)
+            for _, city in missing do
+                table.insert(failed, city)
+            end
+            if #failed > 0 then
+                detail = "Could not refresh: " .. table.concat(failed, ", ")
+            end
         else
             status = "Time zones up to date"
         end
@@ -331,6 +447,7 @@ function popout(ctx: Context): Element
     return look.panel(ctx, {
         w = WIDTH + 28,
         ui.text({ text = "World Clock", size = 16, weight = "semibold" }),
+        worldMap.render(markers),
         ui.column({
             w = WIDTH,
             h = if scroll then VISIBLE_ROWS * (ROW_HEIGHT + ROW_GAP) - ROW_GAP else nil,

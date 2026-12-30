@@ -5,6 +5,8 @@ require("./config/fullscreen-indicator")(omniwm)
 require("./config/system-menus")(omniwm)
 require("./config/keepbusy")(omniwm)
 require("./config/settings-placement")(omniwm)
+require("./config/agent-usage")(omniwm)
+require("./config/local-weather")(omniwm)
 
 omniwm.command("Edit World Clock Locations", function()
     omniwm.launch({
@@ -14,18 +16,22 @@ omniwm.command("Edit World Clock Locations", function()
     })
 end, { fromWidgets = true })
 
+local clockHelper = 'exec /bin/sh "$HOME/.config/omniwm/shell/widgets/analog-world-clock/fetch_global_time.sh"'
 local resolvingClocks = false
+omniwm.timer({ afterSeconds = 1 }, function()
+    omniwm.launch({ "/bin/sh", "-c", clockHelper .. " --cached" }, function(result)
+        if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
+            omniwm.dispatch("shell", "set", "world-clock.cached", result.stdout)
+        end
+    end)
+end)
 omniwm.command("Resolve World Clock Locations", function()
     if resolvingClocks then
         return
     end
     resolvingClocks = true
     omniwm.dispatch("shell", "trigger", "analog-world-clock", "locations-loading", nil)
-    omniwm.launch({
-        "/bin/sh",
-        "-c",
-        'exec /bin/sh "$HOME/dotfiles/.config/omniwm/shell/widgets/analog-world-clock/fetch_global_time.sh" --manifest',
-    }, function(result)
+    omniwm.launch({ "/bin/sh", "-c", clockHelper .. " --manifest" }, function(result)
         resolvingClocks = false
         if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
             omniwm.dispatch("shell", "trigger", "analog-world-clock", "locations-resolved", result.stdout)

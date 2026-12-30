@@ -35,6 +35,7 @@ return {
                 "hidden-apps-button",
                 "status-indicator",
                 "brew-outdated",
+                "agent-usage",
                 "analog-world-clock",
                 "compact-stats",
                 "bluetooth",

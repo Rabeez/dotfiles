@@ -562,7 +562,11 @@ end
 
 local function results(ctx, m, width, height)
     if m.state == "blank" then
-        return ui.box({ w = width, h = height })
+        return ui.stack({
+            w = width,
+            h = height,
+            look.text({ text = m.emptyText or "Type to search", size = 12, color = "secondaryForeground" }),
+        })
     end
     if m.state ~= "results" then
         local button = nil
@@ -671,7 +675,11 @@ local function preview(ctx, m, width, height)
         end
         body = ui.column(children)
     elseif item.state == "blank" then
-        body = ui.box({ w = insideWidth, h = insideHeight })
+        body = ui.stack({
+            w = insideWidth,
+            h = insideHeight,
+            look.text({ text = "Select a result to preview it", size = 12, color = "secondaryForeground" }),
+        })
     elseif item.state == "text" then
         body = ui.input({
             key = "clipboard-preview-" .. item.id,
