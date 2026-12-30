@@ -485,25 +485,42 @@ test("sidebar defaults, order, folder prefix and hit rows are consistent at ever
   }
 });
 
-test("live sidebar toggles only heading rows and uses actual MCP/LSP status snapshots", async () => {
+test("live sidebar refreshes on events, not idle timers, and skips unchanged status snapshots", async (t) => {
+  const interval = t.mock.method(globalThis, "setInterval");
+  const cwd = mkdtempSync(join(tmpdir(), "pi-sidebar-events-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd });
+  writeFileSync(join(cwd, "tracked-by-session.txt"), "hello\n");
+  writeFileSync(join(cwd, "unrelated.txt"), "keep out\n");
   const handlers = new Map<string, any>();
   const subscriptions = new Map<string, Set<(event: any) => void>>();
   const commands = new Map<string, any>();
   let widget: any;
   const original = { render: () => ["chat"] };
-  const tui: any = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(root: any) { this.layoutRoot = root; }, requestRender() {} };
-  const emit = (name: string, event: any) => { for (const fn of subscriptions.get(name) ?? []) fn(event); };
+  let paints = 0;
+  const tui: any = { mode: "fullscreen", terminal: { columns: 160, rows: 30 }, layoutRoot: original, setLayoutRoot(root: any) { this.layoutRoot = root; }, requestRender() { paints++; } };
+  const requests: string[] = [];
+  const emit = (name: string, event: any) => { requests.push(name); for (const fn of subscriptions.get(name) ?? []) fn(event); };
   sidebar({
     on(name: string, fn: any) { handlers.set(name, fn); }, registerCommand(name: string, spec: any) { commands.set(name, spec); }, registerShortcut() {},
     getAllTools: () => [{ name: "mcp__fake__tool" }],
     events: { emit, on(name: string, fn: any) { const set = subscriptions.get(name) ?? new Set(); set.add(fn); subscriptions.set(name, set); return () => set.delete(fn); } },
   });
   const theme = { fg: (_role: string, value: string) => value, bold: (value: string) => value };
-  const ctx: any = { mode: "tui", hasUI: true, cwd: "/tmp", getContextUsage: () => ({ percent: 42, tokens: 100 }), sessionManager: { getBranch: () => [], getSessionName: () => "Test session" }, ui: { notify() {}, setWidget(_name: string, factory: any) { widget = factory(tui, theme); } } };
+  const ctx: any = { mode: "tui", hasUI: true, cwd, getContextUsage: () => ({ percent: 42, tokens: 100 }), sessionManager: { getBranch: () => [], getSessionName: () => "Test session" }, ui: { notify() {}, setWidget(_name: string, factory: any) { widget = factory(tui, theme); } } };
   try {
     handlers.get("session_start")({}, ctx);
-    emit(EVENTS.mcpStatus, { version: 1, servers: [{ name: "zero-tool-server", state: "connected", toolCount: 0 }, { name: "failed-server", state: "failed" }] });
-    emit(EVENTS.lspStatus, { version: 1, servers: [{ serverId: "tsserver", root: "/tmp", state: "attached" }] });
+    assert.deepEqual(requests, [EVENTS.lspStatusRequest, EVENTS.mcpStatusRequest]);
+    handlers.get("turn_end")({}, ctx);
+    assert.deepEqual(requests, [EVENTS.lspStatusRequest, EVENTS.mcpStatusRequest]);
+    const mcp = { version: 1, servers: [{ name: "zero-tool-server", state: "connected", toolCount: 0 }, { name: "failed-server", state: "failed" }] };
+    const attached = { version: 1, servers: [{ serverId: "tsserver", root: "/tmp", state: "attached" }] };
+    emit(EVENTS.mcpStatus, mcp);
+    emit(EVENTS.lspStatus, attached);
+    const beforeDuplicate = paints;
+    emit(EVENTS.mcpStatus, mcp);
+    emit(EVENTS.lspStatus, attached);
+    assert.equal(paints, beforeDuplicate);
     emit(EVENTS.performance, { statuses: ["pruned ~10K"] });
     const content = tui.layoutRoot.children[3].children[1].children[0];
     let rows = content.render(41);
@@ -549,6 +566,21 @@ test("live sidebar toggles only heading rows and uses actual MCP/LSP status snap
     assert.match(content.render(41).join("\n"), /▾ Todo · 1\/1/);
     emit(EVENTS.todoUpdated, { todos: [] });
     assert.doesNotMatch(content.render(41).join("\n"), /Todo/);
+
+    const currentRows = () => content.render(41).join("\n");
+    async function waitForRows(predicate: () => boolean) {
+      for (let i = 0; i < 60 && !predicate(); i++) await new Promise((resolve) => setTimeout(resolve, 25));
+      assert.ok(predicate(), currentRows());
+    }
+    handlers.get("tool_result")({ toolName: "write", isError: false, input: { path: "tracked-by-session.txt" } }, ctx);
+    await waitForRows(() => /Modified Files.*1/.test(currentRows()));
+    if (!currentRows().includes("tracked-by-session.txt")) await commands.get("sidebar").handler("files", ctx);
+    assert.match(currentRows(), /tracked-by-session\.txt/);
+    assert.doesNotMatch(currentRows(), /unrelated\.txt/);
+    rmSync(join(cwd, "tracked-by-session.txt"));
+    handlers.get("tool_result")({ toolName: "bash" }, ctx);
+    await waitForRows(() => !currentRows().includes("Modified Files"));
+    assert.equal(interval.mock.callCount(), 0);
   } finally { handlers.get("session_shutdown")(); widget?.dispose(); }
   assert.equal(tui.layoutRoot, original);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ToastDispatcher, toastText, TOAST_ICONS, type Toast } from "../lib/toasts/dispatcher.ts";
 import { ToastObserver } from "../lib/toasts/observer.ts";
-import { loadToastApi } from "../extensions/toasts.ts";
+import toasts, { loadToastApi } from "../extensions/toasts.ts";
 import { stripTerminalSequences, visibleWidth, TuiMainScreen, TuiAltScreen } from "@earendil-works/pi-tui";
 import { initTheme } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
@@ -123,6 +123,28 @@ test("headless/rpc toasts never create UI or load the package", async () => {
   await tick(); assert.equal(calls, 0); dispatcher.dispose();
 });
 
+test("context toast checks follow lifecycle events without idle polling", (t) => {
+  const interval = t.mock.method(globalThis, "setInterval");
+  const handlers = new Map<string, (event: unknown, ctx?: any) => void>();
+  toasts({ on: (event: string, handler: any) => handlers.set(event, handler), registerCommand() {} });
+  let reads = 0;
+  let widget: any;
+  const ctx = {
+    mode: "tui", getContextUsage() { reads++; return { percent: 42 }; },
+    ui: { setWidget(_name: string, factory: any) { widget = factory({}); } },
+  };
+  handlers.get("session_start")!({}, ctx);
+  assert.equal(reads, 1);
+  for (const name of ["turn_end", "agent_end", "session_tree", "session_compact", "model_select"]) handlers.get(name)!({}, ctx);
+  assert.equal(reads, 6);
+  widget.dispose();
+  handlers.get("turn_end")!({}, ctx);
+  handlers.get("session_shutdown")!({});
+  handlers.get("agent_end")!({}, ctx);
+  assert.equal(reads, 6);
+  assert.equal(interval.mock.callCount(), 0);
+});
+
 test("actual pi-toast uses rounded theme-aware non-capturing overlays without custom prompts", async () => {
   initTheme(undefined, false);
   const api = await loadToastApi();
@@ -139,7 +161,7 @@ test("actual pi-toast uses rounded theme-aware non-capturing overlays without cu
     };
     const dispatcher = new ToastDispatcher(async () => api);
     dispatcher.bind({ mode: "tui", ui: { get theme() { return theme; }, custom() { throw new Error("must not enter modal/prompt lifecycle"); } } }, tui);
-    dispatcher.push({ key: "lsp", message: `${TOAST_ICONS.lsp} LSP attached`, variant: "success" });
+    dispatcher.push({ key: "lsp", message: `${TOAST_ICONS.lsp}LSP attached`, variant: "success" });
     await tick();
     assert.equal(options.nonCapturing, true);
     assert.equal(options.anchor, "top-right");
@@ -147,7 +169,7 @@ test("actual pi-toast uses rounded theme-aware non-capturing overlays without cu
     await new Promise((resolve) => setTimeout(resolve, 210));
     const lines = component.render(64).map(stripTerminalSequences);
     assert.match(lines[0], /^╭─+╮$/);
-    assert.match(lines[1], /󰒋 LSP attached/);
+    assert.ok(lines[1].includes(`${TOAST_ICONS.lsp}LSP attached`));
     assert.match(lines[2], /^╰─+╯$/);
     assert.doesNotMatch(lines[1], /ℹ|✓|⚠|✕/);
     for (const width of [1, 2, 10, 24, 64]) assert.ok(component.render(width).every((line: string) => visibleWidth(line) <= width));

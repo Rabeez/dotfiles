@@ -23,10 +23,8 @@ export function loadToastApi(): Promise<ShowToast> {
 export default function toasts(pi: any): void {
   const dispatcher = new ToastDispatcher(loadToastApi);
   const observer = new ToastObserver((toast) => dispatcher.push(toast));
-  let active: any;
   let mounted = false;
   const pending = new Map<string, { event: any; handler: (event: any) => void }>();
-  let timer: ReturnType<typeof setInterval> | undefined;
   const offs: Array<() => void> = [];
   const subscribe = (name: string, handler: (event: any) => void) => {
     const off = pi.events?.on?.(name, (event: any) => {
@@ -45,7 +43,6 @@ export default function toasts(pi: any): void {
   });
   pi.on("session_start", (_event: any, ctx: any) => {
     if (ctx.mode !== "tui") return;
-    active = ctx;
     ctx.ui.setWidget("local-toasts", (tui: any) => {
       dispatcher.bind(ctx, tui);
       mounted = true;
@@ -56,19 +53,19 @@ export default function toasts(pi: any): void {
       pi.events?.emit?.(EVENTS.mcpStatusRequest, {});
       return { render: () => [], invalidate() {}, dispose: () => { mounted = false; dispatcher.dispose(); } };
     });
-    timer = setInterval(() => { if (active && mounted) observer.context(active); }, 1000);
-    timer.unref?.();
   });
+  // getContextUsage() rebuilds the session projection. Only read it when
+  // the persisted conversation or the selected model can have changed.
+  for (const event of ["turn_end", "agent_end", "session_tree", "session_compact", "model_select"]) {
+    pi.on(event, (_event: any, ctx: any) => { if (mounted) observer.context(ctx); });
+  }
   pi.registerCommand("toast", {
     description: "Show a non-capturing toast: /toast message",
     handler: (args: string) => dispatcher.push({ key: "manual", message: ` ${args.trim() || "Toast notifications are working"}`, variant: "info" }),
   });
   pi.on("session_shutdown", () => {
-    active = undefined;
     mounted = false;
     pending.clear();
-    if (timer) clearInterval(timer);
-    timer = undefined;
     for (const off of offs) off();
     dispatcher.dispose();
   });

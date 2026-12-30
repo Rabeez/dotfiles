@@ -31,6 +31,7 @@ export { renderTodoList } from "../lib/todo/rendering.ts";
 
 const SIDEBAR_WIDTH = 41;
 const MIN_TERMINAL_WIDTH = 121;
+const FILE_REFRESH_DELAY_MS = 150;
 const LAYOUT_NODE = Symbol.for("@earendil-works/pi-tui/layout-node");
 
 type VisibilityMode = SidebarMode;
@@ -240,8 +241,7 @@ export default function sidebar(pi: any): void {
   let tui: any = null;
   let compositor: ResponsiveSidebarCompositor | null = null;
   let repaint: (() => void) | null = null;
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let fileTimer: ReturnType<typeof setInterval> | null = null;
+  let fileTimer: ReturnType<typeof setTimeout> | undefined;
   const unsubscribers: Array<() => void> = [];
   let latestMcp: SidebarState["mcpServers"] | undefined;
   const seenLsp = new Map<string, { serverId: string; root: string }>();
@@ -285,13 +285,8 @@ export default function sidebar(pi: any): void {
     if (provider !== state.provider) state.providerUsage = [];
     state.provider = provider;
     const usage = ctx?.getContextUsage?.();
-    if (typeof usage?.tokens === "number") state.contextTokens = usage.tokens;
-    if (typeof usage?.percent === "number") state.contextPercent = usage.percent;
-  };
-
-  const updateDynamicStatus = () => {
-    pi.events?.emit?.(EVENTS.lspStatusRequest, {});
-    pi.events?.emit?.(EVENTS.mcpStatusRequest, {});
+    state.contextTokens = usage?.tokens ?? 0;
+    state.contextPercent = usage?.percent ?? null;
   };
 
   const updateModifiedFiles = () => {
@@ -305,7 +300,7 @@ export default function sidebar(pi: any): void {
       if (generation !== sessionGeneration) return;
       scanningFiles = false;
       // A failed scan is not an empty worktree. Keep the last good snapshot.
-      if (files !== null) {
+      if (files !== null && JSON.stringify(files) !== JSON.stringify(state.modifiedFiles)) {
         state.modifiedFiles = files;
         repaint?.();
       }
@@ -316,9 +311,27 @@ export default function sidebar(pi: any): void {
     });
   };
 
+  const scheduleFileRefresh = () => {
+    if (!touchedPaths.size) return;
+    clearTimeout(fileTimer);
+    fileTimer = setTimeout(() => {
+      fileTimer = undefined;
+      updateModifiedFiles();
+    }, FILE_REFRESH_DELAY_MS);
+    fileTimer.unref();
+  };
+
   const resetFileScan = () => {
+    clearTimeout(fileTimer);
+    fileTimer = undefined;
     sessionGeneration += 1;
     scanningFiles = fileRefreshQueued = false;
+  };
+
+  const toggleSection = (section: SidebarSection) => {
+    sections[section] = !sections[section];
+    if (section === "files" && sections.files) scheduleFileRefresh();
+    repaint?.();
   };
 
   const subscribe = (name: string, handler: (event: any) => void) => {
@@ -332,6 +345,7 @@ export default function sidebar(pi: any): void {
   subscribe(EVENTS.mcpStatus, (event) => {
     if (event?.version !== 1 || !Array.isArray(event.servers)) return;
     latestMcp = event.servers.filter((s: any) => typeof s?.name === "string").map((s: any) => ({ name: s.name, state: String(s.state ?? "unknown"), connected: s.state === "connected" }));
+    if (JSON.stringify(latestMcp) === JSON.stringify(state.mcpServers)) return;
     state.mcpServers = latestMcp!;
     repaint?.();
   });
@@ -351,8 +365,12 @@ export default function sidebar(pi: any): void {
     for (const [key, { serverId, root }] of seenLsp) {
       (attached.has(key) ? live : disconnected).push(nameCounts.get(serverId) === 1 ? serverId : `${serverId} · ${root}`);
     }
-    state.lspServers = live.sort();
-    state.disconnectedLspServers = disconnected.sort();
+    live.sort();
+    disconnected.sort();
+    if (JSON.stringify(live) === JSON.stringify(state.lspServers) &&
+        JSON.stringify(disconnected) === JSON.stringify(state.disconnectedLspServers ?? [])) return;
+    state.lspServers = live;
+    state.disconnectedLspServers = disconnected;
     repaint?.();
   });
 
@@ -403,8 +421,10 @@ export default function sidebar(pi: any): void {
       state.providerUsage = Array.isArray(event.details) ? event.details.filter((line: unknown) => typeof line === "string") : [];
       repaint?.();
     }) ?? null;
-    updateDynamicStatus();
-    updateModifiedFiles();
+    // Seed the view once; subsequent transitions are pushed by the bridges.
+    pi.events?.emit?.(EVENTS.lspStatusRequest, {});
+    pi.events?.emit?.(EVENTS.mcpStatusRequest, {});
+    scheduleFileRefresh();
 
     ctx.ui.setWidget("local-sidebar", (widgetTui: any, theme: any) => {
       piTheme = theme;
@@ -439,8 +459,7 @@ export default function sidebar(pi: any): void {
           }
           const section = sectionRows.get(row);
           if (!section) return false;
-          sections[section] = !sections[section];
-          repaint?.();
+          toggleSection(section);
           return true;
         },
         pin,
@@ -462,15 +481,6 @@ export default function sidebar(pi: any): void {
       };
     }, { placement: "belowEditor" });
 
-    if (timer) clearInterval(timer);
-    timer = setInterval(() => {
-      updateDynamicStatus();
-      repaint?.();
-    }, 5000);
-    if (fileTimer) clearInterval(fileTimer);
-    fileTimer = setInterval(updateModifiedFiles, 2500);
-
-
   });
 
   pi.on("session_info_changed", (event: any) => {
@@ -486,7 +496,7 @@ export default function sidebar(pi: any): void {
   pi.on("before_agent_start", (_event: any, ctx: any) => {
     updateContext(ctx);
     state.turns += 1;
-    updateModifiedFiles();
+    scheduleFileRefresh();
     repaint?.();
   });
 
@@ -496,7 +506,14 @@ export default function sidebar(pi: any): void {
     resetFileScan();
     touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? state.cwd);
     state.modifiedFiles = [];
-    updateModifiedFiles();
+    updateContext(ctx);
+    scheduleFileRefresh();
+    repaint?.();
+  });
+
+  pi.on("session_compact", (_event: any, ctx: any) => {
+    updateContext(ctx);
+    repaint?.();
   });
 
   pi.on("message_start", (event: any) => {
@@ -527,8 +544,6 @@ export default function sidebar(pi: any): void {
 
   pi.on("turn_end", (_event: any, ctx: any) => {
     updateContext(ctx);
-    updateModifiedFiles();
-    updateDynamicStatus();
     repaint?.();
   });
 
@@ -537,10 +552,10 @@ export default function sidebar(pi: any): void {
       state.todos = parseTodos(event?.details) ?? state.todos;
     }
     const paths = pathsFromToolResult(event, event?.input, ctx?.cwd ?? state.cwd);
-    if (paths.length) {
-      for (const path of paths) touchedPaths.add(path);
-      updateModifiedFiles();
-    }
+    for (const path of paths) touchedPaths.add(path);
+    // Shell commands and child agents can change an already attributed path,
+    // but must not add unrelated paths to the session's file list.
+    if (paths.length || ["bash", "subagent"].includes(event?.toolName)) scheduleFileRefresh();
     repaint?.();
   });
 
@@ -551,10 +566,6 @@ export default function sidebar(pi: any): void {
     seenLsp.clear();
     state.lspServers = [];
     state.disconnectedLspServers = [];
-    if (timer) clearInterval(timer);
-    timer = null;
-    if (fileTimer) clearInterval(fileTimer);
-    fileTimer = null;
     for (const unsubscribe of unsubscribers) unsubscribe();
     unsubscribers.length = 0;
     unsubscribeUsage?.();
@@ -564,6 +575,7 @@ export default function sidebar(pi: any): void {
   const setVisibility = (mode: VisibilityMode, ctx: any) => {
     visibility = mode;
     pi.events?.emit?.(EVENTS.sidebarMode, { mode });
+    if (shouldShowSidebar(compositor?.getRawColumns() ?? 0, mode)) scheduleFileRefresh();
     tui?.requestRender?.();
     ctx?.ui?.notify?.(`Sidebar: ${mode}`, "info");
   };
@@ -582,8 +594,7 @@ export default function sidebar(pi: any): void {
       const sectionAliases: Record<string, SidebarSection> = { context: "context", perf: "performance", performance: "performance", mcp: "mcp", todo: "todo", todos: "todo", lsp: "lsp", files: "files" };
       const section = sectionAliases[command];
       if (section) {
-        sections[section] = !sections[section];
-        repaint?.();
+        toggleSection(section);
         return;
       }
       if (command === "auto" || command === "show" || command === "hide") {

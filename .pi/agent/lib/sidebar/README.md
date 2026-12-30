@@ -2,7 +2,7 @@
 
 Use `/sidebar` for the keyboard equivalent of clicking section headings. To update provider quota in Context without interrupting the agent, open the command palette and select **Refresh usage**. The responsive footer must be enabled to relay the quota status to the sidebar.
 
-Completed todos stay visible until replaced or cleared. Disconnected LSPs stay visible with a warning; configured MCP servers without a live snapshot are unverified, not disconnected.
+Completed todos stay visible until replaced or cleared. Disconnected LSPs stay visible with a warning; configured MCP servers without a live snapshot are unverified, not disconnected. The sidebar does not poll while idle. To refresh previously tracked files after editing outside Pi, collapse and reopen **Modified Files** or start the next turn.
 
 ## Follow status to its source
 
@@ -13,7 +13,7 @@ Native MCP/LSP lifecycle -> versioned events -> sidebar state -> rows
 
 - [Extension](../../extensions/sidebar.ts): session state and native scrollable compositor. It reserves a transcript scrollbar column and gives the prompt its own selection region, so dragging in the prompt copies no sidebar text.
 - [State](state.ts) and [rendering](rendering.ts): section order, visibility, width-safe rows, and explicit heading hit targets. Never infer hit targets from rendered strings.
-- [Event contracts](../contracts/events.ts): requesting a snapshot does not connect, ping, restart, or otherwise change a server.
+- [Event contracts](../contracts/events.ts): the sidebar seeds MCP/LSP status at startup, then listens for changes. Requesting a snapshot does not connect, ping, restart, or otherwise change a server.
 
 | Section | What it reports |
 |---|---|
