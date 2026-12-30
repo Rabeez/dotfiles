@@ -32,19 +32,25 @@ def remember(last_network, last_good, reading):
     return network, rssi if rssi is not None else last_good
 
 
+def parse_sample(data):
+    if not isinstance(data, dict) or not data.get("interface"):
+        return "unknown", None, None
+    if data.get("power") is False:
+        return "disconnected", None, None
+    if data.get("power") is not True:
+        return "unknown", None, None
+    rssi = data.get("rssi")
+    measured = int(rssi) if type(rssi) in (int, float) and -200 <= rssi < 0 else None
+    return "connected", (data["interface"], data.get("ssid")), measured
+
+
 def sample():
     try:
         result = subprocess.run(  # noqa: S603 — fixed executable and inline script
             ["/usr/bin/osascript", "-l", "JavaScript", "-e", WIFI_READING],
             capture_output=True, timeout=2, check=True,
         )
-        data = json.loads(result.stdout)
-        if not isinstance(data, dict) or not data.get("interface"):
-            return "unknown", None, None
-        rssi = data.get("rssi")
-        if not data.get("power") or not isinstance(rssi, (int, float)) or rssi >= 0:
-            return "disconnected", None, None
-        return "connected", (data["interface"], data.get("ssid")), int(rssi)
+        return parse_sample(json.loads(result.stdout))
     except (OSError, subprocess.SubprocessError, ValueError):
         return "unknown", None, None
 

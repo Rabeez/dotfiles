@@ -77,8 +77,9 @@ class WeatherTests(unittest.TestCase):
             weather.project(data, "Example", 947182440)
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp) / "weather.json"
-            with patch.object(weather, "CACHE", cache), patch("sys.argv", ["forecast.py"]), patch("builtins.print"):
-                with patch.object(weather, "fetch", return_value=good):
+            with patch.object(weather, "CACHE", cache), patch.object(weather, "LOCATION", cache.with_suffix(".coords")), \
+                 patch("sys.argv", ["forecast.py"]), patch("builtins.print"):
+                with patch.object(weather, "fetch", return_value=(good, (1, 2))):
                     self.assertEqual(weather.main(), 0)
                 previous = cache.read_bytes()
                 with patch.object(weather, "fetch", side_effect=subprocess.TimeoutExpired("curl", 10)):
@@ -87,7 +88,7 @@ class WeatherTests(unittest.TestCase):
                 with patch("sys.argv", ["forecast.py", "--cached"]), patch.object(weather, "fetch") as fetch:
                     self.assertEqual(weather.main(), 0)
                     fetch.assert_not_called()
-                with patch.object(weather, "fetch", return_value=good | {"temp": 20}):
+                with patch.object(weather, "fetch", return_value=(good | {"temp": 20}, (1, 2))):
                     self.assertEqual(weather.main(), 0)
                 self.assertNotEqual(cache.read_bytes(), previous)
 

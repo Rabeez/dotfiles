@@ -187,7 +187,7 @@ def fetch_icon():
     return {"temp": temp, "code": int(code), "day": bool(day), "updatedAt": int(time.time())}
 
 
-def save(encoded, path=CACHE):
+def save(encoded, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as stream:
         temporary = Path(stream.name)
@@ -221,7 +221,7 @@ def main():
     print(encoded)
     if not args.cached:
         try:
-            save(encoded)
+            save(encoded, CACHE)
             save(json.dumps(coordinates), LOCATION)
         except OSError:
             return 2
