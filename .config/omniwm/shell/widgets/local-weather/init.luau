@@ -119,13 +119,39 @@ local function icon(code: number?, day: boolean?, size: number, tint: Color?): E
     })
 end
 
+type IconReading = { temp: number, code: number, day: boolean, updatedAt: number }
+
+local function iconReading(ctx: Context, full: Snapshot?): IconReading?
+    local raw = ctx.select("vars", "local-weather.icon")
+    if type(raw) == "string" and raw ~= ctx.state.iconRaw then
+        ctx.state.iconRaw = raw
+        local ok, value = pcall(json.decode, raw)
+        if
+            ok
+            and type(value) == "table"
+            and type(value.temp) == "number"
+            and type(value.code) == "number"
+            and type(value.day) == "boolean"
+            and type(value.updatedAt) == "number"
+        then
+            ctx.state.iconReading = value
+        end
+    end
+    local reading = ctx.state.iconReading :: IconReading?
+    if reading and (not full or reading.updatedAt > full.updatedAt) then
+        return reading
+    end
+    return full :: IconReading?
+end
+
 function render(ctx: Context): Element
     local data = snapshot(ctx)
+    local reading = iconReading(ctx, data)
     local phase = ctx.select("vars", "local-weather.phase")
     local hasAlert = data ~= nil and #data.alerts > 0
     local lines = { if data then "Weather · " .. data.place else "Weather" }
     if data then
-        table.insert(lines, (CONDITIONS[data.code] or UNKNOWN).label .. " · " .. degrees(data.temp) .. "C")
+        table.insert(lines, (CONDITIONS[data.code] or UNKNOWN).label .. " · " .. degrees(data.temp) .. "C (forecast)")
         table.insert(lines, "Feels " .. degrees(data.feels) .. "C · Humidity " .. percent(data.humidity))
         table.insert(lines, "Wind " .. math.round(data.wind) .. " km/h · Next-hour rain " .. percent(data.rainChance))
         for _, alert in data.alerts do
@@ -153,8 +179,8 @@ function render(ctx: Context): Element
             refresh()
             omniwm.run("shell toggle local-weather")
         end,
-        icon(if data then data.code else nil, if data then data.day else nil, 14 * scale, color),
-        ui.text({ text = if data then degrees(data.temp) .. "C" else "—", size = 13 * scale, color = color }),
+        icon(if reading then reading.code else nil, if reading then reading.day else nil, 14 * scale, color),
+        ui.text({ text = if reading then degrees(reading.temp) .. "C" else "—", size = 13 * scale, color = color }),
         if phase == "loading" or phase == "failed"
             then ui.symbol({
                 name = if phase == "loading" then "arrow.clockwise" else "exclamationmark.circle",
@@ -421,7 +447,7 @@ function popout(ctx: Context): Element
     local timestamp = if data then ctx.format.date(data.updatedAt, "MMM d h:mm a") else nil
     local status = if phase == "loading"
         then "Refreshing…"
-        elseif phase == "failed" then "Refresh failed · Retry in 30 min or click ↻"
+        elseif phase == "failed" then "Refresh failed · Click ↻ to retry"
         elseif phase == "cache-failed" then "Updated · Could not save local cache"
         elseif timestamp then "Updated " .. timestamp
         else "Waiting for first forecast…"

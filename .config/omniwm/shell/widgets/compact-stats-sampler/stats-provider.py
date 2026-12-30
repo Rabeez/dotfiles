@@ -7,16 +7,11 @@ import json
 import os
 import plistlib
 import re
-import select
 import subprocess
-import sys
 import time
 from collections import defaultdict
-from contextlib import suppress
 from pathlib import Path
 
-CTL = "/Applications/OmniWM.app/Contents/MacOS/omniwmctl"
-KEY = "compact-stats.sample"
 INTERVAL = 2
 # SDK sys/resource.h: CPU time is in ns; ri_energy_nj is in nanojoules.
 RUSAGE_INFO_V2 = 2
@@ -240,26 +235,13 @@ def samples():
 
 
 def main():
-    if sys.argv[1:] == ["--sample"]:
-        stream = samples()
-        next(stream)
-        time.sleep(INTERVAL)
-        print(json.dumps(next(stream)[1], ensure_ascii=False))
-        return
-    for started, sample in samples():
-        # A separate zero-size provider component is needed in 0.9.5: component bar
-        # wrappers have no native popout hook. The legacy popups read this key.
-        payload = encode_sample(sample)
-        if payload is not None:
-            # Popup expires the previous sample if delivery fails.
-            with suppress(OSError, subprocess.TimeoutExpired):
-                subprocess.run(  # noqa: S603 — fixed executable and argv, JSON is data
-                    (CTL, "shell", "set", KEY, payload), check=False,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1,
-                )
-        delay = max(0, started + INTERVAL - time.monotonic())
-        if select.select([sys.stdin], [], [], delay)[0] and not sys.stdin.readline():
-            return  # The host closed its pipe.
+    stream = samples()
+    next(stream)
+    time.sleep(INTERVAL)
+    payload = encode_sample(next(stream)[1])
+    if payload is None:
+        raise SystemExit(1)
+    print(payload)
 
 
 if __name__ == "__main__":

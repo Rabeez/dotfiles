@@ -4,6 +4,8 @@ local requireModule = require
 local look = requireModule("../lib/look")
 local details = requireModule("./compact-stats/details") :: { popout: (Context) -> Element, remember: (Context) -> () }
 
+interval = 60
+
 local BAR_WIDTH = 5
 local BAR_HEIGHT = 13
 
@@ -38,6 +40,10 @@ function render(ctx: Context): Element
         key = "stats",
         hover = look.hover,
         popout = true,
+        onClick = function(context: Context)
+            context.state.captureUntil = os.time() + 3
+            omniwm.invokeFlexCommand("Sample OmniShell Stats")
+        end,
         menu = true,
         help = table.concat({
             reading(ctx, "GPU", ctx.data.gpu),

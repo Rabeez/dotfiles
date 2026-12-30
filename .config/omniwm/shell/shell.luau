@@ -23,7 +23,6 @@ return {
             hiddenBar = {
                 enabled = true,
             },
-            center = { "compact-stats-sampler" },
             leading = {
                 "edge-spacer",
                 "apple-menu",
@@ -34,7 +33,6 @@ return {
             trailing = {
                 "hidden-apps-button",
                 "status-indicator",
-                "brew-outdated",
                 "agent-usage",
                 "analog-world-clock",
                 "compact-stats",
@@ -53,6 +51,7 @@ return {
                     percent = "inside",
                 },
             },
+            center = {},
         },
     },
 }

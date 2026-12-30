@@ -3,19 +3,14 @@
 
 import json
 import os
-import queue
 import subprocess
 import sys
 import tempfile
-import threading
-import time
 from contextlib import suppress
 from pathlib import Path
 
 CACHE = Path.home() / "Library/Caches/local-omniwm/brew-outdated"
 BREW_PATHS = ("/opt/homebrew/bin/brew", "/usr/local/bin/brew")
-INTERVAL = 10 * 60 * 60
-STARTUP_RETRY = 10 * 60
 
 
 def count_outdated():
@@ -49,18 +44,8 @@ def send(frame):
     print(json.dumps(frame), flush=True)
 
 
-def publish(count, *, retrying=False, refreshing=False):
-    send(["state", "outdated", {"count": count, "retrying": retrying, "refreshing": refreshing}])
-
-
-def listen(actions):
-    for line in sys.stdin:
-        try:
-            kind, request, name, _ = json.loads(line)
-        except (TypeError, ValueError):
-            continue
-        if kind == "action" and isinstance(request, str):
-            actions.put((request, name))
+def publish(count, *, failed=False, refreshing=False):
+    send(["state", "outdated", {"count": count, "failed": failed, "refreshing": refreshing}])
 
 
 def finish(request, name, succeeded):
@@ -76,12 +61,17 @@ def main():
         value = int(CACHE.read_text())
         if value >= 0:
             last = value
-    actions = queue.Queue()
-    threading.Thread(target=listen, args=(actions,), daemon=True).start()
-    startup = True
-    request = None
-    while True:
-        started = time.monotonic()
+    publish(last)
+    for line in sys.stdin:
+        try:
+            kind, request, name, _ = json.loads(line)
+        except (TypeError, ValueError):
+            continue
+        if kind != "action" or not isinstance(request, str):
+            continue
+        if name != "refresh":
+            finish(request, name, False)
+            continue
         publish(last, refreshing=True)
         try:
             last = count_outdated()
@@ -91,29 +81,8 @@ def main():
             succeeded = True
             with suppress(OSError):
                 save(last)
-        retrying = startup and not succeeded
-        startup = False
-        publish(last, retrying=retrying)
-        if request is not None:
-            finish(request, "refresh", succeeded)
-        # Requests queued during a check share its result.
-        while True:
-            try:
-                pending, name = actions.get_nowait()
-            except queue.Empty:
-                break
-            finish(pending, name, succeeded)
-        deadline = time.monotonic() + STARTUP_RETRY if retrying else started + INTERVAL
-        request = None
-        while request is None:
-            try:
-                pending, name = actions.get(timeout=max(0, deadline - time.monotonic()))
-            except queue.Empty:
-                break
-            if name == "refresh":
-                request = pending
-            else:
-                finish(pending, name, False)
+        publish(last, failed=not succeeded)
+        finish(request, name, succeeded)
 
 
 if __name__ == "__main__":

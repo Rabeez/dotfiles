@@ -1,5 +1,4 @@
 --!strict
-local MAX_AGE = 8
 
 local function current(ctx: Context, key: string): unknown
     local raw = ctx.select("vars", key)
@@ -15,7 +14,7 @@ local function current(ctx: Context, key: string): unknown
     if type(sample) ~= "table" or type(sample.time) ~= "number" then
         return nil
     end
-    return if math.abs(ctx.data.seconds - sample.time) <= MAX_AGE then sample else nil
+    return sample
 end
 
 -- An empty list is a valid sample. A missing list is not, and cannot replace it.

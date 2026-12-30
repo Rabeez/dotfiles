@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 STATUS_DIR = Path.home() / "Library/Caches/keepbusy/active"
-POLL_SECONDS = 3
+POLL_SECONDS = 60
 WIND_SCRIBE = Path("/Applications/Windscribe.app/Contents/MacOS/windscribe-cli")
 APP_PROBE = Path(__file__).with_name("app-state.js")
 FLAGS = ("annotate", "overlay", "windscribe", "proton", "connected", "tailscale", "tailscale_on", "keepbusy")

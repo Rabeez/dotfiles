@@ -7,6 +7,7 @@ require("./config/keepbusy")(omniwm)
 require("./config/settings-placement")(omniwm)
 require("./config/agent-usage")(omniwm)
 require("./config/local-weather")(omniwm)
+require("./config/stats-snapshot")(omniwm)
 
 omniwm.command("Edit World Clock Locations", function()
     omniwm.launch({

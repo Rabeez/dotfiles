@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 CACHE = Path.home() / "Library/Caches/local-omniwm/weather-forecast.json"
+LOCATION = CACHE.with_name("weather-location.json")
 API = "https://api.open-meteo.com/v1/forecast"
 CURRENT = "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,precipitation,wind_speed_10m,wind_gusts_10m"
 HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,weather_code,is_day,wind_gusts_10m,uv_index,visibility"
@@ -146,7 +147,7 @@ def project(data, place, epoch):
     }
 
 
-def fetch():
+def locate():
     # Use absolute executables: OmniWM doesn't inherit an interactive PATH.
     cli = next((str(path) for root in ("/opt/homebrew/bin", "/usr/local/bin")
                 if (path := Path(root) / "CoreLocationCLI").is_file()), None)
@@ -160,32 +161,58 @@ def fetch():
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError("Invalid local coordinates")
     place = ", ".join(part for part in (city.strip(), country.strip()) if part and not part.startswith("%")) or "Current location"
-    query = urlencode({"latitude": lat, "longitude": lon, "current": CURRENT, "hourly": HOURLY,
-                       "daily": DAILY, "timezone": "auto", "forecast_days": 7})
+    return lat, lon, place
+
+
+def request(lat, lon, **fields):
+    query = urlencode({"latitude": lat, "longitude": lon, **fields})
     result = subprocess.run(  # noqa: S603
         ["/usr/bin/curl", "-fsS", "--max-time", "10", f"{API}?{query}"], capture_output=True, check=True, timeout=12,
     )
-    return project(json.loads(result.stdout), place, int(time.time()))
+    return json.loads(result.stdout)
 
 
-def save(encoded):
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=CACHE.parent, mode="w", delete=False) as stream:
+def fetch():
+    lat, lon, place = locate()
+    data = request(lat, lon, current=CURRENT, hourly=HOURLY, daily=DAILY, timezone="auto", forecast_days=7)
+    return project(data, place, int(time.time())), (lat, lon)
+
+
+def fetch_icon():
+    lat, lon = json.loads(LOCATION.read_bytes())
+    current = request(lat, lon, current="temperature_2m,weather_code,is_day")["current"]
+    temp, code, day = (current[field] for field in ("temperature_2m", "weather_code", "is_day"))
+    if not all(number(value) for value in (temp, code, day)):
+        raise ValueError("Incomplete current conditions")
+    return {"temp": temp, "code": int(code), "day": bool(day), "updatedAt": int(time.time())}
+
+
+def save(encoded, path=CACHE):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as stream:
         temporary = Path(stream.name)
         try:
             stream.write(encoded + "\n")
             stream.close()
-            temporary.replace(CACHE)
+            temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cached", action="store_true", help="read the last good snapshot without network or location access")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--icon", action="store_true", help="fetch only current icon fields for the last known location")
+    modes.add_argument("--cached", action="store_true", help="read the last good snapshot without network or location access")
     args = parser.parse_args()
     try:
-        snapshot = json.loads(CACHE.read_bytes()) if args.cached else fetch()
+        if args.icon:
+            print(json.dumps(fetch_icon(), separators=(",", ":"), allow_nan=False))
+            return 0
+        if args.cached:
+            snapshot = json.loads(CACHE.read_bytes())
+        else:
+            snapshot, coordinates = fetch()
         if not isinstance(snapshot, dict) or len(snapshot.get("days", [])) != 7 or not number(snapshot.get("updatedAt")):
             return 1
         encoded = json.dumps(snapshot, separators=(",", ":"), allow_nan=False)
@@ -195,6 +222,7 @@ def main():
     if not args.cached:
         try:
             save(encoded)
+            save(json.dumps(coordinates), LOCATION)
         except OSError:
             return 2
     return 0

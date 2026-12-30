@@ -6,8 +6,7 @@
 local requireModule = require
 local look = requireModule("../lib/look")
 local battery = requireModule("../lib/battery")
-local details =
-    requireModule("./battery-details/details") :: { popout: (Context) -> Element, remember: (Context) -> () }
+local details = requireModule("./battery-details/details") :: { popout: (Context) -> Element }
 
 local function warningCell(level: number, text: string, w: number, h: number, tint: string): Element
     local body: Props = {
@@ -34,7 +33,6 @@ local function warningCell(level: number, text: string, w: number, h: number, ti
 end
 
 function render(ctx: Context): Element
-    details.remember(ctx)
     local state = battery.state(ctx)
     if not state then
         return ui.box({ w = 0, h = 0 })
@@ -83,7 +81,9 @@ function render(ctx: Context): Element
         end
     end
     local button = look.bar(ctx, props)
-    button.onClick = nil
+    button.onClick = function()
+        omniwm.invokeFlexCommand("Sample OmniShell Stats")
+    end
     button.popout = true
     return button
 end

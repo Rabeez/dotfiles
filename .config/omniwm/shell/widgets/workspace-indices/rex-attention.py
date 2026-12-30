@@ -41,7 +41,7 @@ def main():
         if names != last:
             print(json.dumps(["state", "workspaces", names]), flush=True)
             last = names
-        time.sleep(4)
+        time.sleep(60)
 
 
 if __name__ == "__main__":

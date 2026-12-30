@@ -2,8 +2,8 @@
 return function(wm: typeof(omniwm))
     local helper = 'exec /usr/bin/python3 "$HOME/.config/omniwm/shell/widgets/local-weather/forecast.py"'
     local running = false
-    local requested = false
     local fresh = false
+    local iconRequest = false
     local function publish(key: string, value: string)
         wm.dispatch("shell", "set", "local-weather." .. key, value)
     end
@@ -13,7 +13,6 @@ return function(wm: typeof(omniwm))
             return
         end
         running = true
-        requested = true
         publish("phase", "loading")
         wm.launch({ "/bin/sh", "-c", helper }, function(result)
             running = false
@@ -27,16 +26,27 @@ return function(wm: typeof(omniwm))
         end)
     end
 
+    local function refreshIcon()
+        if running or iconRequest then
+            return
+        end
+        iconRequest = true
+        wm.launch({ "/bin/sh", "-c", helper .. " --icon" }, function(result)
+            iconRequest = false
+            if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
+                publish("icon", result.stdout)
+            end
+        end)
+    end
+
     wm.command("Refresh Local Weather", refresh, { fromWidgets = true })
-    wm.timer({ everySeconds = 30 * 60 }, refresh)
+    -- Current conditions have a 15-minute upstream cadence.
+    wm.timer({ everySeconds = 15 * 60 }, refreshIcon)
     wm.timer({ afterSeconds = 1 }, function()
         wm.launch({ "/bin/sh", "-c", helper .. " --cached" }, function(result)
             -- A click may already have started or completed a newer request.
             if not fresh and result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
                 publish("snapshot", result.stdout)
-            end
-            if not requested then
-                refresh()
             end
         end)
     end)

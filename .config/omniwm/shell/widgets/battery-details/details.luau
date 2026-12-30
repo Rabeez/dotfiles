@@ -137,8 +137,8 @@ local function ranking(ctx: Context, apps: { App }?, sample: Sample?): Element
     if not apps then
         return note(
             if not sample
-                then "For rankings, approve Stats Sampler in OmniWM → Network & Permissions → Programs."
-                elseif sample.energyStatus == "warming" then "Waiting for the next energy sample…"
+                then "Energy rankings are sampled when opening Battery."
+                elseif sample.energyStatus == "warming" then "Measuring app energy…"
                 else "No per-app energy readings available yet."
         )
     end
@@ -173,9 +173,12 @@ local function popout(ctx: Context): Element
     local charging = ctx.data.charging == true
     local source, status = powerStatus(ctx.data.power, charging)
     local tint = chargeColor(ctx)
-    local footer = if cached
-        then "Showing last energy sample"
-        elseif apps then "Energy updates about every 2 s"
+    local phase = ctx.select("vars", "compact-stats.phase")
+    local footer = if phase == "sampling"
+        then "Measuring app energy…"
+        elseif phase == "failed" then "Could not take a new snapshot"
+        elseif cached then "Showing last energy sample"
+        elseif apps then "Energy snapshot"
         else "Waiting for energy data"
     return look.panel(ctx, {
         w = WIDTH + 24,
@@ -231,7 +234,7 @@ local function popout(ctx: Context): Element
                 grow = 1,
                 center = false,
                 note(footer, if cached then "yellow" else nil),
-                if cached then note("Waiting for new readings…") else ui.box({ w = 0, h = 0 }),
+                if cached then note("Reopen for a fresh snapshot") else ui.box({ w = 0, h = 0 }),
             }),
             ui.row({
                 gap = 5,

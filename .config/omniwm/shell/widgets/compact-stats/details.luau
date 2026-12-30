@@ -20,8 +20,8 @@ type History = { [number]: Point }
 local COLUMN = 214
 local INNER = COLUMN - 24
 local OVERVIEW = 218
-local WINDOW = 60
-local CADENCE = 2
+local WINDOW = 15 * 60
+local CADENCE = 60
 local INTERVALS = WINDOW / CADENCE
 local SLOTS = INTERVALS + 1
 local TRACK = "foreground/0.10"
@@ -32,14 +32,14 @@ local RING = "M12 2.5 A9.5 9.5 0 1 1 12 21.5 A9.5 9.5 0 1 1 12 2.5"
 -- Use time buckets so sleeping or hiding the bar leaves gaps, not a compressed timeline.
 local function remember(ctx: Context): (History, number)
     local saved = ctx.state.usageHistory :: History?
-    local tick = math.floor(ctx.data.seconds / CADENCE)
+    local tick = math.floor(os.time() / CADENCE)
     local previous = ctx.state.usageTick :: number?
     local history: History = if saved and (not previous or tick >= previous) then saved else {}
     if history ~= saved then
         ctx.state.usageHistory = history
     end
     ctx.state.usageTick = tick
-    local memory = ctx.select("memoryDetail", "usedPercent") :: number?
+    local memory = ctx.data.memory
     history[tick % SLOTS] = { tick = tick, usage = { gpu = ctx.data.gpu, cpu = ctx.data.cpu, memory = memory } }
     return history, tick
 end
@@ -116,8 +116,7 @@ local function donut(ctx: Context, value: number?, color: Color): Element
     return ui.stack(p)
 end
 
-local function coreBars(ctx: Context, sample: Sample?): Element
-    local detail = ctx.data.cpuDetail
+local function coreBars(ctx: Context, sample: Sample?, detail: CPUDetail?): Element
     if not detail or #detail.cores == 0 then
         return note("Sampling individual cores…")
     end
@@ -194,7 +193,7 @@ local function trend(history: History, tick: number, device: Device, color: Colo
         center = false,
         gap = 3,
         ui.stack(graph),
-        pair("60 seconds ago", "Now"),
+        pair("15 minutes ago", "Now"),
     }),
         if count > 0 then sum / count else nil,
         if count > 0 then peak else nil
@@ -231,8 +230,7 @@ local function pressure(ctx: Context, value: number?): Element
     return pair("Pressure", text, color)
 end
 
-local function memoryOverview(ctx: Context, plot: Element): Element
-    local data = ctx.data.memoryDetail
+local function memoryOverview(ctx: Context, plot: Element, data: MemoryDetail?): Element
     local amount = if data
         then ctx.format.bytes(data.app + data.wired + data.compressed) .. " used\nof " .. ctx.format.bytes(data.total)
         else "Used memory"
@@ -365,7 +363,7 @@ end
 
 local function popout(ctx: Context): Element
     local sample, lists, cached = rankings(ctx)
-    local missing = if sample then "Waiting for next sample…" else "Waiting for the stats sampler"
+    local missing = "No process reading available"
     local function rankingLabel(device: Device, label: string): string
         return if cached[device] then label .. " · Last sample" else label
     end
@@ -383,7 +381,22 @@ local function popout(ctx: Context): Element
         pair("Recent average", percent(ctx, gpuAverage)),
         pair("Recent peak", percent(ctx, gpuPeak)),
     })
-    local disk, network = ctx.data.diskActivity, ctx.data.network
+    local phase = ctx.select("vars", "compact-stats.phase")
+    local cutoff = ctx.state.captureUntil :: number?
+    if cutoff and os.time() <= cutoff then
+        ctx.state.cpuSnapshot = ctx.data.cpuDetail or ctx.state.cpuSnapshot
+        ctx.state.memorySnapshot = ctx.data.memoryDetail or ctx.state.memorySnapshot
+        ctx.state.diskSnapshot = ctx.data.diskActivity or ctx.state.diskSnapshot
+        ctx.state.networkSnapshot = ctx.data.network or ctx.state.networkSnapshot
+        if phase == "sampling" then
+            ctx.state.captureStarted = true
+        elseif ctx.state.captureStarted then
+            ctx.state.captureUntil = nil
+            ctx.state.captureStarted = nil
+        end
+    end
+    local disk = ctx.state.diskSnapshot :: DiskActivity?
+    local network = ctx.state.networkSnapshot :: { down: number, up: number }?
     local width = 3 * COLUMN + 2 * 8
     return look.panel(ctx, {
         w = width + 24,
@@ -404,7 +417,14 @@ local function popout(ctx: Context): Element
                 "CPU",
                 "cpu",
                 "blue",
-                overview(ctx, ctx.data.cpu, "blue", "Total across\nall logical cores", cpuPlot, coreBars(ctx, sample)),
+                overview(
+                    ctx,
+                    ctx.data.cpu,
+                    "blue",
+                    "Total across\nall logical cores",
+                    cpuPlot,
+                    coreBars(ctx, sample, ctx.state.cpuSnapshot :: CPUDetail?)
+                ),
                 rankingLabel("cpu", "100% = one logical core"),
                 ranking(ctx, "cpu", lists.cpu, "blue", missing)
             ),
@@ -412,7 +432,7 @@ local function popout(ctx: Context): Element
                 "Memory",
                 "memorychip",
                 "teal",
-                memoryOverview(ctx, memoryPlot),
+                memoryOverview(ctx, memoryPlot, ctx.state.memorySnapshot :: MemoryDetail?),
                 rankingLabel("memory", "Physical footprint"),
                 ranking(ctx, "memory", lists.memory, "teal", missing)
             ),
@@ -440,12 +460,16 @@ local function popout(ctx: Context): Element
             ),
         }),
         note(
-            if cached.gpu
+            if phase == "sampling"
+                then "Sampling…"
+                elseif phase == "failed" then "Could not take a new snapshot."
+                elseif
+                    cached.gpu
                     or cached.cpu
                     or cached.memory
-                then "Some process lists show their last sample · Waiting for new readings."
-                elseif sample then "Updates about every 2 s · Process lists include counters available to this user"
-                else "For process lists, approve the Stats Sampler in OmniWM → Network & Permissions → Programs.",
+                then "Some process lists show the last available sample."
+                elseif sample then "Process snapshot · Includes counters available to this user"
+                else "Process rankings are sampled when opening Stats.",
             width
         ),
     })
@@ -455,6 +479,5 @@ return {
     popout = popout,
     remember = function(ctx: Context)
         remember(ctx)
-        rankings(ctx)
     end,
 }

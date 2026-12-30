@@ -2,26 +2,18 @@
 """Keep the last valid macOS Wi-Fi signal until the connection changes."""
 
 import json
-import re
 import subprocess
 import time
 
-POLL_SECONDS = 3
+POLL_SECONDS = 60
 
 
-def parse_sample(report):
-    disconnected = False
-    for report_item in report.get("SPAirPortDataType", []):
-        for interface in report_item.get("spairport_airport_interfaces", []):
-            status = interface.get("spairport_status_information")
-            if status in {"spairport_status_disconnected", "spairport_status_off", "spairport_status_not_connected"}:
-                disconnected = True
-            if status != "spairport_status_connected":
-                continue
-            network = interface.get("spairport_current_network_information", {})
-            match = re.match(r"^(-[1-9]\d*) dBm", network.get("spairport_signal_noise", ""))
-            return "connected", (interface.get("_name"), network.get("_name")), int(match[1]) if match else None
-    return ("disconnected" if disconnected else "unknown"), None, None
+# CoreWLAN can report RSSI without an SSID (Location Services may redact it).
+# Do not scan for networks or invoke system_profiler just to draw a signal bar.
+WIFI_READING = """ObjC.import('CoreWLAN');
+const i = $.CWWiFiClient.sharedWiFiClient.interface;
+JSON.stringify({power: Boolean(i.powerOn), interface: ObjC.unwrap(i.interfaceName),
+    ssid: ObjC.unwrap(i.ssid), rssi: Number(i.rssiValue)});"""
 
 
 def remember(last_network, last_good, reading):
@@ -42,14 +34,19 @@ def remember(last_network, last_good, reading):
 
 def sample():
     try:
-        result = subprocess.run(
-            ["/usr/sbin/system_profiler", "SPAirPortDataType", "-json", "-detailLevel", "basic"],
-            capture_output=True, timeout=4, check=True,
+        result = subprocess.run(  # noqa: S603 — fixed executable and inline script
+            ["/usr/bin/osascript", "-l", "JavaScript", "-e", WIFI_READING],
+            capture_output=True, timeout=2, check=True,
         )
-        report = json.loads(result.stdout)
+        data = json.loads(result.stdout)
+        if not isinstance(data, dict) or not data.get("interface"):
+            return "unknown", None, None
+        rssi = data.get("rssi")
+        if not data.get("power") or not isinstance(rssi, (int, float)) or rssi >= 0:
+            return "disconnected", None, None
+        return "connected", (data["interface"], data.get("ssid")), int(rssi)
     except (OSError, subprocess.SubprocessError, ValueError):
         return "unknown", None, None
-    return parse_sample(report)
 
 
 def main():

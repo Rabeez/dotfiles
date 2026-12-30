@@ -322,7 +322,7 @@ function popout(ctx: Context): Element
     local time = if data then ctx.format.date(data.updatedAt, "MMM d h:mm:ss a") else nil
     local footer = if phase == "loading"
         then "Refreshing…"
-        elseif phase == "failed" then "Refresh failed · will retry shortly"
+        elseif phase == "failed" then "Refresh failed · Click ↻ to retry"
         elseif phase == "cache-failed" then "Updated · could not save local cache"
         elseif time then "Last updated " .. time
         else "Waiting for first snapshot…"
