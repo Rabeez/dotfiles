@@ -50,6 +50,7 @@
       "description": "Get YouTube video metadata, chapters and timestamped caption windows for source ingestion."
     },
     "obsidian": {
+      "enabled": false,
       "command": "npx",
       "args": [
         "-y",
