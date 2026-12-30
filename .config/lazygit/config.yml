@@ -1,9 +1,11 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
 
+update:
+  method: never
 gui:
   splitDiff: always
   mainPanelSplitMode: horizontal
-  # Use the mocha catppuccin theme
+  # Catppuccin colors are updated by the global theme switcher.
   theme:
     activeBorderColor:
       - "#cba6f7"
@@ -12,10 +14,12 @@ gui:
       - "#a6adc8"
     optionsTextColor:
       - "#89b4fa"
+    # The focused diff uses this background only at the edges of the selected hunk/line.
     selectedLineBgColor:
-      - "#313244"
+      - "#505279"
+    # Keeps the chosen file visible while focus is in the diff.
     inactiveViewSelectedLineBgColor:
-      - "#6c7086"
+      - "#524565"
     cherryPickedCommitBgColor:
       - "#45475a"
     cherryPickedCommitFgColor:

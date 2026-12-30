@@ -197,13 +197,13 @@ switch_lazygit() {
 			-e 's/#cba6f7/#8839ef/g' \
 			-e 's/#a6adc8/#9ca0b0/g' \
 			-e 's/#89b4fa/#1e66f5/g' \
-			-e 's/#313244/#ccd0da/g' \
 			-e 's/#45475a/#bcc0cc/g' \
 			-e 's/#f38ba8/#d20f39/g' \
 			-e 's/#cdd6f4/#4c4f69/g' \
 			-e 's/#f9e2af/#df8e1d/g' \
 			-e 's/#b4befe/#7287fd/g' \
-			-e '/inactiveViewSelectedLineBgColor:/{n;s/#6c7086/#9ca0b0/;}' \
+			-e '/^[[:space:]]*selectedLineBgColor:/{n;s/"#[[:xdigit:]]*"/"#bbc3e9"/;}' \
+			-e '/^[[:space:]]*inactiveViewSelectedLineBgColor:/{n;s/"#[[:xdigit:]]*"/"#d8c9eb"/;}' \
 			"$conf"
 	else
 		# Latte -> Mocha colors
@@ -211,13 +211,13 @@ switch_lazygit() {
 			-e 's/#8839ef/#cba6f7/g' \
 			-e 's/#9ca0b0/#a6adc8/g' \
 			-e 's/#1e66f5/#89b4fa/g' \
-			-e 's/#ccd0da/#313244/g' \
 			-e 's/#bcc0cc/#45475a/g' \
 			-e 's/#d20f39/#f38ba8/g' \
 			-e 's/#4c4f69/#cdd6f4/g' \
 			-e 's/#df8e1d/#f9e2af/g' \
 			-e 's/#7287fd/#b4befe/g' \
-			-e '/inactiveViewSelectedLineBgColor:/{n;s/#9ca0b0/#6c7086/;}' \
+			-e '/^[[:space:]]*selectedLineBgColor:/{n;s/"#[[:xdigit:]]*"/"#505279"/;}' \
+			-e '/^[[:space:]]*inactiveViewSelectedLineBgColor:/{n;s/"#[[:xdigit:]]*"/"#524565"/;}' \
 			"$conf"
 	fi
 }

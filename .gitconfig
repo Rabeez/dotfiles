@@ -21,7 +21,7 @@
     line-numbers = true
     side-by-side = false
     navigate = true    # use n and N to move between diff sections
-    dark = true
+    # The selected Catppuccin feature sets light or dark mode.
     features = catppuccin-mocha
 
 [merge]
