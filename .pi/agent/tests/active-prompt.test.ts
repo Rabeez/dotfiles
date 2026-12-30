@@ -15,22 +15,22 @@ const user = (text: string) => ({ role: "user", content: [{ type: "text", text }
 const prompt = "Keep a close eye on the terminal width, including 日本語 and emoji 👋.\n\n" +
   Array.from({ length: 45 }, (_, i) => `Line ${i + 1} has a condition.`).join("\n") + "\nLast line of the prompt.";
 
-test("prompt preview clips to terminal columns, with the live thinking color and a faint rule", () => {
+test("prompt preview wraps to two rows, with the live thinking color and a faint rule", () => {
   const excerpt = activePromptFromMessage(user(prompt))!.excerpt;
   for (const width of [1, 8, 11, 19, 58, 120]) {
     const rows = renderActivePrompt(excerpt, width, theme, "high");
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 3);
     assert.ok(rows.every((line) => visibleWidth(line) <= width));
-    if (width !== 11) assert.match(plain(rows[0]), /…$/);
-    else assert.equal(plain(rows[0]), "You asked");
-    assert.equal(plain(rows[1]), "─".repeat(width));
-    assert.ok(rows[1].startsWith("\x1b[2m"));
+    assert.match(plain(rows[1]), /…$/);
+    assert.equal(plain(rows[2]), "─".repeat(width));
+    assert.ok(rows[2].startsWith("\x1b[2m"));
   }
-  const [head, rule] = renderActivePrompt("short prompt", 70, theme, "high");
+  const [head, continuation, rule] = renderActivePrompt("short prompt", 70, theme, "high");
   assert.equal(plain(head), "You asked  short prompt");
+  assert.equal(continuation, "");
   assert.ok(head.includes(theme.getThinkingBorderColor("high")(theme.bold("You asked"))));
   assert.ok(head.includes(theme.fg("dim", "short prompt")));
-  assert.notEqual(rule, renderActivePrompt("short prompt", 70, theme, "off")[1]);
+  assert.notEqual(rule, renderActivePrompt("short prompt", 70, theme, "off")[2]);
 });
 
 test("prompt display keeps whitespace in the full view and ignores extension notices and terminal escapes", () => {
@@ -59,7 +59,7 @@ test("sticky prompt stays above the scrolling transcript and opens a scrollable 
     custom(factory: (host: typeof tui, theme: unknown, keys: unknown, done: () => void) => Component) {
       opened++;
       return new Promise<void>((resolve) => {
-        const overlay = tui.showOverlay(factory(tui, theme, undefined, () => { overlay.hide(); resolve(); }), { anchor: "center", width: "90%", margin: 1 });
+        const overlay = tui.showOverlay(factory(tui, theme, { matches: () => false }, () => { overlay.hide(); resolve(); }), { anchor: "center", width: "90%", margin: 1 });
       });
     },
   } as unknown as ExtensionContext["ui"];
@@ -78,21 +78,23 @@ test("sticky prompt stays above the scrolling transcript and opens a scrollable 
     strip.accept(user(prompt));
     const wide = screen();
     assert.match(wide[0], /^ {2}You asked  Keep a close eye/);
-    assert.match(wide[1], /^ {2}─+ │/);
+    assert.match(wide[1], /Line 2 has a condition/);
+    assert.match(wide[2], /^ {2}─+ │/);
     assert.ok(wide.some((line) => line.includes("SIDEBAR")));
     transcript.scrollToStart();
     const scrolled = screen();
-    assert.deepEqual(scrolled.slice(0, 2), wide.slice(0, 2));
-    assert.match(scrolled[2], /Transcript 0/);
+    assert.deepEqual(scrolled.slice(0, 3), wide.slice(0, 3));
+    assert.match(scrolled[3], /Transcript 0/);
     terminal.columns = 38;
     const narrow = screen();
-    assert.match(narrow[0].trimEnd(), /^ {2}You asked  Keep a close eye.*…$/);
-    assert.equal(narrow[1], `  ${"─".repeat(34)}  `);
+    assert.match(narrow[0], /^ {2}You asked  Keep a close eye/);
+    assert.match(narrow[1].trimEnd(), /^ {2}\S.*…$/);
+    assert.equal(narrow[2], `  ${"─".repeat(34)}  `);
     click(1, 0); // left padding isn't part of the clickable strip
     click(36, 0); // right padding isn't either
-    click(5, 1);
+    click(5, 2);
     assert.equal(opened, 0);
-    click(15, 0);
+    click(15, 1);
     assert.equal(opened, 1);
     assert.match(screen().join("\n"), /Line 1 has a condition/);
     const popupY = screen().findIndex((row) => row.includes("Line 1 has a condition"));
@@ -116,6 +118,54 @@ test("sticky prompt stays above the scrolling transcript and opens a scrollable 
   } finally {
     strip.reset();
     compositor.dispose();
+    tui.stop({ preserveScreen: true });
+  }
+});
+
+test("popup drag selection and copying stay within prompt text, including across soft wraps", () => {
+  let input!: (data: string) => void;
+  const terminal = {
+    columns: 50, rows: 14, start(handler: typeof input) { input = handler; },
+    stop() {}, write() {}, hideCursor() {}, showCursor() {},
+  };
+  const tui = new TuiAltScreen(terminal as unknown as Terminal, false);
+  tui.addChild({ render: () => Array(terminal.rows).fill("TRANSCRIPT".repeat(5)), invalidate() {} });
+  const copied: string[] = [];
+  let autoCopy = true;
+  const tail = "a continuation with  spaces, and enough words to wrap twice";
+  const popup = new ActivePromptOverlay(`First 👩🏽‍💻 line\n\n  ${tail}\nLast line`, tui, () => theme, () => "medium", () => overlay.hide(), {
+    autoCopy: () => autoCopy,
+    matchesCopy: (data) => data === "\x18",
+    copy: (text) => copied.push(text),
+  });
+  const mouse = (button: number, x: number, y: number, release = false) => input(`\x1b[<${button};${x + 1};${y + 1}${release ? "m" : "M"}`);
+  tui.start();
+  const overlay = tui.showOverlay(popup, { anchor: "center", width: 26, margin: 1 });
+  try {
+    tui.renderNow(true);
+    const { row, col, width, height } = overlay.getBounds()!;
+    // Start on the second cell of a wide grapheme and release outside the right and bottom edges.
+    mouse(0, col + 8, row + 1);
+    mouse(32, terminal.columns - 1, terminal.rows - 1);
+    mouse(0, terminal.columns - 1, terminal.rows - 1, true);
+    assert.deepEqual(copied, [`👩🏽‍💻 line\n\n  ${tail}\nLast line`]);
+    assert.equal(tui.hasActiveSelection(), false);
+    assert.ok(popup.render(width)[1].includes(theme.bg("selectedBg", "👩🏽‍💻 line")));
+    assert.ok(!popup.render(width)[0].includes(theme.getBgAnsi("selectedBg")));
+
+    autoCopy = false;
+    mouse(0, col + 4, row + height - 3); // "Last" up to the t, in reverse.
+    mouse(32, 0, 0);
+    mouse(0, 0, 0, true);
+    assert.equal(copied.length, 1);
+    input("\x18");
+    assert.equal(copied[1], `First 👩🏽‍💻 line\n\n  ${tail}\nLast`);
+    assert.equal(tui.hasActiveSelection(), false);
+
+    mouse(0, col + width - 3, row);
+    mouse(0, col + width - 3, row, true);
+    assert.equal(overlay.getBounds(), undefined);
+  } finally {
     tui.stop({ preserveScreen: true });
   }
 });

@@ -1,6 +1,6 @@
 import { UI_COLORS, type UIColorRole } from "../lib/visual-polish/colors.ts";
 import { installChatScrollbar } from "../lib/visual-polish/ui-hooks.ts";
-import { ActivePromptStrip } from "../lib/visual-polish/active-prompt.ts";
+import { ACTIVE_PROMPT_HEIGHT, ActivePromptStrip } from "../lib/visual-polish/active-prompt.ts";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -182,7 +182,7 @@ export class ResponsiveSidebarCompositor {
       useNativeLayoutMouseRouting(paddedPin);
       // The strip lives outside the conversation ScrollView so it cannot scroll away.
       main = new VStack([
-        { component: paddedPin, basis: 2, shrink: 0, visible: ({ width, height }) => width >= 3 && height >= 8 && pin.visible },
+        { component: paddedPin, basis: ACTIVE_PROMPT_HEIGHT, shrink: 0, visible: ({ width, height }) => width >= 3 && height >= 9 && pin.visible },
         { component: main, basis: 0, grow: 1, minSize: 1 },
       ]);
       useNativeLayoutMouseRouting(main);
