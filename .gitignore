@@ -107,3 +107,4 @@ __pycache__/
 
 # Machine-local Swift Package Manager state and symlinks.
 /.config/swiftpm/
+/.config/.wrangler
