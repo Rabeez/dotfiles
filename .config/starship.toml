@@ -1,5 +1,5 @@
 # Get editor completions based on the config schema
-"$schema" = 'https://starship.rs/config-schema.json'
+"$schema" = "https://starship.rs/config-schema.json"
 
 # Sets user-defined palette
 # Palettes must be defined _after_ this line
@@ -49,10 +49,24 @@ read_only = " 󰌾"
 symbol = " "
 
 [git_branch]
+format = "[$symbol$branch]($style) "
 symbol = " "
 
+[git_commit]
+tag_symbol = "  "
+
 [git_status]
-disabled = true
+format = "($ahead_behind$all_status )"
+ahead = "[↑$count](green)"
+behind = "[↓$count](red)"
+diverged = "[↑$ahead_count](green)[↓$behind_count](red)"
+staged = "[●$count](green)"
+modified = "[✚$count](yellow)"
+untracked = "[…$count](magenta)"
+conflicted = "[✖$count](red)"
+stashed = "[⚑$count](cyan)"
+deleted = "[−$count](red)"
+renamed = "[»$count](yellow)"
 
 [golang]
 symbol = " "
@@ -64,7 +78,10 @@ ssh_symbol = " "
 symbol = " "
 
 [nodejs]
-symbol = ' '
+symbol = " "
+
+[odin]
+symbol = "󰟢 "
 
 [os.symbols]
 Macos = " "
@@ -80,13 +97,13 @@ format = 'via [$symbol($version )]($style)[(\(env: $environment\) )](bold red)'
 symbol = " "
 style = "green"
 detect_files = [
-  '.python-version',
-  'Pipfile',
-  '__init__.py',
-  'pyproject.toml',
-  'requirements.txt',
-  'setup.py',
-  'tox.ini',
+  ".python-version",
+  "Pipfile",
+  "__init__.py",
+  "pyproject.toml",
+  "requirements.txt",
+  "setup.py",
+  "tox.ini",
   "pixi.toml",
 ]
 # customize python binary path for pixi
@@ -100,6 +117,15 @@ python_binary = [
 
 [rust]
 symbol = "󱘗 "
+
+[status]
+symbol = " "
+
+[sudo]
+symbol = " "
+
+[swift]
+symbol = " "
 
 [zig]
 symbol = "️ "
