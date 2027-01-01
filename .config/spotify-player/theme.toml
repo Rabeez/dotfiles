@@ -1,5 +1,6 @@
 [[themes]]
 name = "Catppuccin-latte"
+
 [themes.palette]
 background = "#eff1f5"
 foreground = "#4c4f69"
@@ -37,6 +38,7 @@ playlist_desc = { fg = "#6c6f85" }
 
 [[themes]]
 name = "Catppuccin-frappe"
+
 [themes.palette]
 background = "#303446"
 foreground = "#c6d0f5"
@@ -74,6 +76,7 @@ playlist_desc = { fg = "#a5adce" }
 
 [[themes]]
 name = "Catppuccin-macchiato"
+
 [themes.palette]
 background = "#24273a"
 foreground = "#cad3f5"
@@ -111,6 +114,7 @@ playlist_desc = { fg = "#a5adcb" }
 
 [[themes]]
 name = "Catppuccin-mocha"
+
 [themes.palette]
 background = "#1e1e2e"
 foreground = "#cdd6f4"

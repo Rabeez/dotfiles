@@ -4,7 +4,7 @@ line_numbers = false
 callouts = "obsidian"
 open_links = "auto"
 # link_click = "Cmd-click" # unset: your terminal's own click
-open_command = ["open"] # ["xdg-open"] on Linux
+open_command = ["open"]  # ["xdg-open"] on Linux
 max_width = 100
 window_title = "{file}"
 
@@ -18,4 +18,4 @@ narrow_columns = 120
 narrow_position = "bottom"
 show_by_default = true
 
-[keys] # see Key bindings below
+[keys]  # see Key bindings below

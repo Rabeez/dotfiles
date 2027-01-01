@@ -1,5 +1,6 @@
 line-length = 100
 extend-include = ["*.ipynb"]
+
 # Read more here https://beta.ruff.rs/docs/rules/
 # By default, Ruff enables Flake8's E and F rules
 # Pyflakes - F, pycodestyle - E, W
@@ -7,58 +8,58 @@ extend-include = ["*.ipynb"]
 # Pylint - PLC, PLE, PLW
 # isort - I
 [lint]
-select = ['ALL']
+select = ["ALL"]
 ignore = [
-  "E501",    # line too long
-  "D100",    # missing docstring in public module
-  "D101",    # missing docstring in class
-  "D102",    # missing docstring in method
-  "D103",    # missing docstring in function
-  "D104",    # missing docstring in public package
-  "D105",    # missing docstring for dunder method
-  "D107",    # missing docstring in __init__
-  "D202",    # no blank lines after function docstring
-  "D205",    # blank line between summary and description
-  "D209",    # multi-line docstring closing quotes on separate line
-  "D212",    # multi-line docstring first line style
-  "D213",    # multi-line docstring summary on second line
-  "D400",    # docstring ends with punctuation
-  "D401",    # tone of docstring
-  "D413",    # missing blank line after last docstring section
-  "D415",    # docstring ends with punctuation
-  "D417",    # missing argument descriptions in docstring
+  "E501",  # line too long
+  "D100",  # missing docstring in public module
+  "D101",  # missing docstring in class
+  "D102",  # missing docstring in method
+  "D103",  # missing docstring in function
+  "D104",  # missing docstring in public package
+  "D105",  # missing docstring for dunder method
+  "D107",  # missing docstring in __init__
+  "D202",  # no blank lines after function docstring
+  "D205",  # blank line between summary and description
+  "D209",  # multi-line docstring closing quotes on separate line
+  "D212",  # multi-line docstring first line style
+  "D213",  # multi-line docstring summary on second line
+  "D400",  # docstring ends with punctuation
+  "D401",  # tone of docstring
+  "D413",  # missing blank line after last docstring section
+  "D415",  # docstring ends with punctuation
+  "D417",  # missing argument descriptions in docstring
   "TRY003",  # long exception messages
-  "EM101",   # exception message string literal
-  "EM102",   # exception message fstring
+  "EM101",  # exception message string literal
+  "EM102",  # exception message fstring
   "RET504",  # unnecessary assignment before return
   "RET505",  # unnecessary else after return
   "FIX002",  # remove TODO
-  "TD002",   # missing author in TODO
-  "TD003",   # missing issue link in TODO
-  "PT018",   # break apart multi-case assertions
-  "FA102",   # new syntax for annotations without __future__ import
+  "TD002",  # missing author in TODO
+  "TD003",  # missing issue link in TODO
+  "PT018",  # break apart multi-case assertions
+  "FA102",  # new syntax for annotations without __future__ import
   "INP001",  # implicit namespace without __init__.py
   "ERA001",  # commented-out code
-  "T201",    # print found
-  "PLR2004", # magic value in comparison
+  "T201",  # print found
+  "PLR2004",  # magic value in comparison
   "SLF001",  # private member access
-  "PD010",   # pandas pivot v pivot_table
+  "PD010",  # pandas pivot v pivot_table
   "PTH123",  # use Path.open instead of open
-  "S101",    # assert
-  "UP015",   # unnecessary open mode params
-  "TC001",   # move application imports into TYPE_CHECKING block
-  "TC002",   # move third-party import into TYPE_CHECKING block
-  "TC003",   # move type-only stdlib imports into TYPE_CHECKING block
-  "TC006",   # move type-checking import into TYPE_CHECKING block
-  "E741",    # ambigous variable name for certain fonts (e.g. l, i, 1 etc)
-  "G004",    # log statements with f-strings
-  "S301",    # pickle deserialization
-  "PLR0911", # too many return statements in function
-  "PLR0913", # too many arguments to function
-  "PLR0915", # too many statements in function
-  "PLR0917", # too many positional arguments
-  "PLR0912", # too many branches
-  "C901",    # too complex
+  "S101",  # assert
+  "UP015",  # unnecessary open mode params
+  "TC001",  # move application imports into TYPE_CHECKING block
+  "TC002",  # move third-party import into TYPE_CHECKING block
+  "TC003",  # move type-only stdlib imports into TYPE_CHECKING block
+  "TC006",  # move type-checking import into TYPE_CHECKING block
+  "E741",  # ambigous variable name for certain fonts (e.g. l, i, 1 etc)
+  "G004",  # log statements with f-strings
+  "S301",  # pickle deserialization
+  "PLR0911",  # too many return statements in function
+  "PLR0913",  # too many arguments to function
+  "PLR0915",  # too many statements in function
+  "PLR0917",  # too many positional arguments
+  "PLR0912",  # too many branches
+  "C901",  # too complex
   "FBT001",  # bool argument in function definition
   "FBT002",  # bool argument in function definition with default value
   "FBT003",  # bool argument in function call
@@ -72,8 +73,8 @@ ignore = [
   "ANN401",  # dynamically typed expressions (typing.Any)
   "COM812",  # trailing comma missing (conflicts with formatter)
   "CPY001",  # missing copyright notice
-  "W292",    # no newline at end of file
-  "Q000",    # bad quotes (conflicts with formatter)
+  "W292",  # no newline at end of file
+  "Q000",  # bad quotes (conflicts with formatter)
   "ISC003",  # explicit string concatenation
   "RUF003",  # ambiguous unicode character in comment
   "RUF001",  # ambiguous unicode character in string

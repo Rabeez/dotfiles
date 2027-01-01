@@ -7,9 +7,12 @@ desc = "Cancel input"
 # Copy selected files to the system clipboard while yanking
 [[mgr.prepend_keymap]]
 on = "y"
-run = ['''
+run = [
+  '''
 	shell 'echo "$@" | xclip -i -selection clipboard -t text/uri-list' --confirm
-''', "yank"]
+''',
+  "yank"
+]
 
 # File navigation wraparound
 # [[manager.prepend_keymap]]
@@ -97,7 +100,6 @@ desc = "Toggle fullscreen preview"
 on = [".", "s"]
 run = "plugin what-size"
 desc = "Calc size of selection or cwd"
-
 
 [[mgr.prepend_keymap]]
 on = "<C-y>"
@@ -187,4 +189,3 @@ desc = "Go forward"
 on = "<C-p>"
 run = "spot"
 desc = "Spot hovered file"
-
