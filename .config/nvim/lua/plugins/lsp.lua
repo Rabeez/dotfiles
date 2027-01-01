@@ -236,13 +236,12 @@ return {
         -- "basedpyright",
         "pyrefly",
         "yamlls",
-        "taplo",
         "clangd",
         "tinymist",
         "ols",
       }
       require("mason-lspconfig").setup({
-        automatic_enable = true,
+        automatic_enable = { exclude = { "taplo" } }, -- Ignore existing installs of the deprecated server.
         ensure_installed = servers,
       })
 

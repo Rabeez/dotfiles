@@ -1,7 +1,7 @@
 local M = {}
 
 -- Packages consumed directly by formatters, linters, and editor commands.
--- Language servers are installed by mason-lspconfig in lua/plugins/lsp.lua.
+-- LSP-only packages are installed by mason-lspconfig in lua/plugins/lsp.lua.
 M.tools = {
   "clang-format",
   "glow",
@@ -14,6 +14,7 @@ M.tools = {
   "stylua",
   "swiftformat",
   "swiftlint",
+  "tombi", -- Both the TOML formatter and language server.
   "vale", -- prose linting, not formatting
   {
     "xcode-build-server",

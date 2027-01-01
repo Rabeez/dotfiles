@@ -117,7 +117,7 @@ return {
         c = { "clang-format" },
         cpp = { "clang-format" },
         markdown = { "mdformat" },
-        toml = { "taplo" },
+        toml = { "tombi" },
         jinja = { "djlint" },
         ["*"] = { "injected" },
         ["_"] = { "trim_whitespace" },
