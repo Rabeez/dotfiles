@@ -82,6 +82,76 @@ SCROLLBAR_PATCHES = {
 }
 
 
+# Keep encoded pixels out of line composition, selection and frame comparisons.
+# The original strings still belong to Pi's Image components. A frame borrows
+# only visible payloads; the terminal's existing byte/count LRU stays in charge.
+FRAME = r"""const frameImages = new Map();
+const compactImage = this.imageProtocol !== "kitty" ? undefined : (line) => {
+    const start = line.indexOf("\x1b_Ga=T,");
+    if (start < 0) return line;
+    const separator = line.indexOf(";", start);
+    const end = line.lastIndexOf("\x1b\\");
+    if (separator < 0 || end - separator <= 4096) return line;
+    const header = line.slice(start, separator);
+    if (!header.endsWith(",m=1")) return line;
+    const last = line.lastIndexOf("\x1b_G", end);
+    if (!line.startsWith("\x1b_Gm=0;", last)) return line;
+    const short = header.slice(0, -4);
+    const placement = getKittyImagePlacement(short + ";\x1b\\");
+    if (!placement) return line;
+    const key = placement.transmissionGeneration;
+    frameImages.set(key, { line, separator, end, bytes: end + 2 - start });
+    return line.slice(0, start) + short + ";@" + key + line.slice(end);
+};
+const restoreImage = commands => commands.replace(/;@(\d+)(?=\x1b\\)/g, (tag, key) => {
+    const source = frameImages.get(Number(key));
+    return source ? ",m=1" + source.line.slice(source.separator, source.end) : tag;
+});
+"""
+
+
+def frame_edits(bundle):
+    def js(text):
+        return text.replace(", ", ",") if bundle else text
+
+    def argument(call, name):
+        return js(call), js(call[:-1] + ", " + name + ")")
+
+    measure = js("entries.map((entry, index)") + ("=>measureHeight(" if bundle else " => measureHeight(")
+    # A stretch stack with an assigned height never uses the measured heights.
+    # Measuring anyway calls render() on the entire transcript and dock twice.
+    layout = [
+        (measure, '(height !== undefined && node.align === "stretch") ? [] : ' + measure),
+        argument("function renderLayoutFrame(root, width, height, requestRender, reusableOutput)", "compactImage"),
+        argument("paintBox(rootBox, lines, safeWidth)", "compactImage"),
+        argument("function paintBox(box, screen, totalWidth)", "compactImage"),
+        argument("paintBox(child, screen, totalWidth)", "compactImage"),
+        ("sourceLine.replace(OSC133_ZONE_PREFIX", "(compactImage ? compactImage(sourceLine) : sourceLine).replace(OSC133_ZONE_PREFIX"),
+        ("cropKittyImageLine(imageLine,", "cropKittyImageLine(compactImage ? compactImage(imageLine) : imageLine,"),
+    ]
+    first = "let nextLayout=" if bundle else "let nextLayout = "
+    first += js("renderLayoutFrame(root, width, height, requestViewRender, reusableOutput)")
+    draw = BUNDLE_PLACE if bundle else PLACE
+    size = "transmissionBytes:placement.transmissionBytes" if bundle else "transmissionBytes: placement.transmissionBytes"
+    screen = [
+        (first, FRAME + first[:-1] + ", compactImage)"),
+        argument("renderLayoutFrame(root, width, height, requestViewRender, nextLayout.renderCache)", "compactImage"),
+        ("prepareKittyScreen(screen)" + ("{" if bundle else " {"), "prepareKittyScreen(screen, frameImages) {"),
+        ("this.prepareKittyScreen(screen)", "this.prepareKittyScreen(screen, frameImages)"),
+        (size, "transmissionBytes: frameImages.get(placement.transmissionGeneration)?.bytes ?? placement.transmissionBytes"),
+        (draw, draw.replace("${image.commands}", "${restoreImage(image.commands)}")),
+    ]
+    return layout, screen
+
+
+LAYOUT, SCREEN = frame_edits(False)
+FRAME_PATCHES = {
+    TUI + "layout.js": LAYOUT,
+    TUI + "tui-alt-screen.js": SCREEN,
+    BUNDLE_DIR: [edit for group in frame_edits(True) for edit in group],
+}
+
+
 def transform(text, edits, reverse=False):
     for before, after in reversed(edits) if reverse else edits:
         old, new = (after, before) if reverse else (before, after)
@@ -113,7 +183,12 @@ def patch_package(root, check=False):
         file = find_bundle(root) if key == BUNDLE_DIR else root / key
         text = file.read_text()
         updated = text
-        for stage in (edits, SCROLLBAR_PATCHES.get(key, [])):
+        frame = FRAME_PATCHES.get(key, [])
+        # The frame pass extends the previously patched Kitty draw statement.
+        # Normalize it before checking compatibility with the older stages.
+        if frame and frame[0][1] in updated:
+            updated = transform(updated, frame, reverse=True)
+        for stage in (edits, SCROLLBAR_PATCHES.get(key, []), frame):
             if not stage:
                 continue
             try:

@@ -23,6 +23,7 @@ import {
 import { showFileDiff } from "../lib/sidebar/diff-overlay.ts";
 import { parseTodos, todosFromBranch } from "../lib/todo/state.ts";
 import type { SidebarState } from "../lib/sidebar/state.ts";
+import { installTranscriptCache } from "../lib/sidebar/transcript-cache.ts";
 import { copySessionId } from "../lib/sessions/operations.ts";
 import { renderSidebarLayout, DEFAULT_SECTIONS, type SidebarSection } from "../lib/sidebar/rendering.ts";
 export { renderSidebar } from "../lib/sidebar/rendering.ts";
@@ -111,6 +112,9 @@ export class ResponsiveSidebarCompositor {
   private onContentClick?: (row: number) => boolean;
   private activePrompt?: ActivePromptStrip;
   private originalRoot: any;
+  private restoreTranscript?: () => void;
+  private sidebarComponents: object[] = [];
+  private sidebarRows?: { width: number; second: number; lines: string[] };
   private restoreChatScrollbar?: () => void;
   private installedRoot: any;
   private scrollView: ScrollView | null = null;
@@ -137,20 +141,30 @@ export class ResponsiveSidebarCompositor {
     if (this.tui.mode !== "fullscreen" || typeof this.tui.setLayoutRoot !== "function") return;
     this.originalRoot = this.tui.layoutRoot;
     if (!this.originalRoot) return;
+    this.restoreTranscript = installTranscriptCache(this.originalRoot);
     this.restoreChatScrollbar = installChatScrollbar(this.originalRoot);
 
     const content = {
-      render: (width: number) => this.renderSidebar(width),
+      render: (width: number) => {
+        // The elapsed-time label can change even without a sidebar event.
+        const second = Math.floor(Date.now() / 1000);
+        if (this.sidebarRows?.width !== width || this.sidebarRows.second !== second) {
+          this.sidebarRows = { width, second, lines: this.renderSidebar(width) };
+        }
+        return this.sidebarRows.lines;
+      },
       handleMouse: (event: any) => {
         if (event.type !== "click" || event.button !== "left" || !this.onContentClick?.(event.y)) return undefined;
         return { handled: true, render: true };
       },
-      invalidate() {},
+      invalidate: () => { this.sidebarRows = undefined; },
     };
     const footer = {
       render: (width: number) => this.renderFooter(width),
       invalidate() {},
     };
+    this.sidebarComponents = [content, footer];
+    if (this.activePrompt) this.sidebarComponents.push(this.activePrompt);
     const separator = {
       render: () => Array.from({ length: Math.max(1, this.terminal.rows ?? 24) }, () => dim("│")),
       invalidate() {},
@@ -206,13 +220,24 @@ export class ResponsiveSidebarCompositor {
   }
 
   paint(): void {
-    if (!this.disposed) this.tui.requestRender?.();
+    this.sidebarRows = undefined;
+    if (this.disposed) return;
+    // Reuse the last frame exactly as wheel scrolling does, except for our
+    // own rows. Never clear Pi's contentChanged flag: pending input wins.
+    const cache = this.tui.currentLayout?.renderCache;
+    if (cache instanceof Map && typeof this.tui.requestViewRender === "function") {
+      for (const component of this.sidebarComponents) cache.delete(component);
+      this.tui.requestViewRender();
+    } else {
+      this.tui.requestRender?.();
+    }
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     if (this.installedRoot && this.tui.layoutRoot === this.installedRoot) this.tui.setLayoutRoot(this.originalRoot);
+    this.restoreTranscript?.();
     this.restoreChatScrollbar?.();
     this.scrollView = null;
   }

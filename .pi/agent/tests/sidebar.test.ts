@@ -320,6 +320,66 @@ test("fullscreen drag copies only the prompt or transcript, even across the side
   }
 });
 
+test("sidebar-only frames reuse the editor and chat without swallowing simultaneous input", () => {
+  const terminal = { columns: 150, rows: 30, start() {}, stop() {}, write() {}, hideCursor() {}, showCursor() {} };
+  const tui = new TuiAltScreen(terminal as unknown as Terminal, false);
+  let chat = 0, editor = 0, sidebar = 0;
+  const transcript = new ScrollView({ render: () => [`chat ${++chat}`], invalidate() {} }, { primary: true });
+  tui.setLayoutRoot(new VStack([{ component: transcript, basis: 0, grow: 1 },
+    { component: { render: () => [`editor ${++editor}`], invalidate() {} }, basis: 2 }]));
+  const compositor = new ResponsiveSidebarCompositor(tui, () => [`sidebar ${++sidebar}`], () => [], () => true);
+  compositor.install();
+  tui.start();
+  try {
+    tui.renderNow(true);
+    const initial = [chat, editor, sidebar];
+    compositor.paint();
+    (tui as any).doRender(); // renderNow() explicitly forces a content change
+    assert.deepEqual([chat, editor, sidebar], [initial[0], initial[1], initial[2] + 1]);
+    tui.requestRender();
+    compositor.paint();
+    (tui as any).doRender();
+    assert.deepEqual([chat, editor, sidebar], [initial[0] + 1, initial[1] + 1, initial[2] + 2]);
+  } finally {
+    compositor.dispose();
+    tui.stop({ preserveScreen: true });
+  }
+});
+
+test("long Kitty scrolls keep pixels out of layout and reupload exact bytes after eviction", () => {
+  const capabilities = getCapabilities();
+  setCapabilities({ ...capabilities, images: "kitty" });
+  let output = "";
+  const terminal = { columns: 120, rows: 4, start() {}, stop() {}, write(s: string) { output += s; }, hideCursor() {}, showCursor() {} };
+  const tui = new TuiAltScreen(terminal as unknown as Terminal, false);
+  const images = Array.from({ length: 20 }, (_, i) => renderImage(String.fromCharCode(65 + i).repeat(65536),
+    { widthPx: 100, heightPx: 100 }, { imageId: 500 + i, maxWidthCells: 8, maxHeightCells: 4, moveCursor: false })!);
+  const lines = images.flatMap(image => [image.sequence, ...Array(7).fill("")]);
+  const transcript = new ScrollView({ render: () => lines, invalidate() {} }, { primary: true, follow: "none", scrollbar: "hidden" });
+  tui.setLayoutRoot(transcript);
+  tui.start();
+  try {
+    for (const i of [...images.keys(), 0]) {
+      output = "";
+      transcript.scrollTo(i * 8);
+      tui.renderNow();
+      assert.ok(output.includes(images[i].sequence), `full payload for image ${i}`);
+      assert.ok(tui.getScreenLines()[0].length < 512);
+      const uploads = (tui as any).uploadedKittyImages;
+      assert.ok(uploads.size <= 17);
+      assert.equal(uploads.get(500 + i).transmissionBytes, images[i].sequence.length);
+    }
+    output = "";
+    transcript.scrollTo(1);
+    tui.renderNow();
+    assert.match(output, /\x1b_Ga=p,/);
+    assert.ok(!output.includes("AAAA"));
+  } finally {
+    tui.stop({ preserveScreen: true });
+    setCapabilities(capabilities);
+  }
+});
+
 test("fullscreen Kitty image rows keep the separator and sidebar text on redraw and resize", () => {
   const capabilities = getCapabilities();
   setCapabilities({ ...capabilities, images: "kitty" });
@@ -367,6 +427,7 @@ test("fullscreen Kitty image rows keep the separator and sidebar text on redraw 
     check(sidebarText);
     assert.ok(output.includes("m=1;"));
     sidebarText = "SIDEBAR UPDATED";
+    compositor.paint();
     output = "";
     tui.renderNow(true);
     check(sidebarText);

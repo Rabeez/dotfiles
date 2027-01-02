@@ -18,13 +18,6 @@ export class EmptyComponent {
   invalidate(): void {}
 }
 
-class OneLineComponent {
-  private text: string | ((width: number) => string);
-  constructor(text: string | ((width: number) => string)) { this.text = text; }
-  render(width: number): string[] { return [truncateToWidth(typeof this.text === "string" ? this.text : this.text(width), Math.max(1, width), "…")]; }
-  invalidate(): void {}
-}
-
 export function highlightedBashCall(args: any, theme: any): any | undefined {
   const command = typeof args?.command === "string" ? args.command : "";
   if (!command) return undefined;
@@ -113,7 +106,11 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
       const container = new Container();
       const command = toolName === "bash" ? highlightedBashCall(args, theme) : undefined;
       const assignments = isLaunch(args) ? subagentAssignments(toolName, args, result?.details, theme) : undefined;
-      container.addChild(command ?? assignments ?? inputs(args, theme));
+      const input = command ?? assignments ?? inputs(args, theme);
+      if (!command && !assignments && !Object.keys(args ?? {}).length) {
+        const label = context.argsComplete ? "No arguments" : "Waiting for arguments…";
+        container.addChild(new Text(theme.fg(UI_COLORS.muted, label), 0, 0));
+      } else container.addChild(input);
       const progress = toolName === "bash" ? rawResultText(result) : rawResultText(result).trim();
       if (progress) container.addChild(toolOutput(toolName, progress, theme, result?.details));
       return container;
@@ -131,9 +128,7 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
     renderShell: "self",
     renderCall(args: any, theme: any, context: any) {
       if (context.isPartial === false) return new EmptyComponent();
-      if (toolName === "bash" || (isSubagent && context.argsComplete)) return pendingCard(args, context, theme);
-      const padding = " ".repeat(Math.max(0, context.outputPad ?? 1));
-      return new OneLineComponent((width) => padding + toolSummary(toolName, args, undefined, context, theme, false, true, width - padding.length));
+      return pendingCard(args, context, theme);
     },
     renderResult(result: any, options: any, theme: any, context: any) {
       if (options.isPartial) {
@@ -211,11 +206,11 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         return container;
       };
       const component = previous ?? new CollapsibleToolResultComponent(summary, details, theme);
-      // Before the first result Pi ignores clicks. Carry a local Bash toggle
+      // Before the first result Pi ignores clicks. Carry a local toggle
       // across completion only until the native expansion state catches up.
       const pending = context.state?.[PENDING_CARD];
       const expanded = policy === "expanded" || options.expanded === true;
-      const override = toolName === "bash" && pending?.global === expanded && pending.expanded !== expanded;
+      const override = pending?.global === expanded && pending.expanded !== expanded;
       if (override) {
         // Keep only the toggle, not the last streaming output.
         context.state[PENDING_CARD] = { global: expanded, expanded: pending.expanded };
@@ -260,9 +255,11 @@ export function decorateCodemodeRenderer(source: any): any {
       rows.globalExpanded = options.expanded;
       rows.clear();
       const mcpCalls = calls.filter(isMcpCall);
-      if (calls.length || !options.isPartial) {
+      if (options.isPartial) {
+        parent.renderResult(result, options, theme, context);
+      } else {
         const presentation = mcpCalls.length ? { ...result, details: { ...result.details, calls: calls.filter((call) => !isMcpCall(call)) } } : result;
-        rows.parent = options.isPartial ? undefined : parent.renderResult(presentation, options, theme, { ...context, lastComponent: rows.parent });
+        rows.parent = parent.renderResult(presentation, options, theme, { ...context, lastComponent: rows.parent });
         if (rows.parent) rows.addChild(rows.parent);
       }
       rows.cards.length = mcpCalls.length;

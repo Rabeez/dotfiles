@@ -3,7 +3,8 @@ import test, { before } from "node:test";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getPackageDir, SkillInvocationMessageComponent } from "@earendil-works/pi-coding-agent";
-import { Container, Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { installTranscriptCache } from "../lib/sidebar/transcript-cache.ts";
+import { Container, ScrollView, VStack, Text, stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { decorateCodemodeRenderer, decorateToolResultRenderer, createCompactToolRenderers, summarizeToolResult } from "../lib/visual-polish/tools.ts";
 import { shellCommandLines, toolArguments } from "../lib/visual-polish/tool-content.ts";
 import { createDiagnosticNoticeRenderer, diagnosticHeading, diagnosticSummary, diagnosticText } from "../lib/visual-polish/diagnostics.ts";
@@ -20,6 +21,48 @@ const result = (text: string) => ({ content: [{ type: "text", text }] });
 const plain = (component: any, width = 100) => component.render(width).map(stripTerminalSequences);
 const context = (args: any = {}) => ({ args, isPartial: false, isError: false, state: {}, outputPad: 1 });
 const mouse = (y: number, extra: any = {}) => ({ type: "click", button: "left", x: 5, y, screenX: 5, screenY: y, width: 100, height: 40, ...extra });
+
+test("completed transcript rows reuse output until content, disclosure, width or theme changes", async () => {
+  const components = join(getPackageDir(), "dist/modes/interactive/components");
+  const { UserMessageComponent } = await import(pathToFileURL(join(components, "user-message.js")).href);
+  const { AssistantMessageComponent } = await import(pathToFileURL(join(components, "assistant-message.js")).href);
+  const doc = new Container(), chat = new Container();
+  for (const section of [new Container(), new Container(), chat]) doc.addChild(section);
+  const root = new VStack([new ScrollView(doc, { primary: true })]);
+  const user = new UserMessageComponent("question");
+  const assistant = new AssistantMessageComponent(result("answer"));
+  const tool = new ToolExecutionComponent("bash", "id", { command: "echo hello" },
+    { showImages: false }, createCompactToolRenderers("bash"), { requestRender() {} }, "/tmp");
+  const rows = [user, assistant, tool];
+  const counts = [0, 0, 0];
+  const originals = rows.map((row, i) => {
+    const render = row.render.bind(row);
+    row.render = (width: number) => { counts[i]++; return render(width); };
+    return row.render;
+  });
+  const dispose = installTranscriptCache(root);
+  assert.ok(dispose);
+  for (const row of rows) chat.addChild(row);
+  assistant.updateContent(result("streaming"), true);
+  plain(chat); plain(chat);
+  assert.deepEqual(counts, [1, 2, 2]);
+  assistant.updateContent(result("complete"), false);
+  tool.updateResult(result("secret detail"));
+  for (let i = 0; i < 10; i++) assert.match(plain(chat).join("\n"), /complete/);
+  assert.deepEqual(counts, [1, 3, 3]);
+  const title = plain(chat).findIndex((line: string) => line.includes("Bash"));
+  assert.ok(title > 0);
+  chat.handleMouse(mouse(title) as any);
+  assert.match(plain(chat).join("\n"), /secret detail/);
+  tool.setExpanded(false);
+  assert.doesNotMatch(plain(chat).join("\n"), /secret detail/);
+  user.setOutputPad(3);
+  plain(chat); plain(chat, 60);
+  chat.invalidate(); plain(chat, 60);
+  assert.deepEqual(counts, [4, 5, 7]);
+  dispose();
+  rows.forEach((row, i) => assert.equal(row.render, originals[i]));
+});
 
 test("completed tools show one summary, not an excerpt or a second call heading", () => {
   const renderer = createCompactToolRenderers("read");
@@ -60,6 +103,37 @@ test("pending command has one row; partial results don't add a second one", () =
   const ctx = { ...context({ command: "npm test\necho more" }), isPartial: true };
   assert.equal(plain(renderer.renderCall(ctx.args, theme, ctx)).length, 1);
   assert.deepEqual(renderer.renderResult(result("streaming"), { isPartial: true }, theme, ctx).render(80), []);
+});
+
+test("every running tool exposes full inputs before output and keeps its disclosure through completion", () => {
+  for (const [name, args, tail] of [
+    ["web_search", { queries: ["site:macmillan.com Murderbot diaries Platform Decay 2", "second query"], numResults: 8 }, "second query"],
+    ["read", { path: "src/main.ts", offset: 173 }, "173"],
+    ["mcp__test__lookup", { nested: { filter: "full filter" } }, "full filter"],
+    ["codemode", { code: "const value = 42;" }, "42"],
+    ["custom_plugin", { options: ["first", "last option"] }, "last option"],
+  ] as const) {
+    const renderer = name === "codemode" ? decorateCodemodeRenderer({}) : createCompactToolRenderers(name);
+    const tool = new ToolExecutionComponent(name, name, {}, { showImages: false }, renderer, { requestRender() {} }, "/tmp");
+    assert.equal(plain(tool).length, 2);
+    tool.handleMouse(mouse(1));
+    tool.updateArgs(args);
+    assert.ok(plain(tool, 46).join("\n").includes(tail), name);
+    tool.setArgsComplete();
+    tool.markExecutionStarted();
+    assert.ok(plain(tool).join("\n").includes(tail), name);
+    tool.updateResult(result("progress one"), true);
+    assert.match(plain(tool).join("\n"), /progress one/);
+    tool.handleMouse(mouse(1));
+    tool.updateResult(result("progress two"), true);
+    assert.equal(plain(tool).length, 2);
+    tool.handleMouse(mouse(1));
+    assert.match(plain(tool).join("\n"), /progress two/);
+    tool.updateResult(result("finished"), false);
+    assert.match(plain(tool).join("\n"), /finished/);
+    tool.handleMouse(mouse(1));
+    assert.equal(plain(tool).length, 2);
+  }
 });
 
 test("Bash opens before output, follows streaming updates and stays open on completion", () => {

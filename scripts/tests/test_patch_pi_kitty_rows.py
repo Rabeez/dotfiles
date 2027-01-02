@@ -19,6 +19,9 @@ class KittyRowsTest(unittest.TestCase):
                 file = bundle if key == patch.BUNDLE_DIR else root / key
                 file.parent.mkdir(parents=True, exist_ok=True)
                 text = "\n".join(before for before, _ in [*edits, *patch.SCROLLBAR_PATCHES.get(key, [])])
+                for before, _ in patch.FRAME_PATCHES.get(key, []):
+                    if before not in (patch.PLACE, patch.BUNDLE_PLACE):
+                        text += "\n" + before
                 if file == bundle:
                     text += "\nscreen.some(isImageLine)"
                 file.write_text(text)
