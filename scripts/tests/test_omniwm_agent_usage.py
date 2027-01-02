@@ -56,6 +56,40 @@ class AgentUsageTests(unittest.TestCase):
         self.assertTrue(result["capReached"])
         self.assertEqual(len(result["windows"]), 2)
 
+    @patch.object(usage.shutil, "which", lambda *_args, **_kwargs: "pi-quotas")
+    @patch.object(usage.subprocess, "run")
+    @patch.object(usage.http.client, "HTTPSConnection")
+    @patch.object(Path, "read_bytes", return_value=b'{"openai-codex":{"access":"test","accountId":"a"}}')
+    def test_click_fills_only_missing_credits_for_same_account(self, read, connect, run):
+        codex = fixture()
+        run.return_value.stdout = json.dumps([codex])
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        payload = {"account_id": "a", "credits": {"balance": "4.50"}, "spend_control": {"reached": True}}
+        response.read.return_value = json.dumps(payload)
+        result = usage.fetch()
+        self.assertEqual(result["credits"], {"balance": 4.5, "limited": False})
+        self.assertTrue(result["capReached"])
+        self.assertNotIn("account_id", json.dumps(result))
+
+        for invalid in (
+            dict(payload, account_id="b"), dict(payload, credits={}), dict(payload, credits={"balance": "NaN"}),
+        ):
+            response.read.return_value = json.dumps(invalid)
+            fallback = usage.fetch()
+            self.assertEqual(fallback["windows"], result["windows"])
+            self.assertIsNone(fallback["credits"])
+        response.status = 401
+        self.assertIsNone(usage.fetch()["credits"])
+
+        codex["windows"].append({"label": "Credits", "isCurrency": True, "usedValue": 0})
+        run.return_value.stdout = json.dumps([codex])
+        read.reset_mock()
+        connect.reset_mock()
+        self.assertEqual(usage.fetch()["credits"]["balance"], 0)
+        read.assert_not_called()
+        connect.assert_not_called()
+
     def test_failed_or_ambiguous_response_is_not_a_zero_balance_snapshot(self):
         codex = fixture()
         for payload in ([], [codex, codex], [dict(codex, ok=False)], [dict(codex, windows=[])]):

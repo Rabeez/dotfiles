@@ -539,7 +539,7 @@ local settings: OmniWMSettings = {
                 command = { "wifi-signal.py" },
                 denied = false,
                 name = "volume-wifi",
-                sha256 = "27d262200daf955e2a6813bbac6542cbd149b23572036e1c71899fe334de987a",
+                sha256 = "16843c6e74fb9b92710d7b8b65921d054b1c5ebe9592a4163a3642d052107dea",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/volume-wifi",
             },
             {
@@ -548,7 +548,7 @@ local settings: OmniWMSettings = {
                 },
                 denied = false,
                 name = "workspace-indices",
-                sha256 = "e48cb3d549fec21c89188afaef00a951db2966b6be13b21fbbcf521adb2f49e6",
+                sha256 = "34f0c2fe2dd930594c2a51f4e085048ecd17b960f31ca7062f7bfa6b6e867791",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/workspace-indices",
             },
             {
@@ -566,7 +566,7 @@ local settings: OmniWMSettings = {
                 },
                 denied = false,
                 name = "status-indicator",
-                sha256 = "59dac25a1e786447b4d664a95c0c21d6ebb67ad00d3b5d7e4da457cfd4c5cec0",
+                sha256 = "27016b2869c340908e4a301d3d54f7e75d2fb6321f3eaf2ef6289639a9fd8a8b",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/status-indicator",
             },
             {
@@ -575,17 +575,8 @@ local settings: OmniWMSettings = {
                 },
                 denied = false,
                 name = "brew-outdated",
-                sha256 = "86b553edaa3cda8454bce9750718dd21116dfc0e149bec769a0238b2979635a3",
+                sha256 = "d25b56b934bb0af61c1fff72ebb89d2f7abdde5ca81c6e4ac00f602ef7a67f50",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/brew-outdated",
-            },
-            {
-                command = {
-                    "weather-provider.py",
-                },
-                denied = false,
-                name = "local-weather",
-                sha256 = "ee701bf6eb3eec081501fc2420e0d8c42fd66cf464d05a5f7c051e6f2c48cd94",
-                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/local-weather",
             },
             {
                 command = {
@@ -595,6 +586,15 @@ local settings: OmniWMSettings = {
                 name = "analog-world-clock",
                 sha256 = "27e632b78de6d9311190c51d64ba47215aef4e3581da9dda7253bdbefdfbae6d",
                 source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/analog-world-clock",
+            },
+            {
+                command = {
+                    "stats-provider.py",
+                },
+                denied = false,
+                name = "compact-stats-sampler",
+                sha256 = "a30cbb66a49fc455045a30672a300d0c4a9e31042e9dad42180b1f0efea581a8",
+                source = "/Users/rabeezriaz/dotfiles/.config/omniwm/shell/widgets/compact-stats-sampler",
             },
         },
         services = {

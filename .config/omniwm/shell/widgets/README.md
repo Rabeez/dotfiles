@@ -6,7 +6,7 @@ They run in OmniShell, not the Vicinae launcher. Use the shared hover treatment,
 
 ## Agent Usage
 
-Hover over the OpenAI icon left of World Clock for the provider and quota remaining. Click for 5-hour, weekly, and credit donuts, plus active days, sessions, and tokens by model. Each quota donut shows how long until that allowance replenishes and the local date and time. Orange means the reported quota is exhausted and no usable credits were reported. The standalone CLI tested here reports quota windows but no credit balance, so the popup says **Not reported** rather than showing zero.
+Hover over the OpenAI icon left of World Clock for the provider and quota remaining. Click for 5-hour, weekly, and credit donuts, plus active days, sessions, and tokens by model. Each quota donut shows how long until that allowance replenishes and the local date and time. Orange means the reported quota is exhausted and no usable credits were reported. When `pi-quotas` omits credits, the widget uses your Pi Codex login to check the same account’s balance and spend cap directly with ChatGPT. If that lookup fails, the quota windows still update and credits show **Not reported**, not zero.
 
 The popup keeps the last good snapshot visible during refresh. It checks on click. On a cold start without a successful snapshot, it shows placeholders; on failure, it leaves the previous readings visible and retries on the next click.
 

@@ -1,6 +1,7 @@
 """Read pi-quotas' Codex snapshot and persist only its display data."""
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -91,6 +92,38 @@ def project(payload):
     }
 
 
+def credit_details():
+    # pi-quotas 0.1.3 discards credits from this same Codex usage response.
+    auth = json.loads((Path.home() / ".pi/agent/auth.json").read_bytes())[PROVIDER]
+    account = auth["accountId"]
+    token = auth["access"]
+    if not isinstance(account, str) or not account or not isinstance(token, str) or not token:
+        raise ValueError("Missing Codex login")
+    # Fixed origin, no redirects. Never put auth or the raw response in IPC or the cache.
+    conn = http.client.HTTPSConnection("chatgpt.com", timeout=5)
+    try:
+        conn.request("GET", "/backend-api/wham/usage", headers={
+            "Authorization": "Bearer " + token, "ChatGPT-Account-Id": account,
+        })
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("Codex usage unavailable")
+        data = json.load(response)
+    finally:
+        conn.close()
+    if data["account_id"] != account:
+        raise ValueError("Codex account mismatch")
+    details = data["credits"]
+    raw = details["balance"]
+    balance = number(float(raw) if isinstance(raw, str) else raw)
+    if balance is None:
+        raise ValueError("Invalid credit balance")
+    limited = details.get("has_credits") is False or details.get("overage_limit_reached") is True
+    control = data.get("spend_control")
+    cap = control.get("reached") if isinstance(control, dict) else None
+    return {"balance": balance, "limited": limited}, cap if isinstance(cap, bool) else None
+
+
 def fetch():
     env = os.environ.copy()
     home = Path.home()
@@ -104,7 +137,18 @@ def fetch():
     if not shutil.which("node", path=env["PATH"]):
         command = ["fnm", "exec", "--using=24", "--", *command]
     result = subprocess.run(command, env=env, capture_output=True, check=True, timeout=15)  # noqa: S603
-    return project(json.loads(result.stdout))
+    snapshot = project(json.loads(result.stdout))
+    if snapshot["credits"] is None:
+        try:
+            details, cap = credit_details()
+        except (OSError, http.client.HTTPException, KeyError, TypeError, ValueError):
+            # A missing balance must not prevent a quota reset from reaching the bar.
+            pass
+        else:
+            snapshot["credits"] = details
+            if cap is not None:
+                snapshot["capReached"] = cap
+    return snapshot
 
 
 def read_cache(path):
