@@ -31,7 +31,7 @@ export class CollapsibleToolResultComponent {
     this.panel = undefined;
   }
 
-  setToggleHandler(handler: (expanded: boolean) => void): void { this.onToggle = handler; }
+  setToggleHandler(handler?: (expanded: boolean) => void): void { this.onToggle = handler; }
 
   render(width: number): string[] {
     this.renderedWidth = width;

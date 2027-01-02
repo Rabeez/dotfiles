@@ -1,6 +1,22 @@
+import { copyToClipboard, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { confirmAndSettle, confirmIfBusy } from "../command-palette/busy.ts";
 import type { PaletteItem, SplitSessionAction } from "../command-palette/catalog.ts";
 import { preserveOriginalSession } from "./preservation.ts";
+
+export async function copySessionId(ctx: ExtensionContext, copy = copyToClipboard): Promise<void> {
+  const id = ctx.sessionManager.getSessionId();
+  if (!id) {
+    ctx.ui.notify("No session ID available", "warning");
+    return;
+  }
+  try {
+    await copy(id);
+  } catch {
+    ctx.ui.notify("Unable to copy session ID", "error");
+    return;
+  }
+  ctx.ui.notify("Session ID copied", "info");
+}
 
 type PaletteSelector = (
   ctx: any,

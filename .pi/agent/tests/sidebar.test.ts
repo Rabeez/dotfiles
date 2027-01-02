@@ -523,7 +523,17 @@ test("live sidebar refreshes on events, not idle timers, and skips unchanged sta
     assert.equal(paints, beforeDuplicate);
     emit(EVENTS.performance, { statuses: ["pruned ~10K"] });
     const content = tui.layoutRoot.children[3].children[1].children[0];
+    let idRequests = 0;
+    ctx.isIdle = () => false;
+    ctx.sessionManager.getSessionId = () => { idRequests++; return ""; };
+    content.render(9); // “Test session” wraps onto two clickable rows.
+    for (const y of [0, 1]) {
+      assert.deepEqual(content.handleMouse({ type: "click", button: "left", y }), { handled: true, render: true });
+    }
+    assert.equal(content.handleMouse({ type: "click", button: "right", y: 0 }), undefined);
     let rows = content.render(41);
+    assert.equal(content.handleMouse({ type: "click", button: "left", y: 1 }), undefined); // cwd after resize
+    assert.equal(idRequests, 2);
     assert.match(rows.join("\n"), /MCP · 1\/2 ready/);
     assert.match(rows.join("\n"), /LSP · 1 attached/);
     const heading = rows.findIndex((line: string) => line.includes("▸ Performance"));

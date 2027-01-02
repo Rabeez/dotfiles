@@ -62,6 +62,31 @@ test("pending command has one row; partial results don't add a second one", () =
   assert.deepEqual(renderer.renderResult(result("streaming"), { isPartial: true }, theme, ctx).render(80), []);
 });
 
+test("Bash opens before output, follows streaming updates and stays open on completion", () => {
+  const tool = new ToolExecutionComponent("bash", "live", { command: "echo start\necho more" },
+    { showImages: false }, createCompactToolRenderers("bash"), { requestRender() {} }, "/tmp");
+  assert.equal(plain(tool).length, 2); // spacer and one heading
+  tool.handleMouse(mouse(1));
+  assert.match(plain(tool).join("\n"), /echo more/);
+  tool.updateArgs({ command: "echo start\necho more now" });
+  tool.setArgsComplete();
+  tool.markExecutionStarted();
+  assert.match(plain(tool).join("\n"), /echo more now/);
+  tool.updateResult(result("first chunk"), true);
+  assert.match(plain(tool).join("\n"), /first chunk/);
+  tool.handleMouse(mouse(plain(tool).length - 1));
+  tool.updateResult(result("second chunk"), true);
+  assert.equal(plain(tool).length, 2);
+  tool.handleMouse(mouse(1));
+  assert.match(plain(tool).join("\n"), /second chunk/);
+  tool.updateResult(result("final output"), false);
+  assert.match(plain(tool).join("\n"), /final output/);
+  tool.handleMouse(mouse(1));
+  assert.equal(plain(tool).length, 2);
+  tool.handleMouse(mouse(1));
+  assert.match(plain(tool).join("\n"), /final output/);
+});
+
 test("subagent tool expansion shows each pending and completed assignment without adding a second row", () => {
   const renderer = decorateToolResultRenderer({ renderCall: () => new Text("subagent", 0, 0),
     renderResult: () => new Text("Native result", 0, 0) }, "collapse", "subagent");

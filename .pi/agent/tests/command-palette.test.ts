@@ -200,6 +200,7 @@ test("palette exposes every distinct session workflow", () => {
     [
       "session.new",
       "session.switch",
+      "session.copy-id",
       "session.rename",
       "session.split",
       "session.prepare-handoff-doc-only",
@@ -379,6 +380,19 @@ test("busy favorite-model selection calls the model API without sending chat tex
   assert.deepEqual(selectedModels, [model]);
 });
 
+test("copy session ID uses the full live ID without waiting for idle", async () => {
+  const { copySessionId } = await import("../lib/sessions/operations.ts");
+  const id = "26342fb9-2d01-40be-8620-9194c3a982ba";
+  const notices: string[] = [];
+  const ctx: any = { isIdle: () => false, sessionManager: { getSessionId: () => id },
+    ui: { notify: (message: string) => notices.push(message) } };
+  const copied: string[] = [];
+  await copySessionId(ctx, async text => { copied.push(text); });
+  assert.deepEqual(copied, [id]);
+  await copySessionId(ctx, async () => { throw new Error("unavailable"); });
+  assert.deepEqual(notices, ["Session ID copied", "Unable to copy session ID"]);
+});
+
 test("busy palette runs safe actions directly and confirms disruptive actions before doing anything", async () => {
   let paletteCommand: any;
   const calls: string[] = [];
@@ -399,13 +413,14 @@ test("busy palette runs safe actions directly and confirms disruptive actions be
       mode: "tui",
       isIdle: () => idle,
       abort() { calls.push("abort"); },
+      sessionManager: { getSessionId() { calls.push("get ID"); return ""; } },
       async waitForIdle() { calls.push("wait"); idle = true; },
       async newSession() { calls.push("new"); },
       async reload() { calls.push("reload"); },
       compact() { calls.push("compact"); },
       shutdown() { calls.push("quit"); },
       ui: {
-        notify: assert.fail,
+        notify: id === "session.copy-id" ? (message: string) => calls.push(message) : assert.fail,
         custom: async () => PALETTE_ITEMS.find((item) => item.id === id),
         async select(message: string, options: string[]) {
           assert.match(message, /current/);
@@ -418,6 +433,7 @@ test("busy palette runs safe actions directly and confirms disruptive actions be
     return calls.slice();
   }
 
+  assert.deepEqual(await select("session.copy-id"), ["get ID", "No session ID available"]);
   assert.deepEqual(await select("subagent.fleet"), ["/subagents-fleet"]);
   for (const [id, steps] of [
     ["session.new", ["new"]],

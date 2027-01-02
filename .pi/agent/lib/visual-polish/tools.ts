@@ -111,33 +111,35 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
     const summary = (expanded: boolean, width?: number) => toolSummary(toolName, args, undefined, context, theme, expanded, true, width);
     const body = () => {
       const container = new Container();
-      container.addChild((isLaunch(args) ? subagentAssignments(toolName, args, result?.details, theme) : undefined) ?? inputs(args, theme));
-      const progress = rawResultText(result).trim();
+      const command = toolName === "bash" ? highlightedBashCall(args, theme) : undefined;
+      const assignments = isLaunch(args) ? subagentAssignments(toolName, args, result?.details, theme) : undefined;
+      container.addChild(command ?? assignments ?? inputs(args, theme));
+      const progress = toolName === "bash" ? rawResultText(result) : rawResultText(result).trim();
       if (progress) container.addChild(toolOutput(toolName, progress, theme, result?.details));
       return container;
     };
     const global = context.expanded === true;
-    const view = context.state?.[PENDING_SUBAGENT] ?? { card: new CollapsibleToolResultComponent(summary, body, theme), expanded: global, global };
+    const view = context.state?.[PENDING_CARD] ?? { card: new CollapsibleToolResultComponent(summary, body, theme), expanded: global, global };
     if (view.global !== global) view.expanded = view.global = global;
     const { card } = view;
     card.update(summary, body, theme, view.expanded, context.outputPad ?? 1);
     card.setToggleHandler((open: boolean) => { view.expanded = open; });
-    if (context.state) context.state[PENDING_SUBAGENT] = view;
+    if (context.state) context.state[PENDING_CARD] = view;
     return card;
   };
   return {
     renderShell: "self",
     renderCall(args: any, theme: any, context: any) {
       if (context.isPartial === false) return new EmptyComponent();
-      if (isSubagent && context.argsComplete) return pendingCard(args, context, theme);
+      if (toolName === "bash" || (isSubagent && context.argsComplete)) return pendingCard(args, context, theme);
       const padding = " ".repeat(Math.max(0, context.outputPad ?? 1));
       return new OneLineComponent((width) => padding + toolSummary(toolName, args, undefined, context, theme, false, true, width - padding.length));
     },
     renderResult(result: any, options: any, theme: any, context: any) {
       if (options.isPartial) {
         // Pi renders call then result. Refresh the single pending call card
-        // with live child assignments without adding a second transcript row.
-        if (isSubagent && context.state?.[PENDING_SUBAGENT]) pendingCard(context.args, context, theme, result);
+        // with live output without adding a second transcript row.
+        if (context.state?.[PENDING_CARD]) pendingCard(context.args, context, theme, result);
         return new EmptyComponent();
       }
       const previous = context.lastComponent instanceof CollapsibleToolResultComponent ? context.lastComponent : undefined;
@@ -209,14 +211,30 @@ export function decorateToolResultRenderer(renderer: any, policy: ToolResultPoli
         return container;
       };
       const component = previous ?? new CollapsibleToolResultComponent(summary, details, theme);
-      component.update(summary, details, theme, policy === "expanded" || options.expanded === true, context.outputPad ?? 1);
+      // Before the first result Pi ignores clicks. Carry a local Bash toggle
+      // across completion only until the native expansion state catches up.
+      const pending = context.state?.[PENDING_CARD];
+      const expanded = policy === "expanded" || options.expanded === true;
+      const override = toolName === "bash" && pending?.global === expanded && pending.expanded !== expanded;
+      if (override) {
+        // Keep only the toggle, not the last streaming output.
+        context.state[PENDING_CARD] = { global: expanded, expanded: pending.expanded };
+        component.setToggleHandler(() => {
+          delete context.state[PENDING_CARD];
+          component.setToggleHandler(undefined);
+        });
+      } else if (pending) {
+        delete context.state[PENDING_CARD];
+        component.setToggleHandler(undefined);
+      }
+      component.update(summary, details, theme, override ? pending.expanded : expanded, context.outputPad ?? 1);
       return component;
     },
   };
 }
 
 const DETAILS = Symbol("visual-polish-tool-details");
-const PENDING_SUBAGENT = Symbol("visual-polish-pending-subagent");
+const PENDING_CARD = Symbol("visual-polish-pending-card");
 
 export function createCompactToolRenderers(name: string): any { return decorateToolResultRenderer(undefined, "collapse", name); }
 

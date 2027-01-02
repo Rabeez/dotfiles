@@ -18,6 +18,7 @@ import { manageLsp } from "../lib/command-palette/lsp.ts";
 import { showSkills } from "../lib/command-palette/skills.ts";
 import { MAX_VISIBLE, PICKER_CHROME_ROWS, pad, paletteLayout, pickerLimit, pickerPanel, truncate } from "../lib/command-palette/picker.ts";
 import {
+  copySessionId,
   executeSessionSplitOperation,
   navigateSessionTree,
   switchSessionOperation,
@@ -691,6 +692,8 @@ async function runPalette(
       if (typeof ctx.switchSession === "function") await switchSession(ctx);
       else ctx.ui.notify("switchSession is unavailable from this Pi UI context", "error");
       break;
+    case "session.copy-id":
+      return copySessionId(ctx);
     case "session.rename": {
       const currentName = pi.getSessionName() ?? "";
       const name = (await ctx.ui.editor("Rename session", currentName))?.trim();

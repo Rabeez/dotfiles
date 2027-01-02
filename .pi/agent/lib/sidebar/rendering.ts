@@ -40,6 +40,7 @@ export function renderSidebarLayout(state: SidebarState, width = 41, overrides: 
     for (const row of rows) { if (toggle) headings.set(lines.length, id); lines.push(row); }
   };
   lines.push(...wrapTextWithAnsi(state.title.trim() || "New session", Math.max(1, width - 2)).map((line) => bold(color("primary", line))));
+  const titleRows = lines.length;
   const home = homedir();
   const cwd = state.cwd === home ? "~" : state.cwd.startsWith(home + "/") ? "~" + state.cwd.slice(home.length) : state.cwd;
   lines.push(...wrap(color("subtle", cwd), `${color("subtle", FOLDER_ICON)} `));
@@ -117,7 +118,7 @@ export function renderSidebarLayout(state: SidebarState, width = 41, overrides: 
       }
     }
   }
-  return { lines: lines.map((line) => truncateToWidth(line, width, "…")), headings, files };
+  return { lines: lines.map((line) => truncateToWidth(line, width, "…")), titleRows, headings, files };
 }
 
 export function renderSidebar(state: SidebarState, width = 41, sections: Partial<Record<SidebarSection, boolean>> = {}, theme?: any): string[] {

@@ -23,6 +23,7 @@ import {
 import { showFileDiff } from "../lib/sidebar/diff-overlay.ts";
 import { parseTodos, todosFromBranch } from "../lib/todo/state.ts";
 import type { SidebarState } from "../lib/sidebar/state.ts";
+import { copySessionId } from "../lib/sessions/operations.ts";
 import { renderSidebarLayout, DEFAULT_SECTIONS, type SidebarSection } from "../lib/sidebar/rendering.ts";
 export { renderSidebar } from "../lib/sidebar/rendering.ts";
 export { contextPressureToken } from "../lib/visual-polish/usage-colors.ts";
@@ -252,6 +253,7 @@ export default function sidebar(pi: any): void {
   let touchedPaths = new Set<string>();
   let messageStartedAt: number | null = null;
   let sections = { ...DEFAULT_SECTIONS };
+  let titleRows = 0;
   let sectionRows = new Map<number, SidebarSection>();
   let fileRows = new Map<number, ModifiedFile>();
   let activeDiff: AbortController | undefined;
@@ -380,6 +382,7 @@ export default function sidebar(pi: any): void {
     const branch = ctx.sessionManager?.getBranch?.() ?? [];
     touchedPaths = touchedPathsFromBranch(branch, ctx.cwd ?? process.cwd());
     sections = { ...DEFAULT_SECTIONS };
+    titleRows = 0;
     sectionRows.clear();
     fileRows.clear();
     closeDiff();
@@ -438,6 +441,7 @@ export default function sidebar(pi: any): void {
         widgetTui,
         (width) => {
           const layout = renderSidebarLayout(state, width, sections, piTheme);
+          titleRows = layout.titleRows;
           sectionRows = layout.headings;
           fileRows = layout.files;
           return layout.lines;
@@ -445,6 +449,10 @@ export default function sidebar(pi: any): void {
         () => [],
         (columns) => shouldShowSidebar(columns, visibility),
         (row) => {
+          if (row >= 0 && row < titleRows) {
+            void copySessionId(ctx);
+            return true;
+          }
           const file = fileRows.get(row);
           if (file && ctx.ui.custom) {
             if (!activeDiff) {

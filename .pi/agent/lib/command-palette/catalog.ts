@@ -39,6 +39,7 @@ export const PALETTE_ITEMS: PaletteItem[] = [
   { id: "model.thinking", label: "Model thinking mode", description: "Choose how much reasoning effort the active model should use, where supported. Higher levels can take longer; this does not change how reasoning is displayed.", category: "MODEL" },
   { id: "session.new", keybinding: "app.session.new", label: "New session", description: "Start a fresh conversation with no copied history, just like /new. The current session stays saved and can be resumed later.", category: "SESSION" },
   { id: "session.switch", keybinding: "app.session.resume", label: "Switch session", description: "Find and resume a saved session in this project. Switching away while Pi is responding stops that response.", category: "SESSION" },
+  { id: "session.copy-id", label: "Copy session ID", description: "Copy the current session’s full ID to the system clipboard. This works while the agent is running.", category: "SESSION" },
   { id: "session.rename", label: "Rename session", description: "Give this conversation a name that is easy to find in the session picker. Renaming does not change its messages.", category: "SESSION" },
   { id: "session.split", label: "Split session", description: "Start empty, fork from an earlier message, or clone the current branch. Each option opens a separate session and leaves the original saved.", category: "SESSION" },
   ...HANDOFF_COMMANDS.map(({ name, title, launch }) => ({
